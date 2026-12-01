@@ -259,20 +259,43 @@ addAIMessage(answer,'ai');}
     }
     button.disabled = true;
     status.textContent = 'Checking…';
-    summary.textContent = 'Matching the address and querying FEMA’s current National Flood Hazard Layer…';
+    summary.textContent = 'Finding the address, then checking FEMA’s current National Flood Hazard Layer…';
     details.textContent = '';
    let failedAt = 'US address geocoding';
     try {
-      const geoUrl = 'https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?' + new URLSearchParams({
-        SingleLine: address, outFields: 'Match_addr,Addr_type', maxLocations: '1', forStorage: 'false', f: 'json'
-      });
-      const geoResponse = await fetch(geoUrl, {headers:{'Accept':'application/json'}});
-      if (!geoResponse.ok) throw new Error('Address lookup unavailable (HTTP ' + geoResponse.status + ').');
-      const geoData = await geoResponse.json();
-      const candidate = (geoData.candidates || []).find(c => c && c.location && Number.isFinite(Number(c.location.x)) && Number.isFinite(Number(c.location.y)));
-      if (!candidate) throw new Error('Address not found. Enter the full street address, city, Florida and ZIP code.');
-      const lat = Number(candidate.location.y), lon = Number(candidate.location.x);
-      const matchedAddress = candidate.address || address;
+      // Try Esri first, then OpenStreetMap Nominatim if Esri is unavailable or returns no match.
+      let lat = null, lon = null, matchedAddress = address, geocodeSource = '';
+      let esriError = '';
+      try {
+        const geoUrl = 'https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?' + new URLSearchParams({
+          singleLine: address, outFields: 'Match_addr,Addr_type', maxLocations: '1', forStorage: 'false', outSR: '4326', f: 'json'
+        });
+        const geoResponse = await fetch(geoUrl, {headers:{'Accept':'application/json'}, signal:AbortSignal.timeout(12000)});
+        if (!geoResponse.ok) throw new Error('Esri HTTP ' + geoResponse.status);
+        const geoData = await geoResponse.json();
+        if (geoData.error) throw new Error(geoData.error.message || 'Esri geocoder error');
+        const candidate = (geoData.candidates || []).find(c => c && c.location && Number.isFinite(Number(c.location.x)) && Number.isFinite(Number(c.location.y)));
+        if (!candidate) throw new Error('No Esri address match');
+        lat = Number(candidate.location.y);
+        lon = Number(candidate.location.x);
+        matchedAddress = candidate.address || address;
+        geocodeSource = 'Esri World Geocoding Service';
+      } catch (esriFailure) {
+        esriError = esriFailure && esriFailure.message ? esriFailure.message : 'Esri lookup failed';
+        const nominatimUrl = 'https://nominatim.openstreetmap.org/search?' + new URLSearchParams({
+          q: address, format: 'jsonv2', limit: '1', countrycodes: 'us', addressdetails: '1'
+        });
+        const nominatimResponse = await fetch(nominatimUrl, {headers:{'Accept':'application/json'}, signal:AbortSignal.timeout(12000)});
+        if (!nominatimResponse.ok) throw new Error('Address lookup unavailable. Esri: ' + esriError + '; OpenStreetMap HTTP ' + nominatimResponse.status + '.');
+        const nominatimData = await nominatimResponse.json();
+        const match = Array.isArray(nominatimData) ? nominatimData.find(item => Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lon))) : null;
+        if (!match) throw new Error('Address not found. Enter the full street address, city, Florida and ZIP code.');
+        lat = Number(match.lat);
+        lon = Number(match.lon);
+        matchedAddress = match.display_name || address;
+        geocodeSource = 'OpenStreetMap Nominatim (fallback)';
+      }
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error('The address could not be converted to map coordinates.');
 
       const query = new URLSearchParams({
         f:'json', where:'1=1', geometry:JSON.stringify({x:lon,y:lat,spatialReference:{wkid:4326}}),
@@ -307,7 +330,7 @@ const femaResponse = await fetch(femaUrl, {signal: AbortSignal.timeout(15000)});
             'FEMA map identifier: ' + safeText(a.DFIRM_ID) + '</div>';
         }).join('');
       }
-      details.innerHTML += '<p class="footnote">Source: FEMA National Flood Hazard Layer, Flood Hazard Zones (layer 28). Official endpoint: hazards.fema.gov/arcgis/rest. Checked: ' + safeText(queriedAt) + '.</p>';
+      details.innerHTML += '<p class="footnote">Address location source: ' + safeText(geocodeSource) + '. FEMA source: National Flood Hazard Layer, Flood Hazard Zones (layer 28). Checked: ' + safeText(queriedAt) + '.</p>';
     } catch(error) {
       status.textContent = 'Data unavailable';
       summary.textContent = 'The live check failed. No flood-risk result has been inferred.';

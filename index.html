@@ -78,7 +78,7 @@
  <header class="topbar"><div class="crumb">Workspace <span style="padding:0 7px;color:#c1cbd3">/</span><strong id="crumbName">Overview</strong></div><div class="top-actions"><span class="market-pill">FLORIDA MARKET · BETA</span><button class="btn small" onclick="window.print()">Export report ↗</button><div class="avatar">CS</div></div></header>
  <div class="content">
   <section class="page active" id="overview">
-   <div class="demo-ribbon"><span style="font-size:17px">ⓘ</span><div><strong>Investor preview · Demo data is clearly identified</strong>CoastalScore is an early decision-support prototype. Sample scores and portfolio figures are illustrative, not verified property assessments or investment recommendations. Live FEMA screening is a separate point-level check and must be confirmed against the official map.</div></div>
+   <div class="demo-ribbon"><span style="font-size:17px">ⓘ</span><div><strong>Investor preview · Demo data is clearly identified</strong>CoastalScore is an early decision-support prototype. No property-level risk score or portfolio result is presented until supporting data is available. Live FEMA screening is a separate point-level check and must be confirmed against the official map.</div></div>
    <div class="heading-row"><div><div class="hero-kicker">Florida real-estate intelligence · Beta</div><h1 class="h-title">See the risk behind the return.</h1><p class="sub">A clearer view of climate exposure, operating costs and downside scenarios before you commit capital.</p></div><button class="btn primary" onclick="go('analysis')">＋ Analyse a property</button></div>
    <div class="search-panel"><span class="search-icon">⌕</span><input id="addressSearch" placeholder="Enter a Florida property address (e.g. 1200 Brickell Ave, Miami, FL)" value=""><button class="btn primary" onclick="analyzeAddress()">Analyse address →</button></div>
    <div class="risk-pair"><div class="card climate"><h3>01 · Climate exposure</h3><p>Screen environmental hazards such as flooding, storms, heat and coastal exposure. Each result needs a traceable source, date and geographic resolution.</p><span class="risk-state">Verified datasets being connected</span></div><div class="card financial"><h3>02 · Financial impact</h3><p>Translate property-specific insurance, taxes, maintenance, vacancy and mitigation costs into rental scenarios. Exposure is not the same as financial loss.</p><span class="risk-state">Editable assumptions · scenario estimate</span></div></div>
@@ -90,7 +90,7 @@
    </div>
    <div class="dashboard-grid">
     <div class="card">
-     <div class="card-head"><div><h3>Climate exposure overview</h3><p>High-level screening · not an insurance or engineering assessment</p></div><span class="tag gold">Illustrative</span></div>
+     <div class="card-head"><div><h3>Climate exposure overview</h3><p>High-level screening · not an insurance or engineering assessment</p></div><span class="tag gray">Awaiting data</span></div>
      <div class="card-body"><div class="empty-state"><strong>No climate score available yet</strong>Enter a property address and run the FEMA screening. Other hazard indicators will remain unavailable until their official datasets are connected and validated.</div><div class="notice">CoastalScore will not calculate or display a climate score from missing or unverified inputs.</div></div>
     </div>
     <div class="card">

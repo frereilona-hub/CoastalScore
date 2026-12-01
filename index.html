@@ -115,7 +115,7 @@
   <section class="page" id="analysis">
    <div class="heading-row"><div><div class="eyebrow">Property intelligence</div><h1 class="h-title">Property analysis</h1><p class="sub">Build a structured view of one asset: location, climate exposure assumptions and financial resilience.</p></div><button class="btn" onclick="window.print()">Print this view ↗</button></div>
    <div class="search-panel"><span class="search-icon">⌕</span><input id="analysisAddress" placeholder="Enter property address" value=""><button class="btn primary" onclick="analyzeAddress(true)">Load property →</button></div>
-   <div class="card" style="margin-bottom:18px"><div class="card-head"><div><div class="eyebrow">Selected asset</div><div class="address-title" id="analysisTitle">No property selected</div><div class="property-meta" id="analysisMeta">Enter an address to begin the property check</div></div><span class="tag gray">Address not verified</span></div><div class="card-body"><div class="metrics" style="margin-bottom:0"><div class="metric-card" style="background:#f8fafb;border-radius:9px"><div class="metric-label">Climate Risk Score</div><div class="metric-value" style="font-size:18px">Not assessed</div><div class="metric-note">No verified score</div></div><div class="metric-card" style="background:#f8fafb;border-radius:9px"><div class="metric-label">Flood zone</div><div class="metric-value" style="font-size:18px">Not checked</div><div class="metric-note">Run FEMA screening below</div></div><div class="metric-card" style="background:#f8fafb;border-radius:9px"><div class="metric-label">Data confidence</div><div class="metric-value" style="font-size:20px">Not rated</div><div class="metric-note">Source pipeline not connected</div></div><div class="metric-card" style="background:#f8fafb;border-radius:9px"><div class="metric-label">Last validated</div><div class="metric-value" style="font-size:20px">—</div><div class="metric-note">No validation timestamp</div></div></div></div></div>
+   <div class="card" style="margin-bottom:18px"><div class="card-head"><div><div class="eyebrow">Selected asset</div><div class="address-title" id="analysisTitle">No property selected</div><div class="property-meta" id="analysisMeta">Enter an address to begin the property check</div></div><span class="tag gray">Address not verified</span></div><div class="card-body"><div class="metrics" style="margin-bottom:0"><div class="metric-card" style="background:#f8fafb;border-radius:9px"><div class="metric-label">Climate Risk Score</div><div class="metric-value" id="climateScoreValue" style="font-size:18px">Not assessed</div><div class="metric-note">Requires verified multi-hazard datasets</div></div><div class="metric-card" style="background:#f8fafb;border-radius:9px"><div class="metric-label">Flood zone</div><div class="metric-value" id="floodZoneValue" style="font-size:18px">Not checked</div><div class="metric-note" id="floodZoneNote">Run FEMA screening below</div></div><div class="metric-card" style="background:#f8fafb;border-radius:9px"><div class="metric-label">Data confidence</div><div class="metric-value" id="dataConfidenceValue" style="font-size:20px">Not rated</div><div class="metric-note">Requires source coverage and validation</div></div><div class="metric-card" style="background:#f8fafb;border-radius:9px"><div class="metric-label">Last validated</div><div class="metric-value" id="lastValidatedValue" style="font-size:20px">—</div><div class="metric-note">Updated after successful FEMA response</div></div></div></div></div>
    <div class="card" id="femaLivePanel" style="margin:0 0 18px">
     <div class="card-head"><div><h3>Live FEMA flood-zone screening</h3><p>Official flood hazard data · address-based point check</p></div><span class="tag gold" id="femaStatus">Not checked</span></div>
     <div class="card-body">
@@ -242,6 +242,9 @@ addAIMessage(answer,'ai');}
   const status = document.getElementById('femaStatus');
   const summary = document.getElementById('femaSummary');
   const details = document.getElementById('femaDetails');
+  const floodValue = document.getElementById('floodZoneValue');
+  const floodNote = document.getElementById('floodZoneNote');
+  const validatedValue = document.getElementById('lastValidatedValue');
 
   function safeText(value) {
     return String(value == null || value === '' ? 'Not specified' : value)
@@ -258,6 +261,9 @@ addAIMessage(answer,'ai');}
       return;
     }
     button.disabled = true;
+    if (floodValue) floodValue.textContent = 'Checking…';
+    if (floodNote) floodNote.textContent = 'Requesting an address-level FEMA result';
+    if (validatedValue) validatedValue.textContent = '—';
     status.textContent = 'Checking…';
     summary.textContent = 'Finding the address, then checking FEMA’s current National Flood Hazard Layer…';
     details.textContent = '';
@@ -317,9 +323,15 @@ const femaResponse = await fetch(femaUrl, {signal: AbortSignal.timeout(15000)});
       summary.textContent = 'Address matched: ' + matchedAddress;
       const queriedAt = new Date().toLocaleString();
       const features = result.features || [];
+      if (validatedValue) validatedValue.textContent = queriedAt;
       if (!features.length) {
+        if (floodValue) floodValue.textContent = 'No match';
+        if (floodNote) floodNote.textContent = 'No FEMA polygon returned; this is not a zero-risk result';
         details.innerHTML = '<div class="notice"><strong>No matching flood-zone polygon was returned.</strong> This does not mean there is no flood risk. Verify the location directly on FEMA’s official map.</div>';
       } else {
+        const firstAttrs = features[0].attributes || {};
+        if (floodValue) floodValue.textContent = firstAttrs.FLD_ZONE || 'Zone returned';
+        if (floodNote) floodNote.textContent = 'FEMA flood-hazard polygon match · verify parcel and building';
         details.innerHTML = features.map(function(feature, index){
           const a = feature.attributes || {};
           return '<div style="border-top:1px solid var(--line);padding:10px 0">' +
@@ -333,6 +345,8 @@ const femaResponse = await fetch(femaUrl, {signal: AbortSignal.timeout(15000)});
       details.innerHTML += '<p class="footnote">Address location source: ' + safeText(geocodeSource) + '. FEMA source: National Flood Hazard Layer, Flood Hazard Zones (layer 28). Checked: ' + safeText(queriedAt) + '.</p>';
     } catch(error) {
       status.textContent = 'Data unavailable';
+      if (floodValue) floodValue.textContent = 'Unavailable';
+      if (floodNote) floodNote.textContent = 'FEMA screening did not return a result';
       summary.textContent = 'The live check failed. No flood-risk result has been inferred.';
 details.textContent = 'Failed during ' + failedAt + ': ' + (error && error.message ? error.message : 'Unknown error') + '. You can still check the property on FEMA’s official map.';    } finally {
       button.disabled = false;

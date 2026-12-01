@@ -284,7 +284,7 @@ addAIMessage(answer,'ai');}
      
 failedAt = 'FEMA flood-zone query';
 const femaUrl = 'https://hazards.fema.gov/gis/nfhl/rest/services/public/NFHL/MapServer/28/query?' + query.toString();
-const femaResponse = await fetch(femaUrl);
+const femaResponse = await fetch(femaUrl, {signal: AbortSignal.timeout(15000)});
 
       if (!femaResponse.ok) throw new Error('FEMA service unavailable (HTTP ' + femaResponse.status + ').');
       const result = await femaResponse.json();

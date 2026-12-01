@@ -217,7 +217,9 @@ function analyzeAddress(fromAnalysis=false){
  const status=document.getElementById('femaStatus'); if(status) status.textContent='Not checked';
  const summary=document.getElementById('femaSummary'); if(summary) summary.textContent='Address entered. Select “Check live FEMA data” to request a point-level flood-zone screening.';
  const details=document.getElementById('femaDetails'); if(details) details.textContent='';
- toast('Address entered. Run the FEMA check to request live flood data.');
+ toast('Address received. Starting the live flood-zone check…');
+ const runCheck = document.getElementById('femaRunBtn');
+ if (runCheck) runCheck.click();
 }
 function recalc(){const price=+document.getElementById('calcPrice').value||0;const rent=+document.getElementById('calcRent').value||0;const ins=+document.getElementById('calcInsurance').value||0;const tax=+document.getElementById('calcTax').value||0;const upkeep=+document.getElementById('calcUpkeep').value||0;const vacancy=Math.min(100,Math.max(0,+document.getElementById('calcVacancy').value||0))/100;const annualRent=rent*12*(1-vacancy);const net=annualRent-ins-tax-upkeep;document.getElementById('calcGross').textContent=price>0?(rent*12/price*100).toFixed(2)+'%':'—';document.getElementById('calcNet').textContent=price>0?(net/price*100).toFixed(2)+'%':'—';document.getElementById('calcNOI').textContent='$'+Math.round(net).toLocaleString('en-US');}
 
@@ -259,17 +261,18 @@ addAIMessage(answer,'ai');}
     status.textContent = 'Checking…';
     summary.textContent = 'Matching the address and querying the official FEMA flood-hazard layer…';
     details.textContent = '';
-   let failedAt = 'OpenStreetMap address lookup';
+   let failedAt = 'US address geocoding';
     try {
-      const geoUrl = 'https://nominatim.openstreetmap.org/search?' + new URLSearchParams({
-        q: address, format: 'jsonv2', limit: '1', countrycodes: 'us'
+      const geoUrl = 'https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?' + new URLSearchParams({
+        SingleLine: address, outFields: 'Match_addr,Addr_type', maxLocations: '1', forStorage: 'false', f: 'json'
       });
       const geoResponse = await fetch(geoUrl, {headers:{'Accept':'application/json'}});
       if (!geoResponse.ok) throw new Error('Address lookup unavailable (HTTP ' + geoResponse.status + ').');
-      const places = await geoResponse.json();
-      if (!places.length) throw new Error('Address not found. Include street, city, Florida and ZIP code.');
-      const lat = Number(places[0].lat), lon = Number(places[0].lon);
-      if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error('The address service returned invalid coordinates.');
+      const geoData = await geoResponse.json();
+      const candidate = (geoData.candidates || []).find(c => c && c.location && Number.isFinite(Number(c.location.x)) && Number.isFinite(Number(c.location.y)));
+      if (!candidate) throw new Error('Address not found. Enter the full street address, city, Florida and ZIP code.');
+      const lat = Number(candidate.location.y), lon = Number(candidate.location.x);
+      const matchedAddress = candidate.address || address;
 
       const query = new URLSearchParams({
         f:'json', where:'1=1', geometry:lon+','+lat,
@@ -288,7 +291,7 @@ const femaResponse = await fetch(femaUrl);
       if (result.error) throw new Error(result.error.message || 'FEMA returned an error.');
 
       status.textContent = 'FEMA response received';
-      summary.textContent = 'Address matched: ' + (places[0].display_name || address);
+      summary.textContent = 'Address matched: ' + matchedAddress;
       const queriedAt = new Date().toLocaleString();
       const features = result.features || [];
       if (!features.length) {

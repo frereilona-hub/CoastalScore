@@ -80,6 +80,55 @@ export default {
         upstreamErrors.push((error && error.message) ? error.message : "upstream request failed");
       }
     }
-    return json({ error: "All FEMA NFHL endpoints failed: " + upstreamErrors.join(" | ") }, 502, origin);
+    // Miami-Dade County publishes a local FEMA-derived flood-zone layer.
+    // Use it only inside the county's approximate geographic envelope and label its source clearly.
+    const inMiamiDade = lon >= -80.95 && lon <= -80.05 && lat >= 25.10 && lat <= 26.05;
+    if (inMiamiDade) {
+      try {
+        const countyParams = new URLSearchParams({
+          f: "json",
+          where: "1=1",
+          geometry: JSON.stringify({ x: lon, y: lat, spatialReference: { wkid: 4326 } }),
+          geometryType: "esriGeometryPoint",
+          inSR: "4326",
+          spatialRel: "esriSpatialRelIntersects",
+          outFields: "FZONE,ELEV,ZONESUBTY",
+          returnGeometry: "false",
+          resultRecordCount: "10"
+        });
+        const countyUrl = "https://gisweb.miamidade.gov/arcgis/rest/services/EnerGov/MD_LandMgtViewer/MapServer/63/query";
+        const countyResponse = await fetch(countyUrl + "?" + countyParams.toString(), {
+          headers: { "Accept": "application/json" },
+          signal: AbortSignal.timeout(20000)
+        });
+        if (!countyResponse.ok) throw new Error("Miami-Dade GIS HTTP " + countyResponse.status);
+        const countyData = await countyResponse.json();
+        if (countyData.error) throw new Error(countyData.error.message || "Miami-Dade GIS query failed");
+        const countyFeatures = Array.isArray(countyData.features) ? countyData.features : [];
+        return json({
+          source: "Miami-Dade County GIS — FEMA-derived flood-zone layer",
+          sourceNote: "County-hosted FEMA flood-zone data; verify the current designation with FEMA or Miami-Dade County.",
+          layer: 63,
+          queriedAt: new Date().toISOString(),
+          coordinates: { lat, lon },
+          features: countyFeatures.map(feature => {
+            const a = feature.attributes || {};
+            const zone = a.FZONE || null;
+            return { attributes: {
+              FLD_ZONE: zone,
+              SFHA_TF: zone && ["A","AE","AH","AO","AR","V","VE"].includes(String(zone).toUpperCase()) ? "T" : zone ? "F" : null,
+              ZONE_SUBTY: a.ZONESUBTY || null,
+              DFIRM_ID: null,
+              ELEV: a.ELEV ?? null
+            }};
+          }),
+          exceededTransferLimit: false,
+          fallback: true
+        }, 200, origin);
+      } catch (countyError) {
+        upstreamErrors.push("Miami-Dade County GIS fallback: " + (countyError && countyError.message ? countyError.message : "request failed"));
+      }
+    }
+    return json({ error: "FEMA NFHL endpoints failed: " + upstreamErrors.join(" | ") }, 502, origin);
   }
 };

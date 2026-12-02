@@ -272,36 +272,30 @@ addAIMessage(answer,'ai');}
       });
   }
 
-  // FEMA ArcGIS REST may block cross-origin fetch() calls. JSONP is supported
-  // by ArcGIS REST and lets this static GitHub Pages app read its public response.
-  let jsonpRequestId = 0;
-  function requestFemaJsonp(url, timeoutMs) {
-    return new Promise(function(resolve, reject) {
-      const callbackName = '__coastalScoreFemaJsonp' + (++jsonpRequestId);
-      const script = document.createElement('script');
-      let settled = false;
-      const cleanup = function() {
-        if (script.parentNode) script.parentNode.removeChild(script);
-        try { delete window[callbackName]; } catch (_) { window[callbackName] = undefined; }
-        clearTimeout(timer);
-      };
-      const finish = function(error, data) {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        if (error) reject(error); else resolve(data);
-      };
-      const timer = setTimeout(function() {
-        finish(new Error('FEMA JSONP request timed out. Please retry.'));
-      }, timeoutMs || 18000);
-      window[callbackName] = function(data) { finish(null, data); };
-      script.onerror = function() {
-        finish(new Error('The FEMA map service could not be loaded by the browser.'));
-      };
-      script.async = true;
-      script.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'callback=' + encodeURIComponent(callbackName);
-      document.head.appendChild(script);
+  // Use the Cloudflare Worker as a same-origin-friendly relay to FEMA.
+  const FEMA_WORKER_URL = 'https://coastalscore-fema.frereilona.workers.dev/';
+  async function requestFemaProxy(lat, lon) {
+    const url = FEMA_WORKER_URL + '?' + new URLSearchParams({
+      lat: String(lat),
+      lon: String(lon)
+    }).toString();
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: { 'Accept': 'application/json' },
+      signal: AbortSignal.timeout(25000)
     });
+    if (!response.ok) {
+      let message = 'Worker HTTP ' + response.status;
+      try {
+        const errorBody = await response.json();
+        if (errorBody && errorBody.error) message += ': ' + errorBody.error;
+      } catch (_) {}
+      throw new Error(message);
+    }
+    const data = await response.json();
+    if (!data || typeof data !== 'object') throw new Error('The FEMA relay returned an unreadable response.');
+    if (data.error) throw new Error(data.error);
+    return data;
   }
 
   button.addEventListener('click', async function(){
@@ -358,17 +352,8 @@ addAIMessage(answer,'ai');}
       if (addressMeta) addressMeta.textContent = 'Location matched by ' + geocodeSource + ' · parcel/building identity not independently verified';
       if (addressStatus) addressStatus.textContent = 'Location matched';
 
-      const query = new URLSearchParams({
-        f:'json', where:'1=1', geometry:JSON.stringify({x:lon,y:lat,spatialReference:{wkid:4326}}),
-        geometryType:'esriGeometryPoint', inSR:'4326',
-        spatialRel:'esriSpatialRelIntersects',
-        outFields:'FLD_ZONE,SFHA_TF,ZONE_SUBTY,DFIRM_ID',
-        returnGeometry:'false', resultRecordCount:'10'
-      });
-     
-failedAt = 'FEMA flood-zone query';
-const femaUrl = 'https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28/query?' + query.toString();
-const result = await requestFemaJsonp(femaUrl, 18000);
+      failedAt = 'FEMA flood-zone query via Cloudflare Worker';
+      const result = await requestFemaProxy(lat, lon);
       if (!result || typeof result !== 'object') throw new Error('FEMA returned an unreadable response.');
       if (result.error) throw new Error(result.error.message || 'FEMA returned an error.');
 

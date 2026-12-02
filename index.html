@@ -402,6 +402,18 @@ addAIMessage(answer,'ai');}
             'FEMA map identifier: ' + safeText(a.DFIRM_ID) + '</div>';
         }).join('');
       }
+      const returnedZone = String(features[0] && features[0].attributes && features[0].attributes.FLD_ZONE || '').trim().toUpperCase();
+      let zoneGuidance = 'FEMA returned a mapped flood-zone designation. Review the official map panel and property documents before drawing a conclusion.';
+      if (returnedZone === 'AE' || returnedZone === 'A') {
+        zoneGuidance = 'Zone ' + returnedZone + ' is generally within a Special Flood Hazard Area (SFHA), associated with the 1%-annual-chance floodplain. This describes the mapped hazard area; it does not predict whether this particular building will flood in a given year.';
+      } else if (returnedZone === 'VE' || returnedZone === 'V') {
+        zoneGuidance = 'Zone ' + returnedZone + ' is generally a coastal high-hazard area where wave action is a key factor. Confirm the exact map designation, building elevation and construction requirements.';
+      } else if (returnedZone === 'X') {
+        zoneGuidance = 'Zone X can represent areas of moderate or minimal mapped flood hazard depending on the map shading and subtype. The letter alone is not enough to determine the exact category; inspect the official FEMA map panel.';
+      } else if (returnedZone === 'D') {
+        zoneGuidance = 'Zone D indicates possible flood hazards that have not been determined. Do not interpret it as a no-risk designation.';
+      }
+      details.innerHTML += '<div class="notice" style="margin-top:14px"><strong>How to interpret this zone</strong><br>' + safeText(zoneGuidance) + '<br><br><strong>Important:</strong> this is a point-level map lookup, not confirmation that the building or parcel lies in the same zone. A lender or insurer may require a separate property-level determination.</div>';
       details.innerHTML += '<p class="footnote">Address location source: ' + safeText(geocodeSource) + '. Coordinates: ' + safeText(lat.toFixed(6) + ', ' + lon.toFixed(6)) + '. Flood data source: ' + safeText(result.source || 'Not specified') + (result.fallback ? ' (county fallback source)' : '') + '. Checked: ' + safeText(queriedAt) + '. Point screening only; verify the parcel/building on the official map.</p>';
     } catch(error) {
       status.textContent = 'Data unavailable';

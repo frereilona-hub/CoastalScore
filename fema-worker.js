@@ -8,7 +8,10 @@ const ALLOWED_ORIGINS = new Set([
   "http://localhost:8000",
   "http://127.0.0.1:8000"
 ]);
-const FEMA_QUERY = "https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28/query";
+const FEMA_QUERIES = [
+  "https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28/query",
+  "https://hazards.fema.gov/gis/nfhl/rest/services/public/NFHL/MapServer/28/query"
+];
 
 function corsHeaders(origin) {
   const allowed = ALLOWED_ORIGINS.has(origin) ? origin : "https://frereilona-hub.github.io";
@@ -49,24 +52,34 @@ export default {
       returnGeometry: "false",
       resultRecordCount: "10"
     });
-    try {
-      const upstream = await fetch(FEMA_QUERY + "?" + params.toString(), {
-        headers: { "Accept": "application/json", "User-Agent": "CoastalScore/1.0 (FEMA NFHL screening)" },
-        signal: AbortSignal.timeout(20000)
-      });
-      if (!upstream.ok) return json({ error: "FEMA service returned HTTP " + upstream.status }, 502, origin);
-      const data = await upstream.json();
-      if (data.error) return json({ error: data.error.message || "FEMA service returned an error." }, 502, origin);
-      return json({
-        source: "FEMA National Flood Hazard Layer",
-        layer: 28,
-        queriedAt: new Date().toISOString(),
-        coordinates: { lat, lon },
-        features: Array.isArray(data.features) ? data.features : [],
-        exceededTransferLimit: Boolean(data.exceededTransferLimit)
-      }, 200, origin);
-    } catch (error) {
-      return json({ error: "Unable to retrieve FEMA data: " + (error && error.message ? error.message : "upstream request failed") }, 502, origin);
+    const upstreamErrors = [];
+    for (const endpoint of FEMA_QUERIES) {
+      try {
+        const upstream = await fetch(endpoint + "?" + params.toString(), {
+          headers: { "Accept": "application/json", "User-Agent": "CoastalScore/1.0 (FEMA NFHL screening)" },
+          signal: AbortSignal.timeout(20000)
+        });
+        if (!upstream.ok) {
+          upstreamErrors.push(new URL(endpoint).pathname + " returned HTTP " + upstream.status);
+          continue;
+        }
+        const data = await upstream.json();
+        if (data.error) {
+          upstreamErrors.push(data.error.message || "FEMA service returned an error");
+          continue;
+        }
+        return json({
+          source: "FEMA National Flood Hazard Layer",
+          layer: 28,
+          queriedAt: new Date().toISOString(),
+          coordinates: { lat, lon },
+          features: Array.isArray(data.features) ? data.features : [],
+          exceededTransferLimit: Boolean(data.exceededTransferLimit)
+        }, 200, origin);
+      } catch (error) {
+        upstreamErrors.push((error && error.message) ? error.message : "upstream request failed");
+      }
     }
+    return json({ error: "All FEMA NFHL endpoints failed: " + upstreamErrors.join(" | ") }, 502, origin);
   }
 };

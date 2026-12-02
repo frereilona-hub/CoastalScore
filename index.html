@@ -279,23 +279,38 @@ addAIMessage(answer,'ai');}
       lat: String(lat),
       lon: String(lon)
     }).toString();
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: { 'Accept': 'application/json' },
-      signal: AbortSignal.timeout(25000)
-    });
-    if (!response.ok) {
-      let message = 'Worker HTTP ' + response.status;
+    let lastError = null;
+    // FEMA's ArcGIS endpoint can intermittently fail its TLS handshake (HTTP 525).
+    // Retry transient upstream/worker failures before marking the screening unavailable.
+    for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        const errorBody = await response.json();
-        if (errorBody && errorBody.error) message += ': ' + errorBody.error;
-      } catch (_) {}
-      throw new Error(message);
+        const response = await fetch(url, {
+          method: 'GET',
+          headers: { 'Accept': 'application/json' },
+          cache: 'no-store',
+          signal: AbortSignal.timeout(25000)
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok) {
+          const message = data && data.error ? data.error : 'Worker HTTP ' + response.status;
+          const error = new Error(message);
+          error.retryable = response.status >= 500;
+          throw error;
+        }
+        if (!data || typeof data !== 'object') throw new Error('The FEMA relay returned an unreadable response.');
+        if (data.error) {
+          const error = new Error(data.error);
+          error.retryable = true;
+          throw error;
+        }
+        return data;
+      } catch (error) {
+        lastError = error;
+        if (error && error.retryable === false) throw error;
+        if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 700 * (attempt + 1)));
+      }
     }
-    const data = await response.json();
-    if (!data || typeof data !== 'object') throw new Error('The FEMA relay returned an unreadable response.');
-    if (data.error) throw new Error(data.error);
-    return data;
+    throw lastError || new Error('FEMA service did not respond after three attempts.');
   }
 
   button.addEventListener('click', async function(){

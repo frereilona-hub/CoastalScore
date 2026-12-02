@@ -343,7 +343,7 @@ addAIMessage(answer,'ai');}
         const candidate = (geoData.candidates || []).find(c => c && c.location && Number.isFinite(Number(c.location.x)) && Number.isFinite(Number(c.location.y)));
         if (!candidate) throw new Error('No Esri address match');
         const candidateText = [candidate.address, candidate.attributes && candidate.attributes.Region, candidate.attributes && candidate.attributes.RegionAbbr, candidate.attributes && candidate.attributes.Country].filter(Boolean).join(' ');
-        if (!/\\bFlorida\\b|\\bFL\\b/i.test(candidateText)) throw new Error('The address match could not be confirmed in Florida. Include the city, FL and ZIP code.');
+        if (!/\bFlorida\b|\bFL\b/i.test(candidateText)) throw new Error('The address match could not be confirmed in Florida. Include the city, FL and ZIP code.');
         lat = Number(candidate.location.y);
         lon = Number(candidate.location.x);
         matchedAddress = candidate.address || address;

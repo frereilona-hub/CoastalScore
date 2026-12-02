@@ -85,8 +85,8 @@
    <div class="metrics">
     <div class="card metric-card"><div class="metric-label">Property under review</div><div class="metric-value" style="font-size:20px" id="metricAddress">No address</div><div class="metric-note">Enter an address to begin</div></div>
     <div class="card metric-card"><div class="metric-label">Climate Risk Score</div><div class="metric-value" style="font-size:20px">Not assessed</div><div class="metric-note">Waiting for verified hazard data</div></div>
-    <div class="card metric-card"><div class="metric-label">Financial Risk Score</div><div class="metric-value" style="font-size:20px">Not assessed</div><div class="metric-note">Use the scenario calculator below</div></div>
-    <div class="card metric-card"><div class="metric-label">Insurance</div><div class="metric-value" style="font-size:20px">Not provided</div><div class="metric-note">A written quote is required</div></div>
+    <div class="card metric-card"><div class="metric-label">Financial resilience</div><div class="metric-value" style="font-size:20px" id="financialResilienceStatus">Not assessed</div><div class="metric-note" id="financialResilienceNote">Enter property assumptions in Return scenarios</div></div>
+    <div class="card metric-card"><div class="metric-label">Annual insurance input</div><div class="metric-value" style="font-size:20px" id="dashboardInsurance">Not provided</div><div class="metric-note">User-entered estimate · not a verified quote</div></div>
    </div>
    <div class="dashboard-grid">
     <div class="card">
@@ -229,7 +229,7 @@ function recalc(){
  const ids=['calcPrice','calcRent','calcInsurance','calcTax','calcUpkeep','calcVacancy','calcManagement','calcHoa','calcCapex'];
  const complete=ids.every(id=>{const el=document.getElementById(id);return el&&el.value.trim()!=='';});
  const outputIds=['calcGross','calcEffectiveRent','calcNOI','calcCashFlow','calcNet','calcStressNOI','calcStressCashFlow','calcStressNet'];
- if(!complete){outputIds.forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='Enter all inputs';});return;}
+ if(!complete){outputIds.forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='Enter all inputs';});const status=document.getElementById('financialResilienceStatus');if(status)status.textContent='Not assessed';const note=document.getElementById('financialResilienceNote');if(note)note.textContent='Complete all assumptions to assess the base and downside scenarios';const insurance=document.getElementById('dashboardInsurance');if(insurance)insurance.textContent='Not provided';return;}
  const get=id=>Math.max(0,Number(document.getElementById(id)?.value)||0);
  const price=get('calcPrice'),rent=get('calcRent'),ins=get('calcInsurance'),tax=get('calcTax'),upkeep=get('calcUpkeep');
  const vacancy=Math.min(100,get('calcVacancy'))/100,management=Math.min(100,get('calcManagement'))/100;
@@ -247,6 +247,16 @@ function recalc(){
  set('calcNet',price>0?(noi/price*100).toFixed(2)+'%':'—');
  set('calcStressNOI',money(stressedNoi));set('calcStressCashFlow',money(stressedCashFlow));
  set('calcStressNet',price>0?(stressedNoi/price*100).toFixed(2)+'%':'—');
+ const resilience=document.getElementById('financialResilienceStatus');
+ const resilienceNote=document.getElementById('financialResilienceNote');
+ if(resilience&&resilienceNote){
+  if(price<=0){resilience.textContent='Not assessed';resilienceNote.textContent='Purchase price must be greater than zero';}
+  else if(cashFlow>=0&&stressedCashFlow>=0){resilience.textContent='Positive under stress';resilienceNote.textContent='Annual cash flow remains non-negative in both entered scenarios';}
+  else if(cashFlow>=0&&stressedCashFlow<0){resilience.textContent='Stress-sensitive';resilienceNote.textContent='Base case is non-negative, but the downside scenario turns negative';}
+  else if(cashFlow<0){resilience.textContent='Negative base case';resilienceNote.textContent='Entered operating assumptions produce negative annual cash flow';}
+ }
+ const insurance=document.getElementById('dashboardInsurance');
+ if(insurance)insurance.textContent=money(ins)+' / yr';
 }
 
 window.addEventListener('DOMContentLoaded', recalc);

@@ -272,6 +272,38 @@ addAIMessage(answer,'ai');}
       });
   }
 
+  // FEMA ArcGIS REST may block cross-origin fetch() calls. JSONP is supported
+  // by ArcGIS REST and lets this static GitHub Pages app read its public response.
+  let jsonpRequestId = 0;
+  function requestFemaJsonp(url, timeoutMs) {
+    return new Promise(function(resolve, reject) {
+      const callbackName = '__coastalScoreFemaJsonp' + (++jsonpRequestId);
+      const script = document.createElement('script');
+      let settled = false;
+      const cleanup = function() {
+        if (script.parentNode) script.parentNode.removeChild(script);
+        try { delete window[callbackName]; } catch (_) { window[callbackName] = undefined; }
+        clearTimeout(timer);
+      };
+      const finish = function(error, data) {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (error) reject(error); else resolve(data);
+      };
+      const timer = setTimeout(function() {
+        finish(new Error('FEMA JSONP request timed out. Please retry.'));
+      }, timeoutMs || 18000);
+      window[callbackName] = function(data) { finish(null, data); };
+      script.onerror = function() {
+        finish(new Error('The FEMA map service could not be loaded by the browser.'));
+      };
+      script.async = true;
+      script.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'callback=' + encodeURIComponent(callbackName);
+      document.head.appendChild(script);
+    });
+  }
+
   button.addEventListener('click', async function(){
     const address = (document.getElementById('analysisAddress')?.value || '').trim();
     if (!address) {
@@ -332,10 +364,8 @@ addAIMessage(answer,'ai');}
      
 failedAt = 'FEMA flood-zone query';
 const femaUrl = 'https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28/query?' + query.toString();
-const femaResponse = await fetch(femaUrl, {signal: AbortSignal.timeout(15000)});
-
-      if (!femaResponse.ok) throw new Error('FEMA service unavailable (HTTP ' + femaResponse.status + ').');
-      const result = await femaResponse.json();
+const result = await requestFemaJsonp(femaUrl, 18000);
+      if (!result || typeof result !== 'object') throw new Error('FEMA returned an unreadable response.');
       if (result.error) throw new Error(result.error.message || 'FEMA returned an error.');
 
       const queriedAt = new Date().toLocaleString();

@@ -218,6 +218,7 @@ function analyzeAddress(fromAnalysis=false){
  document.getElementById('analysisAddress').value=value;
  if(!fromAnalysis) go('analysis');
  const status=document.getElementById('femaStatus'); if(status) status.textContent='Not checked';
+ const floodRegisterStatus=document.getElementById('floodRegisterStatus'); if(floodRegisterStatus){floodRegisterStatus.textContent='Not checked';floodRegisterStatus.className='tag gold';}
  const summary=document.getElementById('femaSummary'); if(summary) summary.textContent='Address entered. Select “Check live FEMA data” to request a point-level flood-zone screening.';
  const details=document.getElementById('femaDetails'); if(details) details.textContent='';
  toast('Address received. Starting the live flood-zone check…');

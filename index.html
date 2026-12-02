@@ -144,16 +144,16 @@
   </section>
   <section class="page" id="investment">
    <div class="heading-row"><div><div class="eyebrow">Financial resilience</div><h1 class="h-title">Return scenarios</h1><p class="sub">Model how operating costs and vacancy affect a property's unlevered yield. Inputs are assumptions, not market estimates.</p></div><span class="tag gray">Editable model</span></div>
-   <div class="two-col"><div class="card"><div class="card-head"><div><h3>Property assumptions</h3><p>Change any value to recalculate the scenario</p></div></div><div class="card-body"><div class="form-grid">
-    <div class="field"><label>Purchase price (USD)</label><input id="calcPrice" type="number" min="1" value="450000" oninput="recalc()"></div>
-    <div class="field"><label>Monthly rent (USD)</label><input id="calcRent" type="number" min="0" value="3500" oninput="recalc()"></div>
-    <div class="field"><label>Annual insurance (USD)</label><input id="calcInsurance" type="number" min="0" value="6000" oninput="recalc()"></div>
-    <div class="field"><label>Annual property tax (USD)</label><input id="calcTax" type="number" min="0" value="7000" oninput="recalc()"></div>
-    <div class="field"><label>Annual maintenance / other (USD)</label><input id="calcUpkeep" type="number" min="0" value="4500" oninput="recalc()"></div>
-    <div class="field"><label>Vacancy allowance (%)</label><input id="calcVacancy" type="number" min="0" max="100" step="0.5" value="5" oninput="recalc()"></div>
-    <div class="field"><label>Property management (%)</label><input id="calcManagement" type="number" min="0" max="100" step="0.5" value="8" oninput="recalc()"></div>
-    <div class="field"><label>Annual HOA / fixed fees (USD)</label><input id="calcHoa" type="number" min="0" value="0" oninput="recalc()"></div>
-    <div class="field"><label>Annual capital reserve (USD)</label><input id="calcCapex" type="number" min="0" value="2500" oninput="recalc()"></div>
+   <div class="two-col"><div class="card"><div class="card-head"><div><h3>Property assumptions</h3><p>Enter all nine assumptions; use 0 where a cost or percentage genuinely does not apply</p></div></div><div class="card-body"><div class="form-grid">
+    <div class="field"><label>Purchase price (USD)</label><input id="calcPrice" type="number" min="1" value="" required oninput="recalc()"></div>
+    <div class="field"><label>Monthly rent (USD)</label><input id="calcRent" type="number" min="0" value="" required oninput="recalc()"></div>
+    <div class="field"><label>Annual insurance (USD)</label><input id="calcInsurance" type="number" min="0" value="" required oninput="recalc()"></div>
+    <div class="field"><label>Annual property tax (USD)</label><input id="calcTax" type="number" min="0" value="" required oninput="recalc()"></div>
+    <div class="field"><label>Annual maintenance / other (USD)</label><input id="calcUpkeep" type="number" min="0" value="" required oninput="recalc()"></div>
+    <div class="field"><label>Vacancy allowance (%)</label><input id="calcVacancy" type="number" min="0" max="100" step="0.5" value="" required oninput="recalc()"></div>
+    <div class="field"><label>Property management (%)</label><input id="calcManagement" type="number" min="0" max="100" step="0.5" value="" required oninput="recalc()"></div>
+    <div class="field"><label>Annual HOA / fixed fees (USD)</label><input id="calcHoa" type="number" min="0" value="" required oninput="recalc()"></div>
+    <div class="field"><label>Annual capital reserve (USD)</label><input id="calcCapex" type="number" min="0" value="" required oninput="recalc()"></div>
    </div><div class="notice">NOI is calculated before the capital reserve. Cash flow after reserve is shown separately. Financing, closing costs, income taxes, utilities not entered above and major one-off assessments are excluded. All inputs are user assumptions—not verified market data.</div></div></div>
    <div class="card"><div class="card-head"><div><h3>Scenario output</h3><p>Recalculated from your inputs</p></div></div><div class="card-body"><div class="calc-result"><span>Gross rental yield</span><strong id="calcGross">—</strong><small>Potential annual rent ÷ purchase price, before vacancy and costs</small></div><div class="calc-result"><span>Effective annual rental income</span><strong id="calcEffectiveRent">—</strong><small>Annual rent after the vacancy allowance</small></div><div class="calc-result"><span>Estimated annual net operating income (NOI)</span><strong id="calcNOI">—</strong><small>After vacancy, insurance, tax, maintenance, management and HOA; before capital reserve</small></div><div class="calc-result"><span>Annual cash flow after capital reserve</span><strong id="calcCashFlow">—</strong><small>NOI minus the annual capital reserve entered above</small></div><div class="calc-result"><span>Net operating yield</span><strong id="calcNet">—</strong><small>Annual NOI ÷ purchase price</small></div><hr class="divider"><div class="calc-result"><span>Downside stress test · annual NOI</span><strong id="calcStressNOI">—</strong><small>Rent −10%, vacancy +5 percentage points, insurance +25%, tax and maintenance +15%</small></div><div class="calc-result"><span>Downside stress · cash flow after reserve</span><strong id="calcStressCashFlow">—</strong><small>Stress NOI minus the same annual capital reserve</small></div><div class="calc-result"><span>Downside stress · operating yield</span><strong id="calcStressNet">—</strong><small>Stress NOI ÷ purchase price</small></div><hr class="divider"><p class="footnote">Illustrative unlevered scenario only. No financing, closing costs, income taxes or verified rent/insurance quote. Not investment, tax, legal or financial advice.</p></div></div></div>
   </section>
@@ -226,30 +226,26 @@ function analyzeAddress(fromAnalysis=false){
  if (runCheck) runCheck.click();
 }
 function recalc(){
+ const ids=['calcPrice','calcRent','calcInsurance','calcTax','calcUpkeep','calcVacancy','calcManagement','calcHoa','calcCapex'];
+ const complete=ids.every(id=>{const el=document.getElementById(id);return el&&el.value.trim()!=='';});
+ const outputIds=['calcGross','calcEffectiveRent','calcNOI','calcCashFlow','calcNet','calcStressNOI','calcStressCashFlow','calcStressNet'];
+ if(!complete){outputIds.forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='Enter all inputs';});return;}
  const get=id=>Math.max(0,Number(document.getElementById(id)?.value)||0);
  const price=get('calcPrice'),rent=get('calcRent'),ins=get('calcInsurance'),tax=get('calcTax'),upkeep=get('calcUpkeep');
  const vacancy=Math.min(100,get('calcVacancy'))/100,management=Math.min(100,get('calcManagement'))/100;
  const hoa=get('calcHoa'),capex=get('calcCapex');
- const grossRent=rent*12;
- const effectiveRent=grossRent*(1-vacancy);
- const managementCost=effectiveRent*management;
- const noi=effectiveRent-ins-tax-upkeep-managementCost-hoa;
- const cashFlow=noi-capex;
- const stressedRent=grossRent*0.9;
- const stressedVacancy=Math.min(1,vacancy+0.05);
- const stressedEffectiveRent=stressedRent*(1-stressedVacancy);
- const stressedManagement=stressedEffectiveRent*management;
+ const grossRent=rent*12,effectiveRent=grossRent*(1-vacancy),managementCost=effectiveRent*management;
+ const noi=effectiveRent-ins-tax-upkeep-managementCost-hoa,cashFlow=noi-capex;
+ const stressedRent=grossRent*0.9,stressedVacancy=Math.min(1,vacancy+0.05);
+ const stressedEffectiveRent=stressedRent*(1-stressedVacancy),stressedManagement=stressedEffectiveRent*management;
  const stressedNoi=stressedEffectiveRent-ins*1.25-tax*1.15-upkeep*1.15-stressedManagement-hoa;
  const stressedCashFlow=stressedNoi-capex;
  const money=value=>(value<0?'−':'')+'$'+Math.round(Math.abs(value)).toLocaleString('en-US');
  const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
- set('calcGross',price>0?(grossRent/price*100).toFixed(2)+'%':'—');
- set('calcEffectiveRent',money(effectiveRent));
- set('calcNOI',money(noi));
- set('calcCashFlow',money(cashFlow));
+ set('calcGross',price>0?(grossRent/price*100).toFixed(2)+'%':'Price must be above $0');
+ set('calcEffectiveRent',money(effectiveRent));set('calcNOI',money(noi));set('calcCashFlow',money(cashFlow));
  set('calcNet',price>0?(noi/price*100).toFixed(2)+'%':'—');
- set('calcStressNOI',money(stressedNoi));
- set('calcStressCashFlow',money(stressedCashFlow));
+ set('calcStressNOI',money(stressedNoi));set('calcStressCashFlow',money(stressedCashFlow));
  set('calcStressNet',price>0?(stressedNoi/price*100).toFixed(2)+'%':'—');
 }
 

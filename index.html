@@ -338,10 +338,10 @@ const femaResponse = await fetch(femaUrl, {signal: AbortSignal.timeout(15000)});
       const result = await femaResponse.json();
       if (result.error) throw new Error(result.error.message || 'FEMA returned an error.');
 
-      status.textContent = 'FEMA response received';
-      summary.textContent = 'Address matched: ' + matchedAddress;
       const queriedAt = new Date().toLocaleString();
       const features = result.features || [];
+      status.textContent = features.length ? 'Flood zone returned' : 'No polygon returned';
+      summary.textContent = 'Address matched: ' + matchedAddress + '. FEMA returned ' + features.length + ' matching flood-hazard feature(s).';
       if (validatedValue) validatedValue.textContent = queriedAt;
       if (!features.length) {
         if (floodValue) floodValue.textContent = 'No match';
@@ -353,10 +353,13 @@ const femaResponse = await fetch(femaUrl, {signal: AbortSignal.timeout(15000)});
         if (floodNote) floodNote.textContent = 'FEMA flood-hazard polygon match · verify parcel and building';
         details.innerHTML = features.map(function(feature, index){
           const a = feature.attributes || {};
+          const sfha = String(a.SFHA_TF || '').toUpperCase();
+          const sfhaLabel = sfha === 'T' ? 'Yes — FEMA flag indicates a Special Flood Hazard Area' : sfha === 'F' ? 'No — FEMA flag is not set for this feature' : 'Unknown — no usable FEMA flag returned';
           return '<div style="border-top:1px solid var(--line);padding:10px 0">' +
             '<strong>FEMA map feature ' + (index + 1) + '</strong><br>' +
             'Flood zone: <strong>' + safeText(a.FLD_ZONE) + '</strong><br>' +
-            'Special Flood Hazard Area flag: ' + safeText(a.SFHA_TF) + '<br>' +
+            'Special Flood Hazard Area: ' + safeText(sfhaLabel) + '<br>' +
+            'Raw FEMA flag: ' + safeText(a.SFHA_TF) + '<br>' +
             'Zone subtype: ' + safeText(a.ZONE_SUBTY) + '<br>' +
             'FEMA map identifier: ' + safeText(a.DFIRM_ID) + '</div>';
         }).join('');

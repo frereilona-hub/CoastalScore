@@ -334,7 +334,7 @@ addAIMessage(answer,'ai');}
       let esriError = '';
       try {
         const geoUrl = 'https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?' + new URLSearchParams({
-          singleLine: address, outFields: 'Match_addr,Addr_type', maxLocations: '1', forStorage: 'false', outSR: '4326', f: 'json'
+          singleLine: address, sourceCountry: 'USA', outFields: '*', maxLocations: '1', forStorage: 'false', outSR: '4326', f: 'json'
         });
         const geoResponse = await fetch(geoUrl, {headers:{'Accept':'application/json'}, signal:AbortSignal.timeout(12000)});
         if (!geoResponse.ok) throw new Error('Esri HTTP ' + geoResponse.status);
@@ -342,6 +342,8 @@ addAIMessage(answer,'ai');}
         if (geoData.error) throw new Error(geoData.error.message || 'Esri geocoder error');
         const candidate = (geoData.candidates || []).find(c => c && c.location && Number.isFinite(Number(c.location.x)) && Number.isFinite(Number(c.location.y)));
         if (!candidate) throw new Error('No Esri address match');
+        const candidateText = [candidate.address, candidate.attributes && candidate.attributes.Region, candidate.attributes && candidate.attributes.RegionAbbr, candidate.attributes && candidate.attributes.Country].filter(Boolean).join(' ');
+        if (!/\\bFlorida\\b|\\bFL\\b/i.test(candidateText)) throw new Error('The address match could not be confirmed in Florida. Include the city, FL and ZIP code.');
         lat = Number(candidate.location.y);
         lon = Number(candidate.location.x);
         matchedAddress = candidate.address || address;
@@ -356,6 +358,8 @@ addAIMessage(answer,'ai');}
         const nominatimData = await nominatimResponse.json();
         const match = Array.isArray(nominatimData) ? nominatimData.find(item => Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lon))) : null;
         if (!match) throw new Error('Address not found. Enter the full street address, city, Florida and ZIP code.');
+        const nominatimState = (match.address && match.address.state) || '';
+        if (!/Florida/i.test(nominatimState + ' ' + (match.display_name || ''))) throw new Error('The address result could not be confirmed in Florida. Include Florida and the ZIP code.');
         lat = Number(match.lat);
         lon = Number(match.lon);
         matchedAddress = match.display_name || address;
@@ -364,7 +368,7 @@ addAIMessage(answer,'ai');}
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error('The address could not be converted to map coordinates.');
       const addressMeta = document.getElementById('analysisMeta');
       const addressStatus = document.getElementById('addressStatus');
-      if (addressMeta) addressMeta.textContent = 'Location matched by ' + geocodeSource + ' · parcel/building identity not independently verified';
+      if (addressMeta) addressMeta.textContent = 'Location matched by ' + geocodeSource + ' · coordinates ' + lat.toFixed(6) + ', ' + lon.toFixed(6) + ' · parcel/building identity not independently verified';
       if (addressStatus) addressStatus.textContent = 'Location matched';
 
       failedAt = 'FEMA flood-zone query via Cloudflare Worker';
@@ -375,7 +379,7 @@ addAIMessage(answer,'ai');}
       const queriedAt = new Date().toLocaleString();
       const features = result.features || [];
       status.textContent = features.length ? 'Flood zone returned' : 'No polygon returned';
-      summary.textContent = 'Address matched: ' + matchedAddress + '. FEMA returned ' + features.length + ' matching flood-hazard feature(s).';
+      summary.textContent = 'Address matched: ' + matchedAddress + '. ' + (result.source || 'Flood-hazard source') + ' returned ' + features.length + ' matching feature(s) for the geocoded point.';
       if (validatedValue) validatedValue.textContent = queriedAt;
       if (!features.length) {
         if (floodValue) floodValue.textContent = 'No match';
@@ -398,7 +402,7 @@ addAIMessage(answer,'ai');}
             'FEMA map identifier: ' + safeText(a.DFIRM_ID) + '</div>';
         }).join('');
       }
-      details.innerHTML += '<p class="footnote">Address location source: ' + safeText(geocodeSource) + '. FEMA source: National Flood Hazard Layer, Flood Hazard Zones (layer 28). Checked: ' + safeText(queriedAt) + '.</p>';
+      details.innerHTML += '<p class="footnote">Address location source: ' + safeText(geocodeSource) + '. Coordinates: ' + safeText(lat.toFixed(6) + ', ' + lon.toFixed(6)) + '. Flood data source: ' + safeText(result.source || 'Not specified') + (result.fallback ? ' (county fallback source)' : '') + '. Checked: ' + safeText(queriedAt) + '. Point screening only; verify the parcel/building on the official map.</p>';
     } catch(error) {
       status.textContent = 'Data unavailable';
       if (floodValue) floodValue.textContent = 'Unavailable';

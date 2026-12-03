@@ -555,15 +555,15 @@ addAIMessage(answer,'ai');}
 
       const queriedAt = new Date().toLocaleString();
       const features = result.features || [];
-      status.textContent = features.length ? 'Zone inondable returned' : 'Aucun polygone retourné';
+      status.textContent = features.length ? 'Zone inondable détectée' : 'Aucune zone détectée à cet emplacement';
       const floodRegisterStatus = document.getElementById('floodRegisterStatus');
-      if (floodRegisterStatus) { floodRegisterStatus.textContent = features.length ? 'Point checked · parcel unverified' : 'No polygon · risk unresolved'; floodRegisterStatus.className = 'tag ' + (features.length ? 'gold' : 'gray'); }
+      if (floodRegisterStatus) { floodRegisterStatus.textContent = features.length ? 'Point vérifié · parcelle à confirmer' : 'Aucune zone identifiée · risque à vérifier'; floodRegisterStatus.className = 'tag ' + (features.length ? 'gold' : 'gray'); }
       summary.textContent = 'Adresse localisée : ' + matchedAddress + '. ' + (result.source || 'Flood-hazard source') + ' returned ' + features.length + ' matching feature(s) for the geocoded point.';
       if (validatedValue) validatedValue.textContent = queriedAt;
       if (!features.length) {
         if (floodRegisterStatus) { floodRegisterStatus.textContent = 'No polygon · risk unresolved'; floodRegisterStatus.className = 'tag gray'; }
         if (floodValue) floodValue.textContent = 'Aucune correspondance';
-        if (floodNote) floodNote.textContent = 'Aucun polygone FEMA retourné ; cela ne signifie pas que le risque est nul';
+        if (floodNote) floodNote.textContent = 'Aucune zone inondable identifiée par FEMA à cet emplacement ; cela ne signifie pas que le risque est nul';
         details.innerHTML = '<div class="notice"><strong>Aucune correspondanceing flood-zone polygon was returned.</strong> Cela ne signifie pas qu’il n’existe aucun risque d’inondation. Vérifiez directement l’emplacement sur la carte officielle FEMA.</div>';
       } else {
         const firstAttrs = features[0].attributes || {};

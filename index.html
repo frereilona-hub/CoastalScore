@@ -508,7 +508,7 @@ addAIMessage(answer,'ai');}
           const region = String(a.Region || a.State || '').trim().toLowerCase();
           const regionAbbr = String(a.RegionAbbr || a.StateAbbr || '').trim().toUpperCase();
           const addressText = String(c.address || '');
-          return region === 'florida' || regionAbbr === 'FL' || /\\bFlorida\\b/i.test(addressText) || /(?:,|\\s)FL(?:\\s|,|$)/i.test(addressText);
+          return region === 'florida' || regionAbbr === 'FL' || /\bFlorida\b/i.test(addressText) || /(?:,|\s)FL(?:\s|,|$)/i.test(addressText);
         });
         if (!candidate) throw new Error('No confirmed Florida address match. Include the city, FL and ZIP code.');
         lat = Number(candidate.location.y);

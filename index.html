@@ -495,16 +495,22 @@ addAIMessage(answer,'ai');}
       let esriError = '';
       try {
         const geoUrl = 'https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?' + new URLSearchParams({
-          singleLine: address, sourceCountry: 'USA', outFields: '*', maxLocations: '1', forStorage: 'false', outSR: '4326', f: 'json'
+          singleLine: address, sourceCountry: 'USA', outFields: '*', maxLocations: '5', forStorage: 'false', outSR: '4326', f: 'json'
         });
         const geoResponse = await fetch(geoUrl, {headers:{'Accept':'application/json'}, signal:AbortSignal.timeout(12000)});
         if (!geoResponse.ok) throw new Error('Esri HTTP ' + geoResponse.status);
         const geoData = await geoResponse.json();
         if (geoData.error) throw new Error(geoData.error.message || 'Esri geocoder error');
-        const candidate = (geoData.candidates || []).find(c => c && c.location && Number.isFinite(Number(c.location.x)) && Number.isFinite(Number(c.location.y)));
-        if (!candidate) throw new Error('No Esri address match');
-        const candidateText = [candidate.address, candidate.attributes && candidate.attributes.Region, candidate.attributes && candidate.attributes.RegionAbbr, candidate.attributes && candidate.attributes.Country].filter(Boolean).join(' ');
-        if (!/\bFlorida\b|\bFL\b/i.test(candidateText)) throw new Error('The address match could not be confirmed in Florida. Include the city, FL and ZIP code.');
+        // Prefer an explicitly identified Florida candidate; avoid loose state-text matches.
+        const candidate = (geoData.candidates || []).find(c => {
+          if (!c || !c.location || !Number.isFinite(Number(c.location.x)) || !Number.isFinite(Number(c.location.y))) return false;
+          const a = c.attributes || {};
+          const region = String(a.Region || a.State || '').trim().toLowerCase();
+          const regionAbbr = String(a.RegionAbbr || a.StateAbbr || '').trim().toUpperCase();
+          const addressText = String(c.address || '');
+          return region === 'florida' || regionAbbr === 'FL' || /\\bFlorida\\b/i.test(addressText) || /(?:,|\\s)FL(?:\\s|,|$)/i.test(addressText);
+        });
+        if (!candidate) throw new Error('No confirmed Florida address match. Include the city, FL and ZIP code.');
         lat = Number(candidate.location.y);
         lon = Number(candidate.location.x);
         matchedAddress = candidate.address || address;

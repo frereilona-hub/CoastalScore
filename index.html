@@ -184,7 +184,7 @@
      <div class="card-head"><div><h3>Assistant à l’analyse immobilière</h3><p>Posez vos questions sur les risques climatiques, les charges et les arbitrages d’investissement</p></div><span class="tag gray">Mode démonstration</span></div>
      <div class="card-body">
       <div id="aiMessages" style="display:flex;flex-direction:column;gap:12px;min-height:210px;max-height:420px;overflow:auto;padding:4px 0 16px">
-       <div style="align-self:flex-start;max-width:94%;background:#edf5f4;border:1px solid #deecea;border-radius:10px;padding:13px 14px;font-size:12px"><strong style="display:block;margin-bottom:5px;color:#087f8c">✧ CoastalScore guide</strong>Hi. I can help structure an investment review using the information entered here. The current prototype uses sample assumptions, so I will clearly flag what still needs verification.</div>
+       <div style="align-self:flex-start;max-width:94%;background:#edf5f4;border:1px solid #deecea;border-radius:10px;padding:13px 14px;font-size:12px"><strong style="display:block;margin-bottom:5px;color:#087f8c">✧ CoastalScore guide</strong>Bonjour ! Je peux vous aider à structurer l’analyse d’un investissement à partir des informations saisies ici. Ce prototype utilise encore des hypothèses d’exemple : je signalerai clairement les éléments qui restent à vérifier.</div>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px">
        <button class="btn small" onclick="askAI('What should I verify before buying a coastal property in Florida?')">Liste des vérifications avant achat</button>
@@ -195,13 +195,13 @@
        <input id="aiInput" aria-label="Ask Assistant CoastalScore" placeholder="Posez une question sur un bien ou un risque d’investissement…" style="flex:1;min-width:0;border:1px solid #dfe6ec;border-radius:8px;padding:12px;outline:0">
        <button class="btn primary" type="submit">Envoyer ↗</button>
       </form>
-      <p class="footnote">Demo assistant only. No message is sent to an external AI service, and this prototype does not fetch live property data.</p>
+      <p class="footnote">Assistant de démonstration uniquement. Aucun message n’est envoyé à un service d’IA externe et ce prototype ne récupère pas de données immobilières en temps réel.</p>
      </div>
     </div>
     <div class="card">
      <div class="card-head"><div><h3>Fonctionnement prévu de l’assistant</h3><p>Conçu pour la confiance des investisseurs</p></div></div>
      <div class="card-body">
-      <div class="insight"><div class="insight-icon">01</div><div><strong>S’appuyer sur des preuves, pas sur des suppositions</strong><p>Base answers on the selected property's data, show the source and retrieval date, and label missing evidence.</p></div></div>
+      <div class="insight"><div class="insight-icon">01</div><div><strong>S’appuyer sur des preuves, pas sur des suppositions</strong><p>Fonder les réponses sur les données du bien sélectionné, afficher les sources et leur date de consultation, et signaler les informations manquantes.</p></div></div>
       <div class="insight"><div class="insight-icon">02</div><div><strong>Distinguer deux catégories de risques</strong><p>Climate exposure describes a hazard; financial impact depends on the building, insurance, mitigation and investment assumptions.</p></div></div>
       <div class="insight"><div class="insight-icon">03</div><div><strong>Expliquer les compromis</strong><p>Summarise upside, downside and the next checks an investor should complete—without making a guaranteed buy/no-buy decision.</p></div></div>
       <div class="notice">To make this a real AI feature, the next step is to connect a model API securely through a backend and pass it verified property data. Never put a private API key in this HTML file.</div>
@@ -417,11 +417,11 @@ function addAIMessage(text, who){const box=document.getElementById('aiMessages')
 function askAI(q){document.getElementById('aiInput').value=q;sendAI()}
 function sendAI(){const input=document.getElementById('aiInput');const q=(input.value||'').trim();if(!q)return;input.value='';addAIMessage(q,'user');const lower=q.toLowerCase();let answer='';
 if(/insurance|premium|assurance|prime|franchise/.test(lower)){answer='Assurance can materially change the economics of a Florida rental. Start with a property-specific quote, then include the premium, deductible and coverage exclusions in annual operating costs. Recalculate net operating income after insurance and test a higher-premium scenario. The $6,000 figure shown elsewhere is only an illustrative input—not a quote. Obtain current written quotes before making a decision.'}
-else if(/compare|versus|vs|risk.*return|financial risk|compar|risque.*rendement/.test(lower)){answer='Keep climate exposure and financial impact separate. Climate exposure describes hazards such as flooding, storms or extreme heat. Financial impact depends on the exact building, elevation, insurance availability and cost, mitigation needs, rental income and operating expenses. Compare properties using the same financial assumptions, and flag any risk metric whose source or date has not been verified. The sample scores in this prototype are not validated data.'}
+else if(/compare|versus|vs|risk.*return|financial risk|compar|risque.*rendement/.test(lower)){answer='Il est essentiel de distinguer l’exposition aux risques climatiques de leurs conséquences financières. L’exposition concerne notamment les inondations, les tempêtes et les fortes chaleurs. L’impact financier dépend du bâtiment, de son altitude, de la disponibilité et du coût de l’assurance, des travaux de prévention, des loyers et des charges. Comparez les biens avec les mêmes hypothèses financières et signalez tout indicateur dont la source ou la date n’a pas été vérifiée. Les scores d’exemple de ce prototype ne sont pas des données validées.'}
 else if(/checklist|before buying|before.*buy|due diligence|verify|avant achat|avant.*acheter|vérifier|verification/.test(lower)){answer='Liste des vérifications avant achat:\\n1. Confirm the exact address and parcel identity.\\n2. Check the official FEMA flood map and record the map panel and date.\\n3. Request an elevation certificate or suitable survey where relevant.\\n4. Obtain written insurance quotes with coverage, deductibles and exclusions.\\n5. Review roof age, wind mitigation and building condition.\\n6. Verify rent comparables, taxes, maintenance, vacancy and management costs.\\n7. Tester la résistance du revenu net d’exploitation under higher insurance and repair costs.\\n\\nI cannot verify those items from this demo page; each needs supporting evidence.'}
-else if(/yield|rent|return|profit|rendement|rentabil|loyer|location|cash.?flow/.test(lower)){answer='To assess rental returns, start with annual rent divided by purchase price for gross yield. Then deduct vacancy, insurance, property tax, maintenance and other operating costs to estimate net operating income. For a fuller investment case, include management, capital expenditure, closing costs, financing and taxes. Use verified rent evidence and a property-specific insurance quote. The calculator includes user-entered management, HOA and capital-reserve assumptions, plus a downside stress test; financing, closing costs and tax effects remain excluded.'}
-else if(/score|flood|storm|heat|climate|inond|tempête|risque|climat|submersion|chaleur/.test(lower)){answer='Treat the displayed climate scores as illustrative placeholders, not a verified assessment of the entered address. A production analysis should identify the exact property or parcel, link each indicator to its underlying source, show the data date and geographic resolution, and mark missing or uncertain evidence. For a Florida property, verify flood information with official FEMA resources and assess building-specific wind mitigation and insurance separately.'}
-else{answer='I can help structure the analysis, but this demo has no live AI model or verified property feed connected. For a useful investment review, collect the exact address/parcel, purchase price, rent evidence, insurance quote, property tax, maintenance, vacancy assumption and documented climate sources. I can then help organise the questions and calculations, while clearly distinguishing confirmed facts from assumptions.'}
+else if(/yield|rent|return|profit|rendement|rentabil|loyer|location|cash.?flow/.test(lower)){answer='Pour évaluer le rendement locatif, divisez les loyers annuels par le prix d’achat afin d’obtenir le rendement brut. Déduisez ensuite la vacance locative, l’assurance, les taxes foncières, l’entretien et les autres charges pour estimer le revenu net d’exploitation. Pour une analyse complète, ajoutez la gestion, les provisions pour travaux, les frais d’acquisition, le financement et la fiscalité. Appuyez-vous sur des références de loyers vérifiées et un devis d’assurance propre au bien. Le simulateur intègre vos hypothèses de gestion, de copropriété et de réserve pour travaux, ainsi qu’un scénario défavorable.'}
+else if(/score|flood|storm|heat|climate|inond|tempête|risque|climat|submersion|chaleur/.test(lower)){answer='Considérez les scores climatiques affichés comme des exemples indicatifs, et non comme une évaluation vérifiée de l’adresse saisie. Une analyse aboutie devra identifier précisément le bien ou la parcelle, relier chaque indicateur à sa source, afficher la date des données et leur précision géographique, et signaler les informations manquantes ou incertaines. En Floride, vérifiez les informations relatives aux inondations auprès de FEMA et examinez séparément les protections du bâtiment contre le vent ainsi que son assurance.'}
+else{answer='Je peux vous aider à structurer l’analyse, mais cette démonstration n’est reliée ni à un modèle d’IA en direct ni à un flux de données immobilières vérifiées. Pour étudier un investissement, rassemblez l’adresse exacte et la référence cadastrale, le prix d’achat, les justificatifs de loyers, le devis d’assurance, les taxes foncières, les coûts d’entretien, l’hypothèse de vacance et les sources climatiques documentées. Je pourrai ensuite organiser les questions et les calculs en distinguant clairement les faits confirmés des hypothèses.'}
 addAIMessage(answer,'ai');}
 
 
@@ -468,7 +468,7 @@ addAIMessage(answer,'ai');}
           error.retryable = response.status >= 500;
           throw error;
         }
-        if (!data || typeof data !== 'object') throw new Error('The FEMA relay returned an unreadable response.');
+        if (!data || typeof data !== 'object') throw new Error('Le relais FEMA a retourné une réponse illisible.');
         if (data.error) {
           const error = new Error(data.error);
           error.retryable = true;
@@ -496,7 +496,7 @@ addAIMessage(answer,'ai');}
     if (floodNote) floodNote.textContent = 'Demande d’un résultat FEMA à partir de l’adresse';
     if (validatedValue) validatedValue.textContent = '—';
     status.textContent = 'Vérification en cours…';
-    summary.textContent = 'Finding the address, then checking FEMA’s current National Flood Hazard Layer…';
+    summary.textContent = 'Localisation de l’adresse, puis consultation de la carte FEMA actuelle des zones inondables…';
     details.textContent = '';
    let failedAt = 'US address geocoding';
     try {
@@ -520,7 +520,7 @@ addAIMessage(answer,'ai');}
           const addressText = String(c.address || '');
           return region === 'florida' || regionAbbr === 'FL' || /\bFlorida\b/i.test(addressText) || /(?:,|\s)FL(?:\s|,|$)/i.test(addressText);
         });
-        if (!candidate) throw new Error('No confirmed Florida address match. Include the city, FL and ZIP code.');
+        if (!candidate) throw new Error('Aucune correspondance confirmée en Floride. Ajoutez la ville, FL et le code postal.');
         lat = Number(candidate.location.y);
         lon = Number(candidate.location.x);
         matchedAddress = candidate.address || address;
@@ -536,7 +536,7 @@ addAIMessage(answer,'ai');}
         const match = Array.isArray(nominatimData) ? nominatimData.find(item => Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lon))) : null;
         if (!match) throw new Error('Adresse introuvable. Saisissez le numéro, la rue, la ville, Florida et le code postal.');
         const nominatimState = (match.address && match.address.state) || '';
-        if (!/Florida/i.test(nominatimState + ' ' + (match.display_name || ''))) throw new Error('The address result could not be confirmed in Florida. Include Florida and the ZIP code.');
+        if (!/Florida/i.test(nominatimState + ' ' + (match.display_name || ''))) throw new Error('La localisation obtenue n’a pas pu être confirmée en Floride. Ajoutez Florida et le code postal.');
         lat = Number(match.lat);
         lon = Number(match.lon);
         matchedAddress = match.display_name || address;
@@ -545,7 +545,7 @@ addAIMessage(answer,'ai');}
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error('L’adresse n’a pas pu être convertie en coordonnées géographiques.');
       const addressMeta = document.getElementById('analysisMeta');
       const addressStatus = document.getElementById('addressStatus');
-      if (addressMeta) addressMeta.textContent = 'Localisation trouvée by ' + geocodeSource + ' · coordinates ' + lat.toFixed(6) + ', ' + lon.toFixed(6) + ' · parcel/building identity not independently verified';
+      if (addressMeta) addressMeta.textContent = 'Localisation trouvée by ' + geocodeSource + ' · coordinates ' + lat.toFixed(6) + ', ' + lon.toFixed(6) + ' · identité de la parcelle et du bâtiment non vérifiée indépendamment';
       if (addressStatus) addressStatus.textContent = 'Localisation trouvée';
 
       failedAt = 'FEMA flood-zone query via Cloudflare Worker';
@@ -558,13 +558,13 @@ addAIMessage(answer,'ai');}
       status.textContent = features.length ? 'Zone inondable returned' : 'Aucun polygone retourné';
       const floodRegisterStatus = document.getElementById('floodRegisterStatus');
       if (floodRegisterStatus) { floodRegisterStatus.textContent = features.length ? 'Point checked · parcel unverified' : 'No polygon · risk unresolved'; floodRegisterStatus.className = 'tag ' + (features.length ? 'gold' : 'gray'); }
-      summary.textContent = 'Address matched: ' + matchedAddress + '. ' + (result.source || 'Flood-hazard source') + ' returned ' + features.length + ' matching feature(s) for the geocoded point.';
+      summary.textContent = 'Adresse localisée : ' + matchedAddress + '. ' + (result.source || 'Flood-hazard source') + ' returned ' + features.length + ' matching feature(s) for the geocoded point.';
       if (validatedValue) validatedValue.textContent = queriedAt;
       if (!features.length) {
         if (floodRegisterStatus) { floodRegisterStatus.textContent = 'No polygon · risk unresolved'; floodRegisterStatus.className = 'tag gray'; }
         if (floodValue) floodValue.textContent = 'Aucune correspondance';
-        if (floodNote) floodNote.textContent = 'No FEMA polygon returned; this is not a zero-risk result';
-        details.innerHTML = '<div class="notice"><strong>Aucune correspondanceing flood-zone polygon was returned.</strong> This does not mean there is no flood risk. Verify the location directly on FEMA’s official map.</div>';
+        if (floodNote) floodNote.textContent = 'Aucun polygone FEMA retourné ; cela ne signifie pas que le risque est nul';
+        details.innerHTML = '<div class="notice"><strong>Aucune correspondanceing flood-zone polygon was returned.</strong> Cela ne signifie pas qu’il n’existe aucun risque d’inondation. Vérifiez directement l’emplacement sur la carte officielle FEMA.</div>';
       } else {
         const firstAttrs = features[0].attributes || {};
         if (floodValue) floodValue.textContent = firstAttrs.FLD_ZONE || 'Zone returned';
@@ -601,7 +601,7 @@ addAIMessage(answer,'ai');}
       if (floodRegisterStatus) { floodRegisterStatus.textContent = 'Check failed · unresolved'; floodRegisterStatus.className = 'tag gray'; }
       if (floodValue) floodValue.textContent = 'Indisponible';
       if (floodNote) floodNote.textContent = 'FEMA screening did not return a result';
-      summary.textContent = 'The live check failed. No flood-risk result has been inferred.';
+      summary.textContent = 'La vérification en direct a échoué. Aucun niveau de risque d’inondation n’a été déduit.';
 details.textContent = 'Failed during ' + failedAt + ': ' + (error && error.message ? error.message : 'Erreur inconnue') + '. You can still check the property on FEMA’s official map.';    } finally {
       button.disabled = false;
     }

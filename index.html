@@ -156,8 +156,15 @@
     <div class="field"><label>Property management (%)</label><input id="calcManagement" type="number" min="0" max="100" step="0.5" value="" required oninput="recalc()"></div>
     <div class="field"><label>Annual HOA / fixed fees (USD)</label><input id="calcHoa" type="number" min="0" value="" required oninput="recalc()"></div>
     <div class="field"><label>Annual capital reserve (USD)</label><input id="calcCapex" type="number" min="0" value="" required oninput="recalc()"></div>
-   </div><div class="notice">NOI is calculated before the capital reserve. Cash flow after reserve is shown separately. Financing, closing costs, income taxes, utilities not entered above and major one-off assessments are excluded. All inputs are user assumptions—not verified market data.</div></div></div>
-   <div class="card"><div class="card-head"><div><h3>Scenario output</h3><p>Recalculated from your inputs</p></div></div><div class="card-body"><div class="calc-result"><span>Gross rental yield</span><strong id="calcGross">—</strong><small>Potential annual rent ÷ purchase price, before vacancy and costs</small></div><div class="calc-result"><span>Effective annual rental income</span><strong id="calcEffectiveRent">—</strong><small>Annual rent after the vacancy allowance</small></div><div class="calc-result"><span>Insurance cost as share of gross rent</span><strong id="calcInsuranceBurden">—</strong><small>Annual insurance ÷ potential annual rent, before vacancy and other costs</small></div><div class="calc-result"><span>Estimated annual net operating income (NOI)</span><strong id="calcNOI">—</strong><small>After vacancy, insurance, tax, maintenance, management and HOA; before capital reserve</small></div><div class="calc-result"><span>Annual cash flow after capital reserve</span><strong id="calcCashFlow">—</strong><small>NOI minus the annual capital reserve entered above</small></div><div class="calc-result"><span>Net operating yield</span><strong id="calcNet">—</strong><small>Annual NOI ÷ purchase price</small></div><hr class="divider"><div class="calc-result"><span>Downside stress test · annual NOI</span><strong id="calcStressNOI">—</strong><small>Rent −10%, vacancy +5 percentage points, insurance +25%, tax and maintenance +15%</small></div><div class="calc-result"><span>Downside stress · cash flow after reserve</span><strong id="calcStressCashFlow">—</strong><small>Stress NOI minus the same annual capital reserve</small></div><div class="calc-result"><span>Downside stress · operating yield</span><strong id="calcStressNet">—</strong><small>Stress NOI ÷ purchase price</small></div><hr class="divider"><p class="footnote">Illustrative unlevered scenario only. No financing, closing costs, income taxes or verified rent/insurance quote. Not investment, tax, legal or financial advice.</p></div></div></div>
+    <div class="field"><label>Down payment (%) · optional</label><input id="calcDownPayment" type="number" min="0" max="99.9" step="0.5" placeholder="e.g. 25" oninput="recalc()"></div>
+    <div class="field"><label>Mortgage interest rate (%) · optional</label><input id="calcInterestRate" type="number" min="0" max="30" step="0.1" placeholder="e.g. 7" oninput="recalc()"></div>
+    <div class="field"><label>Loan term (years) · optional</label><input id="calcLoanTerm" type="number" min="1" max="50" step="1" placeholder="e.g. 30" oninput="recalc()"></div>
+   </div><div class="notice">NOI is calculated before the capital reserve. Cash flow after reserve is shown separately. Financing, closing costs, income taxes, utilities not entered above and major one-off assessments are excluded from the unlevered NOI and cash-flow figures. Optional mortgage inputs below estimate principal and interest only. All inputs are user assumptions—not verified market data.</div></div></div>
+   <div class="card"><div class="card-head"><div><h3>Scenario output</h3><p>Recalculated from your inputs</p></div></div><div class="card-body"><div class="calc-result"><span>Gross rental yield</span><strong id="calcGross">—</strong><small>Potential annual rent ÷ purchase price, before vacancy and costs</small></div><div class="calc-result"><span>Effective annual rental income</span><strong id="calcEffectiveRent">—</strong><small>Annual rent after the vacancy allowance</small></div><div class="calc-result"><span>Insurance cost as share of gross rent</span><strong id="calcInsuranceBurden">—</strong><small>Annual insurance ÷ potential annual rent, before vacancy and other costs</small></div><div class="calc-result"><span>Estimated annual net operating income (NOI)</span><strong id="calcNOI">—</strong><small>After vacancy, insurance, tax, maintenance, management and HOA; before capital reserve</small></div><div class="calc-result"><span>Annual cash flow after capital reserve</span><strong id="calcCashFlow">—</strong><small>NOI minus the annual capital reserve entered above</small></div>
+    <div class="calc-result"><span>Estimated annual mortgage debt service</span><strong id="calcDebtService">Add financing assumptions</strong><small>Principal and interest only · amortizing loan estimate</small></div>
+    <div class="calc-result"><span>Leveraged annual cash flow after reserve and debt service</span><strong id="calcLeveredCashFlow">Add financing assumptions</strong><small>Unlevered cash flow minus estimated annual principal and interest</small></div>
+    <div class="calc-result"><span>Cash-on-cash return</span><strong id="calcCashOnCash">Add financing assumptions</strong><small>Leveraged annual cash flow ÷ down payment; excludes closing costs and taxes</small></div>
+    <div class="calc-result"><span>Downside leveraged cash flow</span><strong id="calcStressLeveredCashFlow">Add financing assumptions</strong><small>Downside operating scenario minus the same scheduled debt service</small></div><div class="calc-result"><span>Net operating yield</span><strong id="calcNet">—</strong><small>Annual NOI ÷ purchase price</small></div><hr class="divider"><div class="calc-result"><span>Downside stress test · annual NOI</span><strong id="calcStressNOI">—</strong><small>Rent −10%, vacancy +5 percentage points, insurance +25%, tax and maintenance +15%</small></div><div class="calc-result"><span>Downside stress · cash flow after reserve</span><strong id="calcStressCashFlow">—</strong><small>Stress NOI minus the same annual capital reserve</small></div><div class="calc-result"><span>Downside stress · operating yield</span><strong id="calcStressNet">—</strong><small>Stress NOI ÷ purchase price</small></div><hr class="divider"><p class="footnote">Illustrative unlevered scenario only. No financing, closing costs, income taxes or verified rent/insurance quote. Not investment, tax, legal or financial advice.</p></div></div></div>
   </section>
 
   <section class="page" id="ai">
@@ -335,7 +342,8 @@ function recalc(){
  const ids=['calcPrice','calcRent','calcInsurance','calcTax','calcUpkeep','calcVacancy','calcManagement','calcHoa','calcCapex'];
  const complete=ids.every(id=>{const el=document.getElementById(id);return el&&el.value.trim()!=='';});
  const outputIds=['calcGross','calcEffectiveRent','calcInsuranceBurden','calcNOI','calcCashFlow','calcNet','calcStressNOI','calcStressCashFlow','calcStressNet'];
- if(!complete){outputIds.forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='Enter all inputs';});const status=document.getElementById('financialResilienceStatus');if(status)status.textContent='Not assessed';const note=document.getElementById('financialResilienceNote');if(note)note.textContent='Complete all assumptions to assess the base and downside scenarios';const insurance=document.getElementById('dashboardInsurance');if(insurance)insurance.textContent='Not provided';renderPropertyFinancialSnapshot();return;}
+ const financeOutputIds=['calcDebtService','calcLeveredCashFlow','calcCashOnCash','calcStressLeveredCashFlow'];
+ if(!complete){outputIds.forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='Enter all inputs';});financeOutputIds.forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='Complete operating inputs first';});const status=document.getElementById('financialResilienceStatus');if(status)status.textContent='Not assessed';const note=document.getElementById('financialResilienceNote');if(note)note.textContent='Complete all assumptions to assess the base and downside scenarios';const insurance=document.getElementById('dashboardInsurance');if(insurance)insurance.textContent='Not provided';renderPropertyFinancialSnapshot();return;}
  const get=id=>Math.max(0,Number(document.getElementById(id)?.value)||0);
  const price=get('calcPrice'),rent=get('calcRent'),ins=get('calcInsurance'),tax=get('calcTax'),upkeep=get('calcUpkeep');
  const vacancy=Math.min(100,get('calcVacancy'))/100,management=Math.min(100,get('calcManagement'))/100;
@@ -352,6 +360,23 @@ function recalc(){
  set('calcEffectiveRent',money(effectiveRent));set('calcInsuranceBurden',grossRent>0?(ins/grossRent*100).toFixed(2)+'%':'Rent required');set('calcNOI',money(noi));set('calcCashFlow',money(cashFlow));
  set('calcNet',price>0?(noi/price*100).toFixed(2)+'%':'—');
  set('calcStressNOI',money(stressedNoi));set('calcStressCashFlow',money(stressedCashFlow));
+ const downPaymentRaw=document.getElementById('calcDownPayment')?.value.trim()||'';
+ const interestRaw=document.getElementById('calcInterestRate')?.value.trim()||'';
+ const termRaw=document.getElementById('calcLoanTerm')?.value.trim()||'';
+ const financeProvided=[downPaymentRaw,interestRaw,termRaw].every(v=>v!=='');
+ const financeValid=financeProvided && Number.isFinite(Number(downPaymentRaw)) && Number.isFinite(Number(interestRaw)) && Number.isFinite(Number(termRaw)) && Number(downPaymentRaw)>=0 && Number(downPaymentRaw)<100 && Number(interestRaw)>=0 && Number(interestRaw)<=30 && Number(termRaw)>=1 && Number(termRaw)<=50;
+ if(financeValid && price>0){
+  const downPaymentPct=Number(downPaymentRaw)/100, annualRate=Number(interestRaw)/100, years=Number(termRaw);
+  const downPayment=price*downPaymentPct, loanAmount=price-downPayment, monthlyRate=annualRate/12, months=years*12;
+  const monthlyPayment=monthlyRate===0?loanAmount/months:loanAmount*monthlyRate/(1-Math.pow(1+monthlyRate,-months));
+  const annualDebtService=monthlyPayment*12, leveragedCashFlow=cashFlow-annualDebtService, stressLeveragedCashFlow=stressedCashFlow-annualDebtService;
+  set('calcDebtService',money(annualDebtService));set('calcLeveredCashFlow',money(leveragedCashFlow));
+  set('calcCashOnCash',downPayment>0?(leveragedCashFlow/downPayment*100).toFixed(2)+'%':'Not available · down payment is $0');
+  set('calcStressLeveredCashFlow',money(stressLeveragedCashFlow));
+ } else {
+  const message=financeProvided?'Check financing values (down payment 0–99.9%, rate 0–30%, term 1–50 years)':'Enter all three financing assumptions';
+  financeOutputIds.forEach(id=>set(id,message));
+ }
  set('calcStressNet',price>0?(stressedNoi/price*100).toFixed(2)+'%':'—');
  const resilience=document.getElementById('financialResilienceStatus');
  const resilienceNote=document.getElementById('financialResilienceNote');
@@ -568,5 +593,5 @@ details.textContent = 'Failed during ' + failedAt + ': ' + (error && error.messa
 })();
 
 </script>
-<!-- Financial sandbox can be added as a next iteration; this first release prioritises the product's core navigation and decision architecture. -->
+<!-- Investor model: unlevered operating results plus optional leveraged debt-service scenarios. -->
 </body></html>

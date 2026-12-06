@@ -116,7 +116,7 @@ export default {
             const zone = a.FZONE || null;
             return { attributes: {
               FLD_ZONE: zone,
-              SFHA_TF: zone && ["A","AE","AH","AO","AR","V","VE"].includes(String(zone).toUpperCase()) ? "T" : zone ? "F" : null,
+              SFHA_TF: zone ? (/^(A|V)/i.test(String(zone).trim()) ? "T" : "F") : null,
               ZONE_SUBTY: a.ZONESUBTY || null,
               DFIRM_ID: null,
               ELEV: a.ELEV ?? null

@@ -239,6 +239,10 @@ function analyzeAddress(fromAnalysis=false){
  document.getElementById('analysisAddress').value=value;
  if(!fromAnalysis) go('analysis');
  const status=document.getElementById('femaStatus'); if(status) status.textContent='Non vérifié';
+ const floodValue=document.getElementById('floodZoneValue'); if(floodValue) floodValue.textContent='Non vérifié';
+ const floodNote=document.getElementById('floodZoneNote'); if(floodNote) floodNote.textContent='Lancez la vérification FEMA ci-dessous';
+ const validated=document.getElementById('lastValidatedValue'); if(validated) validated.textContent='—';
+ const addressStatus=document.getElementById('addressStatus'); if(addressStatus) addressStatus.textContent='Adresse saisie · non vérifiée';
  const floodRegisterStatus=document.getElementById('floodRegisterStatus'); if(floodRegisterStatus){floodRegisterStatus.textContent='Non vérifié';floodRegisterStatus.className='tag gold';}
  const summary=document.getElementById('femaSummary'); if(summary) summary.textContent='Adresse saisie. Cliquez sur « Lancer la vérification FEMA » pour effectuer une recherche ponctuelle de la zone inondable.';
  const details=document.getElementById('femaDetails'); if(details) details.textContent='';

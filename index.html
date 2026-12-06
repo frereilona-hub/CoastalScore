@@ -355,7 +355,7 @@ function renderSavedProperties(){
 window.addEventListener('DOMContentLoaded',renderSavedProperties);
 
 function recalc(){
- const ids=['calcPrice','calcRent','calcAssurance','calcTax','calcUpkeep','calcVacancy','calcManagement','calcHoa','calcCapex','calcDownPayment','calcInterestRate','calcLoanTerm'];
+ const ids=['calcPrice','calcRent','calcAssurance','calcTax','calcUpkeep','calcVacancy','calcManagement','calcHoa','calcCapex'];
  const complete=ids.every(id=>{const el=document.getElementById(id);return el&&el.value.trim()!=='';});
  const outputIds=['calcGross','calcEffectiveRent','calcAssuranceBurden','calcNOI','calcCashFlow','calcNet','calcStressNOI','calcStressCashFlow','calcStressNet'];
  const financeOutputIds=['calcDebtService','calcLeveredCashFlow','calcCashOnCash','calcStressLeveredCashFlow'];
@@ -413,7 +413,7 @@ function recalc(){
   else if(cashFlow<0){resilience.textContent='Trésorerie négative dans le scénario de référence';resilienceNote.textContent='Les hypothèses d’exploitation saisies produisent une trésorerie annuelle négative.';}
  }
  const insurance=document.getElementById('dashboardAssurance');
- if(insurance)insurance.textContent=money(ins)+' / yr';
+ if(insurance)insurance.textContent=money(ins)+' / an';
  renderPropertyFinancialSnapshot();
 }
 function renderPropertyFinancialSnapshot(){
@@ -514,7 +514,7 @@ addAIMessage(answer,'ai');}
     status.textContent = 'Vérification en cours…';
     summary.textContent = 'Localisation de l’adresse, puis consultation de la carte FEMA actuelle des zones inondables…';
     details.textContent = '';
-   let failedAt = 'US address geocoding';
+   let failedAt = 'Géolocalisation de l’adresse';
     try {
       // Try Esri first, then OpenStreetMap Nominatim if Esri is unavailable or returns no match.
       let lat = null, lon = null, matchedAddress = address, geocodeSource = '';
@@ -540,14 +540,14 @@ addAIMessage(answer,'ai');}
         lat = Number(candidate.location.y);
         lon = Number(candidate.location.x);
         matchedAddress = candidate.address || address;
-        geocodeSource = 'Esri World Geocoding Service';
+        geocodeSource = 'Service de géolocalisation Esri';
       } catch (esriFailure) {
-        esriError = esriFailure && esriFailure.message ? esriFailure.message : 'Esri lookup failed';
+        esriError = esriFailure && esriFailure.message ? esriFailure.message : 'Échec de la recherche Esri';
         const nominatimUrl = 'https://nominatim.openstreetmap.org/search?' + new URLSearchParams({
           q: address, format: 'jsonv2', limit: '1', countrycodes: 'us', addressdetails: '1'
         });
         const nominatimResponse = await fetch(nominatimUrl, {headers:{'Accept':'application/json'}, signal:AbortSignal.timeout(12000)});
-        if (!nominatimResponse.ok) throw new Error('Address lookup unavailable. Esri: ' + esriError + '; OpenStreetMap HTTP ' + nominatimResponse.status + '.');
+        if (!nominatimResponse.ok) throw new Error('Géolocalisation indisponible. Esri : ' + esriError + ' ; OpenStreetMap HTTP ' + nominatimResponse.status + '.');
         const nominatimData = await nominatimResponse.json();
         const match = Array.isArray(nominatimData) ? nominatimData.find(item => Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lon))) : null;
         if (!match) throw new Error('Adresse introuvable. Saisissez le numéro, la rue, la ville, Florida et le code postal.');
@@ -556,7 +556,7 @@ addAIMessage(answer,'ai');}
         lat = Number(match.lat);
         lon = Number(match.lon);
         matchedAddress = match.display_name || address;
-        geocodeSource = 'OpenStreetMap Nominatim (fallback)';
+        geocodeSource = 'OpenStreetMap Nominatim (solution de secours)';
       }
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error('L’adresse n’a pas pu être convertie en coordonnées géographiques.');
       const addressMeta = document.getElementById('analysisMeta');
@@ -564,17 +564,17 @@ addAIMessage(answer,'ai');}
       if (addressMeta) addressMeta.textContent = 'Localisation trouvée via ' + geocodeSource + ' · coordonnées ' + lat.toFixed(6) + ', ' + lon.toFixed(6) + ' · identité de la parcelle et du bâtiment non vérifiée indépendamment';
       if (addressStatus) addressStatus.textContent = 'Localisation trouvée';
 
-      failedAt = 'FEMA flood-zone query via Cloudflare Worker';
+      failedAt = 'Consultation de la carte FEMA via le relais Cloudflare';
       const result = await requestFemaProxy(lat, lon);
-      if (!result || typeof result !== 'object') throw new Error('FEMA returned an unreadable response.');
-      if (result.error) throw new Error(result.error.message || 'FEMA returned an error.');
+      if (!result || typeof result !== 'object') throw new Error('Le service FEMA a renvoyé une réponse illisible.');
+      if (result.error) throw new Error(result.error.message || 'Le service FEMA a renvoyé une erreur.');
 
       const queriedAt = new Date().toLocaleString();
       const features = result.features || [];
       status.textContent = features.length ? 'Zone inondable détectée' : 'Aucune zone détectée à cet emplacement';
       const floodRegisterStatus = document.getElementById('floodRegisterStatus');
       if (floodRegisterStatus) { floodRegisterStatus.textContent = features.length ? 'Point vérifié · parcelle à confirmer' : 'Aucune zone identifiée · risque à vérifier'; floodRegisterStatus.className = 'tag ' + (features.length ? 'gold' : 'gray'); }
-      summary.textContent = 'Adresse localisée : ' + matchedAddress + '. ' + (result.source || 'Flood-hazard source') + ' a retourné ' + features.length + ' correspondance(s) pour le point géolocalisé.';
+      summary.textContent = 'Adresse localisée : ' + matchedAddress + '. ' + (result.source || 'Source cartographique des risques d’inondation') + ' a retourné ' + features.length + ' correspondance(s) pour le point géolocalisé.';
       if (validatedValue) validatedValue.textContent = queriedAt;
       if (!features.length) {
         if (floodRegisterStatus) { floodRegisterStatus.textContent = 'Aucun polygone · risque non déterminé'; floodRegisterStatus.className = 'tag gray'; }
@@ -599,15 +599,15 @@ addAIMessage(answer,'ai');}
         }).join('');
       }
       const returnedZone = String(features[0] && features[0].attributes && features[0].attributes.FLD_ZONE || '').trim().toUpperCase();
-      let zoneGuidance = 'FEMA returned a mapped flood-zone designation. Review the official map panel and property documents before drawing a conclusion.';
+      let zoneGuidance = 'FEMA a retourné une désignation de zone inondable. Consultez le panneau cartographique officiel et les documents du bien avant toute conclusion.';
       if (returnedZone === 'AE' || returnedZone === 'A') {
-        zoneGuidance = 'Zone ' + returnedZone + ' is generally within a Special Flood Hazard Area (SFHA), associated with the 1%-annual-chance floodplain. This describes the mapped hazard area; it does not predict whether this particular building will flood in a given year.';
+        zoneGuidance = 'La zone ' + returnedZone + ' fait généralement partie d’une zone à risque particulier d’inondation (SFHA), associée à une probabilité annuelle de crue de 1 %. Cette désignation décrit une zone cartographiée ; elle ne prédit pas si ce bâtiment sera inondé une année donnée.';
       } else if (returnedZone === 'VE' || returnedZone === 'V') {
-        zoneGuidance = 'Zone ' + returnedZone + ' is generally a coastal high-hazard area where wave action is a key factor. Confirm the exact map designation, building elevation and construction requirements.';
+        zoneGuidance = 'La zone ' + returnedZone + ' correspond généralement à une zone côtière à risque élevé où l’action des vagues est déterminante. Confirmez la désignation exacte, l’altitude du bâtiment et les exigences de construction.';
       } else if (returnedZone === 'X') {
-        zoneGuidance = 'Zone X can represent areas of moderate or minimal mapped flood hazard depending on the map shading and subtype. The letter alone is not enough to determine the exact category; inspect the official FEMA map panel.';
+        zoneGuidance = 'La zone X peut correspondre à un risque d’inondation modéré ou faible selon le figuré cartographique et le sous-type. La lettre seule ne suffit pas à déterminer la catégorie exacte ; consultez la carte FEMA officielle.';
       } else if (returnedZone === 'D') {
-        zoneGuidance = 'Zone D indicates possible flood hazards that have not been determined. Do not interpret it as a no-risk designation.';
+        zoneGuidance = 'La zone D indique que des risques d’inondation sont possibles mais n’ont pas été déterminés. Ne l’interprétez pas comme une absence de risque.';
       }
       details.innerHTML += '<div class="notice" style="margin-top:14px"><strong>Comment interpréter cette zone</strong><br>' + safeText(zoneGuidance) + '<br><br><strong>Important:</strong> this is a point-level map lookup, not confirmation that the building or parcel lies in the same zone. A lender or insurer may require a separate property-level determination.</div>';
       details.innerHTML += '<p class="footnote">Address location source: ' + safeText(geocodeSource) + '. Coordinates: ' + safeText(lat.toFixed(6) + ', ' + lon.toFixed(6)) + '. Flood data source: ' + safeText(result.source || 'Non précisée') + (result.fallback ? ' (source locale de remplacement du comté)' : '') + '. Checked: ' + safeText(queriedAt) + '. Point screening only; verify the parcel/building on the official map.</p>';

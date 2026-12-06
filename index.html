@@ -242,6 +242,8 @@ function analyzeAddress(fromAnalysis=false){
  const floodValue=document.getElementById('floodZoneValue'); if(floodValue) floodValue.textContent='Non vérifié';
  const floodNote=document.getElementById('floodZoneNote'); if(floodNote) floodNote.textContent='Lancez la vérification FEMA ci-dessous';
  const validated=document.getElementById('lastValidatedValue'); if(validated) validated.textContent='—';
+ const confidence=document.getElementById('dataConfidenceValue'); if(confidence) confidence.textContent='Non évaluée';
+ const climate=document.getElementById('climateScoreValue'); if(climate) climate.textContent='Non évalué';
  const addressStatus=document.getElementById('addressStatus'); if(addressStatus) addressStatus.textContent='Adresse saisie · non vérifiée';
  const floodRegisterStatus=document.getElementById('floodRegisterStatus'); if(floodRegisterStatus){floodRegisterStatus.textContent='Non vérifié';floodRegisterStatus.className='tag gold';}
  const summary=document.getElementById('femaSummary'); if(summary) summary.textContent='Adresse saisie. Cliquez sur « Lancer la vérification FEMA » pour effectuer une recherche ponctuelle de la zone inondable.';
@@ -570,7 +572,9 @@ addAIMessage(answer,'ai');}
       if (result.error) throw new Error(result.error.message || 'Le service FEMA a renvoyé une erreur.');
 
       const queriedAt = new Date().toLocaleString();
-      const features = result.features || [];
+      const features = Array.isArray(result.features) ? result.features : [];
+      const confidenceValue = document.getElementById('dataConfidenceValue');
+      if (confidenceValue) confidenceValue.textContent = features.length ? 'Limitée' : 'Insuffisante';
       status.textContent = features.length ? 'Zone inondable détectée' : 'Aucune zone détectée à cet emplacement';
       const floodRegisterStatus = document.getElementById('floodRegisterStatus');
       if (floodRegisterStatus) { floodRegisterStatus.textContent = features.length ? 'Point vérifié · parcelle à confirmer' : 'Aucune zone identifiée · risque à vérifier'; floodRegisterStatus.className = 'tag ' + (features.length ? 'gold' : 'gray'); }
@@ -613,6 +617,7 @@ addAIMessage(answer,'ai');}
       details.innerHTML += '<p class="footnote">Address location source: ' + safeText(geocodeSource) + '. Coordinates: ' + safeText(lat.toFixed(6) + ', ' + lon.toFixed(6)) + '. Flood data source: ' + safeText(result.source || 'Non précisée') + (result.fallback ? ' (source locale de remplacement du comté)' : '') + '. Checked: ' + safeText(queriedAt) + '. Point screening only; verify the parcel/building on the official map.</p>';
     } catch(error) {
       status.textContent = 'Données indisponibles';
+      const confidenceValue = document.getElementById('dataConfidenceValue'); if (confidenceValue) confidenceValue.textContent = 'Indisponible';
       const floodRegisterStatus = document.getElementById('floodRegisterStatus');
       if (floodRegisterStatus) { floodRegisterStatus.textContent = 'Échec du contrôle · résultat indéterminé'; floodRegisterStatus.className = 'tag gray'; }
       if (floodValue) floodValue.textContent = 'Indisponible';

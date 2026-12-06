@@ -1,35 +1,37 @@
-# CoastalScore FEMA proxy setup
+# Configuration du relais FEMA de CoastalScore
 
-The FEMA NFHL service is currently failing when the browser tries to load it directly. GitHub Pages is static hosting and cannot securely proxy that request itself. This Worker relays the public FEMA response and adds CORS headers for the CoastalScore site.
+Le navigateur peut rencontrer des erreurs lors de l’appel direct au service FEMA NFHL. GitHub Pages étant un hébergement statique, il ne peut pas servir de relais sécurisé. Le Cloudflare Worker transmet la requête au service public FEMA et ajoute les en-têtes CORS nécessaires au site CoastalScore.
 
-## Deploy once (free Cloudflare Workers plan)
+## Créer le Worker (si ce n’est pas déjà fait)
 
-1. Sign in to Cloudflare and open **Workers & Pages**.
-2. Choose **Create application → Create Worker**.
-3. Name it `coastalscore-fema`, then choose **Deploy**.
-4. Open **Edit code**, replace the sample code with the full contents of `fema-worker.js` from this repository, and choose **Deploy**.
-5. Copy the Worker URL. It will look like `https://coastalscore-fema.<your-subdomain>.workers.dev`.
+1. Connectez-vous à Cloudflare et ouvrez **Workers & Pages**.
+2. Choisissez **Create application → Create Worker**.
+3. Nommez-le `coastalscore-fema`, puis déployez-le.
+4. Ouvrez **Edit code**, remplacez le code d’exemple par l’intégralité du fichier `fema-worker.js` de ce dépôt, puis cliquez sur **Deploy**.
+5. L’adresse du Worker doit être de la forme `https://coastalscore-fema.<votre-sous-domaine>.workers.dev`.
 
-## Update the deployed Worker after changing its source
+## Mettre à jour le Worker après une modification
 
-Updating `fema-worker.js` in GitHub does **not** automatically update the Worker hosted by Cloudflare. If the Worker has already been deployed, open Cloudflare **Workers & Pages → coastalscore-fema → Edit code**, replace the deployed code with the latest complete contents of `fema-worker.js`, then click **Deploy**.
+Modifier `fema-worker.js` sur GitHub **ne met pas automatiquement à jour** le Worker hébergé chez Cloudflare. Si le Worker existe déjà, ouvrez **Workers & Pages → coastalscore-fema → Edit code**, remplacez le code déployé par le contenu complet et actuel de `fema-worker.js`, puis cliquez sur **Deploy**.
 
-The CoastalScore front end is configured to call:
+Le site CoastalScore est actuellement configuré pour appeler :
 
 ```
 https://coastalscore-fema.frereilona.workers.dev/
 ```
 
-## Test the Worker
+## Tester le Worker
 
-Open this URL in a browser, replacing the host with your Worker URL:
+Ouvrez cette adresse dans un navigateur :
 
 ```
-https://YOUR-WORKER.workers.dev/?lat=25.7617&lon=-80.1918
+https://coastalscore-fema.frereilona.workers.dev/?lat=25.7617&lon=-80.1918
 ```
 
-A successful response is JSON containing `source`, `queriedAt`, and `features`. An empty `features` array is not proof of no flood risk.
+Une réponse correcte est un objet JSON contenant notamment `source`, `queriedAt` et `features`. Une liste `features` vide ne prouve pas l’absence de risque d’inondation.
 
-## Connect it to CoastalScore
+## Relier le Worker à CoastalScore
 
-The front end is already configured for the Worker URL shown above. If you use a different Worker hostname, update `FEMA_WORKER_URL` in `index.html` and publish the site again. Do not paste Cloudflare passwords, API tokens, or account secrets into chat or GitHub.
+Le site utilise déjà l’adresse du Worker indiquée plus haut. Si vous choisissez un autre nom d’hôte, modifiez la constante `FEMA_WORKER_URL` dans `index.html`, puis publiez à nouveau le site.
+
+Ne partagez jamais de mot de passe Cloudflare, de jeton API ou de secret dans le dépôt GitHub ou dans une conversation.

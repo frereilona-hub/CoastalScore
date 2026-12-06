@@ -80,7 +80,7 @@
   <section class="page active" id="overview">
    <div class="demo-ribbon"><span style="font-size:17px">ⓘ</span><div><strong>Aperçu investisseur · Les données de démonstration sont signalées</strong>CoastalScore est un prototype d’aide à la décision en cours de développement. Aucun score de risque à l’échelle du bien ni résultat de portefeuille n’est présenté sans données justificatives. La vérification FEMA est un contrôle cartographique ponctuel qui doit être confirmé sur la carte officielle.</div></div>
    <div class="heading-row"><div><div class="hero-kicker">L’outil d’analyse immobilière en Floride · Bêta</div><h1 class="h-title">Comprendre les risques avant d’investir.</h1><p class="sub">Évaluez les risques climatiques, les charges d’exploitation et les scénarios défavorables avant d’engager votre capital.</p></div><button class="btn primary" onclick="go('analysis')">＋ Analyser un bien</button></div>
-   <div class="search-panel"><span class="search-icon">⌕</span><input id="addressSearch" placeholder="Saisissez une adresse en Floride (ex. : 1200 Brickell Ave, Miami, FL)" value=""><button class="btn primary" onclick="analyzeAddress()">Analyser l’adresse →</button></div>
+   <div class="search-panel"><span class="search-icon">⌕</span><input id="addressSearch" placeholder="Saisissez une adresse en Floride (ex. : 1200 Brickell Ave, Miami, FL)" value=""><button class="btn primary" onclick="analyzeAddress()">Analyser l’adresse →</button><button class="btn" type="button" onclick="loadDemoAddress()">Charger l’exemple Miami</button></div>
    <div class="risk-pair"><div class="card climate"><h3>01 · Risques climatiques</h3><p>Repérez les risques d’inondation, de tempête, de chaleur et de submersion côtière. Chaque résultat doit s’appuyer sur une source identifiable, une date et une précision géographique connues.</p><span class="risk-state">Sources officielles en cours d’intégration</span></div><div class="card financial"><h3>02 · Impact financier</h3><p>Intégrez l’assurance, les taxes, l’entretien, la vacance locative et les travaux de prévention dans vos simulations. L’exposition à un risque ne correspond pas automatiquement à une perte financière.</p><span class="risk-state">Hypothèses modifiables · estimation par scénario</span></div></div>
    <div class="metrics">
     <div class="card metric-card"><div class="metric-label">Bien étudié</div><div class="metric-value" style="font-size:20px" id="metricAddress">Aucune adresse</div><div class="metric-note">Saisissez une adresse pour commencer</div></div>
@@ -156,7 +156,7 @@
   </section>
   <section class="page" id="investment">
    <div class="heading-row"><div><div class="eyebrow">Résilience financière</div><h1 class="h-title">Simulations financières</h1><p class="sub">Model how operating costs and vacancy affect a property's unlevered yield. Inputs are assumptions, not market estimates.</p></div><span class="tag gray">Simulateur modifiable</span></div>
-   <div class="two-col"><div class="card"><div class="card-head"><div><h3>Hypothèses du bien</h3><p>Enter all nine assumptions; use 0 where a cost or percentage genuinely does not apply</p></div></div><div class="card-body"><div class="form-grid">
+   <div class="two-col"><div class="card"><div class="card-head"><div><h3>Hypothèses du bien</h3><p>Renseignez les données réelles du bien. Les valeurs de démonstration sont clairement signalées comme illustratives.</p></div><button class="btn small" type="button" onclick="loadDemoFinancialScenario()">Charger un exemple illustratif</button></div><div class="card-body"><div class="form-grid">
     <div class="field"><label>Prix d’achat (USD)</label><input id="calcPrice" type="number" min="1" value="" required oninput="recalc()"></div>
     <div class="field"><label>Loyer mensuel (USD)</label><input id="calcRent" type="number" min="0" value="" required oninput="recalc()"></div>
     <div class="field"><label>Assurance annuelle (USD)</label><input id="calcAssurance" type="number" min="0" value="" required oninput="recalc()"></div>
@@ -226,6 +226,8 @@ function go(id){document.querySelectorAll('.page').forEach(p=>p.classList.toggle
 document.querySelectorAll('.nav button[data-page]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
 let toastTimer;function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.display='none',3000)}
 function cleanAddress(v){return (v||'').trim().replace(/\s+/g,' ')}
+function loadDemoAddress(){const input=document.getElementById('addressSearch');if(!input)return;input.value='1200 Brickell Ave, Miami, FL 33131';analyzeAddress();}
+function loadDemoFinancialScenario(){const values={calcPrice:650000,calcRent:4200,calcAssurance:6000,calcTax:8500,calcUpkeep:3000,calcVacancy:5,calcManagement:8,calcHoa:6000,calcCapex:3000,calcDownPayment:25,calcInterestRate:7,calcLoanTerm:30};Object.entries(values).forEach(([id,value])=>{const el=document.getElementById(id);if(el)el.value=String(value);});recalc();toast('Scénario illustratif chargé. Remplacez ces hypothèses par les données réelles du bien.');}
 function analyzeAddress(fromAnalysis=false){
  const input=document.getElementById(fromAnalysis?'analysisAddress':'addressSearch');
  const value=cleanAddress(input.value);

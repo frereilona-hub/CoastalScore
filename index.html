@@ -685,10 +685,11 @@ details.textContent = 'Échec pendant l’étape : ' + failedAt + ': ' + (error 
    document.querySelectorAll(".language-switch button").forEach(b=>{const active=b.id===(lang==="fr"?"langFR":"langEN");b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));});
    const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
    const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
-   nodes.forEach(n=>{if(!n.__coastalOriginal)n.__coastalOriginal=n.nodeValue;const original=n.__coastalOriginal;n.nodeValue=lang==="en"?(translations[original]||original):original;});
+   nodes.forEach(n=>{if(!n.__coastalOriginal)n.__coastalOriginal=n.nodeValue;const original=n.__coastalOriginal;const key=original.trim();const lead=original.slice(0,original.length-original.trimStart().length);const trail=original.slice(original.trimEnd().length);n.nodeValue=lead+(lang==="en"?(translations[key]||key):key)+trail;});
    document.querySelectorAll("input[placeholder],textarea[placeholder]").forEach(el=>{if(!el.dataset.frPlaceholder)el.dataset.frPlaceholder=el.placeholder;el.placeholder=lang==="en"?(placeholders[el.dataset.frPlaceholder]||el.dataset.frPlaceholder):el.dataset.frPlaceholder;});
    const title= document.querySelector("title");if(title){if(!title.dataset.frTitle)title.dataset.frTitle=title.textContent;title.textContent=lang==="en"?"CoastalScore | Florida real estate risk & investment analysis":title.dataset.frTitle;}
  }
+ const observer=new MutationObserver(records=>{if(lang!=="en")return;records.forEach(record=>record.addedNodes.forEach(node=>{const translate=n=>{if(n.nodeType===Node.TEXT_NODE){if(!n.__coastalOriginal)n.__coastalOriginal=n.nodeValue;const o=n.__coastalOriginal,k=o.trim(),lead=o.slice(0,o.length-o.trimStart().length),trail=o.slice(o.trimEnd().length);n.nodeValue=lead+(translations[k]||k)+trail;}else if(n.nodeType===Node.ELEMENT_NODE){const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);while(w.nextNode())translate(w.currentNode);}};translate(node);}));});observer.observe(document.body,{subtree:true,childList:true});
  document.getElementById("langFR")?.addEventListener("click",()=>apply("fr"));
  document.getElementById("langEN")?.addEventListener("click",()=>apply("en"));
  try{if(localStorage.getItem("coastalscore-language")==="en")apply("en");}catch(e){}

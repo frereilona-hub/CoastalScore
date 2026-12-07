@@ -55,6 +55,10 @@
 .content{padding-top:27px}
 @media(max-width:700px){.risk-pair{grid-template-columns:1fr}.demo-ribbon{font-size:10px}}
 
+
+/* Bilingual language control */
+.language-switch{display:inline-flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:8px;background:#fff}.language-switch button{border:0;background:transparent;color:var(--muted);font-size:10px;font-weight:800;padding:6px 8px;border-radius:5px}.language-switch button.active{background:var(--navy);color:#fff}
+@media(max-width:700px){.language-switch{gap:0}.language-switch button{padding:6px 5px}}
 </style>
 </head>
 <body>
@@ -75,7 +79,7 @@
  <div class="sidebar-bottom"><div><span class="status-dot"></span>Environnement prototype</div><div style="margin-top:8px">Florida · United States</div><div style="margin-top:14px;color:#688396">COASTALSCORE © 2026</div></div>
 </aside>
 <main class="main">
- <header class="topbar"><div class="crumb">Espace de travail <span style="padding:0 7px;color:#c1cbd3">/</span><strong id="crumbName">Vue d’ensemble</strong></div><div class="top-actions"><span class="market-pill">MARCHÉ DE LA FLORIDE · BÊTA</span><button class="btn small" onclick="window.print()">Exporter le rapport ↗</button><div class="avatar">CS</div></div></header>
+ <header class="topbar"><div class="crumb">Espace de travail <span style="padding:0 7px;color:#c1cbd3">/</span><strong id="crumbName">Vue d’ensemble</strong></div><div class="top-actions"><span class="market-pill">MARCHÉ DE LA FLORIDE · BÊTA</span><div class="language-switch" role="group" aria-label="Language"><button type="button" id="langFR" class="active" aria-pressed="true">FR</button><button type="button" id="langEN" aria-pressed="false">EN</button></div><button class="btn small" onclick="window.print()">Exporter le rapport ↗</button><div class="avatar">CS</div></div></header>
  <div class="content">
   <section class="page active" id="overview">
    <div class="demo-ribbon"><span style="font-size:17px">ⓘ</span><div><strong>Aperçu investisseur · Les données de démonstration sont signalées</strong>CoastalScore est un prototype d’aide à la décision en cours de développement. Aucun score de risque à l’échelle du bien ni résultat de portefeuille n’est présenté sans données justificatives. La vérification FEMA est un contrôle cartographique ponctuel qui doit être confirmé sur la carte officielle.</div></div>
@@ -627,6 +631,69 @@ details.textContent = 'Échec pendant l’étape : ' + failedAt + ': ' + (error 
       button.disabled = false;
     }
   });
+})();
+
+
+/* CoastalScore bilingual interface (FR/EN). Switching language does not reset analysis inputs. */
+(function(){
+ const translations={
+ "L’outil d’aide à la décision des investisseurs":"The decision-support tool for investors",
+ "Espace de travail":"Workspace","Vue d’ensemble":"Overview","Analyse du bien":"Property analysis","Comparer les biens":"Compare properties","Portefeuille immobilier":"Property portfolio","Simulations financières":"Financial simulations","Assistant CoastalScore":"CoastalScore assistant","Ressources":"Resources","Méthodologie et sources":"Methodology & sources","Environnement prototype":"Prototype environment","MARCHÉ DE LA FLORIDE · BÊTA":"FLORIDA MARKET · BETA","Exporter le rapport ↗":"Export report ↗",
+ "Aperçu investisseur · Les données de démonstration sont signalées":"Investor preview · Demo data is labelled",
+ "L’outil d’analyse immobilière en Floride · Bêta":"Florida real estate analysis tool · Beta",
+ "Comprendre les risques avant d’investir.":"Understand risk before you invest.",
+ "Évaluez les risques climatiques, les charges d’exploitation et les scénarios défavorables avant d’engager votre capital.":"Assess climate risks, operating costs and downside scenarios before committing capital.",
+ "＋ Analyser un bien":"＋ Analyse a property","Analyser l’adresse →":"Analyse address →","Charger l’exemple Miami":"Load Miami example",
+ "01 · Risques climatiques":"01 · Climate risks","02 · Impact financier":"02 · Financial impact",
+ "Bien étudié":"Property under review","Aucune adresse":"No address","Saisissez une adresse pour commencer":"Enter an address to get started",
+ "Indice de risque climatique":"Climate risk score","Non évalué":"Not assessed","En attente de données vérifiées":"Awaiting verified data",
+ "Résilience financière":"Financial resilience","Assurance annuelle":"Annual insurance","Non renseigné":"Not provided",
+ "Vue d’ensemble des risques climatiques":"Climate risk overview","Analyse préliminaire · ne remplace pas une expertise technique ou assurantielle":"Preliminary screening · not a substitute for technical or insurance advice",
+ "En attente de données":"Awaiting data","Aucun indice climatique disponible pour le moment":"No climate score is currently available",
+ "Environnement géographique":"Geographic context","Aucune adresse sélectionnée":"No address selected","Aperçu cartographique":"Map preview","Emplacement du bien":"Property location","Aperçu indicatif":"Illustrative preview","MIAMI":"MIAMI","BISCAYNE BAY":"BISCAYNE BAY","Aperçu de localisation":"Location preview","Illustration · ne représente pas une carte des risques en temps réel":"Illustration · not a live risk map",
+ "Éléments à vérifier":"Items to verify","Les informations que CoastalScore devra vérifier":"Information CoastalScore will need to verify","Voir la méthodologie":"View methodology",
+ "Zone inondable et altitude":"Flood zone and elevation","Exposition aux tempêtes et aux fortes chaleurs":"Storm and extreme-heat exposure","Assurance et charges d’exploitation":"Insurance and operating costs",
+ "Points de vigilance avant achat":"Pre-purchase checks","Les questions à éclaircir avant de faire une offre":"Questions to resolve before making an offer","3 vérifications":"3 checks",
+ "Vérifier la zone inondable et l’altitude":"Check flood zone and elevation","Consultez la carte FEMA officielle et les documents d’altitude du bien.":"Check the official FEMA map and the property's elevation documents.",
+ "Demander un devis d’assurance":"Request an insurance quote","Obtenez un devis récent correspondant au bâtiment, aux garanties et aux franchises.":"Obtain a current quote for the building, coverage and deductibles.",
+ "Tester la résistance du revenu net d’exploitation":"Stress-test net operating income","Simulez une hausse des primes, de la vacance locative et des coûts de prévention avant de comparer les rendements.":"Model higher premiums, vacancy and mitigation costs before comparing returns.",
+ "Analyse de l’environnement du bien":"Property neighbourhood analysis","Sources en cours d’intégration":"Sources being integrated","Sécurité du quartier":"Neighbourhood safety","Écoles et services de proximité":"Schools and nearby services",
+ "Analyse immobilière":"Property analysis","Rassemblez les informations essentielles d’un bien : localisation, risques climatiques et solidité financière du projet.":"Bring together key property information: location, climate risks and financial resilience.",
+ "Imprimer cette page ↗":"Print this page ↗","Charger le bien →":"Load property →","Aucun bien sélectionné":"No property selected",
+ "Adresse non vérifiée":"Address not verified","Zone inondable":"Flood zone","Non vérifié":"Not verified","Lancez la vérification FEMA ci-dessous":"Run the FEMA check below",
+ "Fiabilité des données":"Data confidence","Non évaluée":"Not assessed","Dernière vérification":"Last checked","Enregistrer ce bien ↗":"Save this property ↗","Voir les biens enregistrés":"View saved properties",
+ "Vérification de la zone inondable avec FEMA":"FEMA flood-zone screening","Données officielles sur les inondations · vérification à partir du point géographique de l’adresse":"Official flood data · lookup based on the address coordinates",
+ "Lancer la vérification FEMA ↗":"Run FEMA check ↗","Carte officielle FEMA ↗":"Official FEMA map ↗","Carte NOAA de l’élévation du niveau de la mer ↗":"NOAA Sea Level Rise Map ↗",
+ "Synthèse financière · hypothèses actuelles":"Financial summary · current assumptions","Trésorerie annuelle après réserve":"Annual cash flow after reserves","Scénario de référence":"Base case","Trésorerie en scénario défavorable":"Downside cash flow","Scénario de tension":"Stress case",
+ "Revenu net d’exploitation annuel (NOI)":"Annual net operating income (NOI)","Avant réserve pour travaux":"Before capital expenditure reserve","Assurance / loyers bruts":"Insurance / gross rent",
+ "Modifier les hypothèses financières →":"Edit financial assumptions →","Tableau des risques":"Risk register","Facteur de risque":"Risk factor","État actuel":"Current status","Justificatifs nécessaires":"Evidence required",
+ "Arbitrage des investissements":"Investment comparison","Espace de démonstration":"Demo workspace","Biens enregistrés":"Saved properties","Actualiser":"Refresh","Aucun bien enregistré pour le moment":"No saved properties yet",
+ "Résilience du portefeuille immobilier":"Portfolio resilience","Aucun portefeuille connecté":"No portfolio connected",
+ "Simulateur modifiable":"Editable calculator","Hypothèses du bien":"Property assumptions","Charger un exemple illustratif":"Load illustrative example",
+ "Prix d’achat (USD)":"Purchase price (USD)","Loyer mensuel (USD)":"Monthly rent (USD)","Assurance annuelle (USD)":"Annual insurance (USD)","Taxes foncières annuelles (USD)":"Annual property taxes (USD)","Entretien et autres charges annuelles (USD)":"Maintenance and other annual costs (USD)",
+ "Taux de vacance locative (%)":"Vacancy rate (%)","Frais de gestion locative (%)":"Property management fee (%)","Charges de copropriété et frais fixes annuels (USD)":"HOA fees and other fixed annual costs (USD)","Réserve annuelle pour travaux (USD)":"Annual capital expenditure reserve (USD)",
+ "Résultats de la simulation":"Simulation results","Calculés à partir de vos saisies":"Calculated from your inputs","Rendement locatif brut":"Gross rental yield","Loyers annuels après vacance":"Annual rent after vacancy",
+ "Rendement net d’exploitation":"Net operating yield","Test de résistance · NOI annuel":"Stress test · annual NOI",
+ "Votre assistant à l’investissement.":"Your investment assistant.","Non connecté à une IA en direct":"Not connected to live AI","Assistant à l’analyse immobilière":"Real estate analysis assistant","Mode démonstration":"Demo mode","Envoyer ↗":"Send ↗",
+ "La transparence au cœur de l’analyse":"Transparency at the heart of the analysis","État actuel du prototype":"Current prototype status","Prototype non prêt pour une utilisation commerciale":"Prototype not ready for commercial use",
+ "Sources officielles :":"Official sources:","COASTALSCORE · APERÇU INVESTISSEUR · Les chiffres d’exemple sont illustratifs. Vérifiez indépendamment les données immobilières, climatiques, assurantielles et financières.":"COASTALSCORE · INVESTOR PREVIEW · Example figures are illustrative. Independently verify property, climate, insurance and financial data."
+ };
+ const placeholders={"Saisissez une adresse en Floride (ex. : 1200 Brickell Ave, Miami, FL)":"Enter a Florida address (e.g. 1200 Brickell Ave, Miami, FL)"};
+ let lang="fr";
+ function apply(next){
+   lang=next; document.documentElement.lang=lang;
+   document.querySelectorAll(".language-switch button").forEach(b=>{const active=b.id===(lang==="fr"?"langFR":"langEN");b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));});
+   const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+   const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+   nodes.forEach(n=>{if(!n.__coastalOriginal)n.__coastalOriginal=n.nodeValue;const original=n.__coastalOriginal;n.nodeValue=lang==="en"?(translations[original]||original):original;});
+   document.querySelectorAll("input[placeholder],textarea[placeholder]").forEach(el=>{if(!el.dataset.frPlaceholder)el.dataset.frPlaceholder=el.placeholder;el.placeholder=lang==="en"?(placeholders[el.dataset.frPlaceholder]||el.dataset.frPlaceholder):el.dataset.frPlaceholder;});
+   const title= document.querySelector("title");if(title){if(!title.dataset.frTitle)title.dataset.frTitle=title.textContent;title.textContent=lang==="en"?"CoastalScore | Florida real estate risk & investment analysis":title.dataset.frTitle;}
+ }
+ document.getElementById("langFR")?.addEventListener("click",()=>apply("fr"));
+ document.getElementById("langEN")?.addEventListener("click",()=>apply("en"));
+ try{if(localStorage.getItem("coastalscore-language")==="en")apply("en");}catch(e){}
+ document.getElementById("langFR")?.addEventListener("click",()=>{try{localStorage.setItem("coastalscore-language","fr")}catch(e){}});
+ document.getElementById("langEN")?.addEventListener("click",()=>{try{localStorage.setItem("coastalscore-language","en")}catch(e){}});
 })();
 
 </script>

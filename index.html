@@ -588,7 +588,7 @@ addAIMessage(answer,'ai');}
         if (floodRegisterStatus) { floodRegisterStatus.textContent = 'Aucun polygone · risque non déterminé'; floodRegisterStatus.className = 'tag gray'; }
         if (floodValue) floodValue.textContent = 'Aucune correspondance';
         if (floodNote) floodNote.textContent = 'Aucune zone inondable identifiée par FEMA à cet emplacement ; cela ne signifie pas que le risque est nul';
-        details.innerHTML = '<div class="notice"><strong>Aucune correspondanceing flood-zone polygon was returned.</strong> Cela ne signifie pas qu’il n’existe aucun risque d’inondation. Vérifiez directement l’emplacement sur la carte officielle FEMA.</div>';
+        details.innerHTML = '<div class="notice"><strong>Aucun polygone de zone inondable n’a été retourné.</strong> Cela ne signifie pas qu’il n’existe aucun risque d’inondation. Vérifiez directement l’emplacement sur la carte officielle FEMA.</div>';
       } else {
         const firstAttrs = features[0].attributes || {};
         if (floodValue) floodValue.textContent = firstAttrs.FLD_ZONE || 'Zone retournée';
@@ -637,7 +637,7 @@ details.textContent = 'Échec pendant l’étape : ' + failedAt + ': ' + (error 
 /* CoastalScore bilingual interface (FR/EN). Switching language does not reset analysis inputs. */
 (function(){
  const translations={
- "Aucune correspondanceing flood-zone polygon was returned.":"Aucun polygone de zone inondable n’a été retourné.",
+ "Aucun polygone de zone inondable n’a été retourné.":"No flood-zone polygon was returned.",
  "Zone inondable détectée":"Flood zone detected",
  "Aucune zone détectée à cet emplacement":"No flood zone detected at this location",
  "Point vérifié · parcelle à confirmer":"Point checked · parcel to be confirmed",

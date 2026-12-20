@@ -30,6 +30,10 @@ CoastalScore is not yet a production-grade risk platform and must not be used as
 
 Always verify information with official sources and qualified professionals.
 
+## Prototype audit
+
+See **[AUDIT-AND-STAGE-1-CHECKLIST.md](./AUDIT-AND-STAGE-1-CHECKLIST.md)** for the source-code audit, known limitations, live-test requirements, risk priorities, and Stage 1 exit criteria.
+
 ## Beta testing
 
 The current goal is product discovery, not monetization. We are seeking feedback from a small group of Florida residential investors to learn which parts of the workflow are useful, which data sources they require, and what would make them trust the results.

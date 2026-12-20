@@ -45,6 +45,8 @@ See **[BETA-TESTING-KIT.md](./BETA-TESTING-KIT.md)** for:
 - a feedback capture template;
 - initial beta success criteria.
 
+See **[INVESTOR-INTERVIEW-TRACKER.md](./INVESTOR-INTERVIEW-TRACKER.md)** for outreach messages, follow-up cadence, a five-prospect tracker, and rules for deciding what to build from interview evidence.
+
 ## FEMA relay setup
 
 The browser calls the Cloudflare Worker configured in `index.html`. The worker source is in `fema-worker.js`.

@@ -17,3 +17,5 @@ jobs:
           node-version: 22
       - name: Validate HTML and inline JavaScript
         run: node scripts/validate-site.mjs
+      - name: Check Cloudflare Worker JavaScript syntax
+        run: node --check fema-worker.js

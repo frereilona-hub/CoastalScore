@@ -20,6 +20,8 @@ Serve the repository root with any static HTTP server, then open `/v2/`. ES modu
 - `src/domain/quality.js`: evidence status, provenance requirements and coverage.
 - `src/domain/fema.js`: FEMA NFHL point-lookup adapter; direct FEMA results, county fallback and unavailable results remain distinct.
 - `src/domain/nws-alerts.js`: NOAA/National Weather Service active-alert adapter; operational alerts are kept separate from long-term climate risk.
+- `src/domain/climate-catalog.js`: source and methodology registry for flood, active alerts, historical wind, heat and coastal indicators. Planned sources are explicitly marked as not connected.
+- `src/domain/climate-assessment.js`: evidence coverage aggregator (`assessed`, `partial`, `not_assessed`); it never creates a composite hazard score.
 - `src/app.js`: browser UI wiring only.
 - `index.html`: presentation shell.
 
@@ -29,7 +31,8 @@ Serve the repository root with any static HTTP server, then open `/v2/`. ES modu
 2. Add geocoding with coordinate confirmation and clear provider attribution; do not query property risk data from an unverified address.
 3. Configure a real project contact in the NWS User-Agent before production use.
 4. Add long-term NOAA wind, heat and coastal datasets; keep them separate from live NWS alerts.
-5. Build map, comparison and report modules after source quality is established.
+5. Implement NOAA coastal and historical climate data adapters only after validating dataset coverage, licensing, spatial precision and update cadence.
+6. Add parcel-aware geospatial processing and report modules after source quality is established.
 
 ## Safety and product rules
 
@@ -37,3 +40,4 @@ Serve the repository root with any static HTTP server, then open `/v2/`. ES modu
 - A point-based flood lookup is not a parcel or building determination.
 - Insurance inputs are user assumptions, never insurer quotes.
 - No aggregate score is shown until methodology, weights, data coverage and validation are defensible.
+- Evidence coverage is not a measure of hazard severity; an `assessed` status means required evidence records exist, not that the property is safe.

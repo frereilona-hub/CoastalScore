@@ -30,6 +30,14 @@ CoastalScore is not yet a production-grade risk platform and must not be used as
 
 Always verify information with official sources and qualified professionals.
 
+## CoastalScore V2 product architecture
+
+See **[PRODUCT-ARCHITECTURE-V2.md](./PRODUCT-ARCHITECTURE-V2.md)** for the proposed product architecture, the seven product spaces, data model, score-quality rules, technical direction, and staged Miami pilot roadmap. This is a target blueprint; it does not mean all listed features are implemented.
+
+## CoastalScore V2 product architecture
+
+See **[PRODUCT-ARCHITECTURE-V2.md](./PRODUCT-ARCHITECTURE-V2.md)** for the proposed product architecture, the seven product spaces, data model, score-quality rules, technical direction, and staged Miami pilot roadmap. This is a target blueprint; it does not mean all listed features are implemented.
+
 ## Prototype audit
 
 See **[AUDIT-AND-STAGE-1-CHECKLIST.md](./AUDIT-AND-STAGE-1-CHECKLIST.md)** for the source-code audit, known limitations, live-test requirements, risk priorities, and Stage 1 exit criteria.

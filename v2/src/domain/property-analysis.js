@@ -1,0 +1,61 @@
+/**
+ * Property location analysis orchestration.
+ * Address match is not user confirmation: downstream hazard lookups are blocked
+ * until the map coordinate is explicitly confirmed.
+ */
+import { geocodeUsAddress } from "./census-geocoder.js";
+import { lookupFemaPoint } from "./fema.js";
+import { lookupActiveNwsAlerts } from "./nws-alerts.js";
+
+export async function preparePropertyLocation({
+  address, censusProxyUrl, fetchImpl = fetch
+}) {
+  const geocode = await geocodeUsAddress({
+    address, proxyUrl: censusProxyUrl, fetchImpl
+  });
+  return {
+    status: geocode.status === "matched" ? "awaiting_coordinate_confirmation" : geocode.status,
+    address: String(address || "").trim(),
+    geocode,
+    coordinatesConfirmed: false,
+    climateEvidence: [],
+    nextAction: geocode.status === "matched"
+      ? "Confirm the returned map pin before requesting property hazard data."
+      : "Resolve the address or configure the geocoding service before continuing."
+  };
+}
+
+export async function assessConfirmedPropertyLocation({
+  preparedLocation,
+  confirmed,
+  femaWorkerUrl,
+  nwsUserAgent,
+  fetchImpl = fetch
+}) {
+  if (!preparedLocation || preparedLocation.geocode?.status !== "matched") {
+    throw new Error("A successfully geocoded property address is required");
+  }
+  if (confirmed !== true) {
+    throw new Error("Explicit coordinate confirmation is required before hazard lookups");
+  }
+  const { latitude, longitude } = preparedLocation.geocode.coordinates;
+  const [fema, nws] = await Promise.all([
+    lookupFemaPoint({
+      workerUrl: femaWorkerUrl, latitude, longitude, fetchImpl
+    }),
+    lookupActiveNwsAlerts({
+      latitude, longitude, userAgent: nwsUserAgent, fetchImpl
+    })
+  ]);
+  return {
+    status: "partial",
+    address: preparedLocation.address,
+    matchedAddress: preparedLocation.geocode.matchedAddress,
+    coordinates: { latitude, longitude },
+    coordinatesConfirmed: true,
+    coordinateMethod: preparedLocation.geocode.matchType,
+    geocodeSource: preparedLocation.geocode.source,
+    climateEvidence: [fema, nws],
+    nextAction: "Review source dates, map precision and limitations before interpreting the property."
+  };
+}

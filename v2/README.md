@@ -22,13 +22,14 @@ Serve the repository root with any static HTTP server, then open `/v2/`. ES modu
 - `src/domain/nws-alerts.js`: NOAA/National Weather Service active-alert adapter; operational alerts are kept separate from long-term climate risk.
 - `src/domain/climate-catalog.js`: source and methodology registry for flood, active alerts, historical wind, heat and coastal indicators. Planned sources are explicitly marked as not connected.
 - `src/domain/climate-assessment.js`: evidence coverage aggregator (`assessed`, `partial`, `not_assessed`); it never creates a composite hazard score.
+- `src/domain/census-geocoder.js`: U.S. Census address geocoder adapter. Requires a controlled proxy because the Census API does not provide ordinary browser CORS access; returned coordinates are address-range interpolations, not rooftop coordinates.
 - `src/app.js`: browser UI wiring only.
 - `index.html`: presentation shell.
 
 ## Next engineering steps
 
 1. Connect the FEMA adapter to a deployed Worker URL after confirming the Worker is deployed and reachable.
-2. Add geocoding with coordinate confirmation and clear provider attribution; do not query property risk data from an unverified address.
+2. Deploy a restricted same-origin/Worker proxy for the Census geocoder, then add a map-pin confirmation step before any property hazard lookup. The adapter is implemented, but no proxy URL is configured yet.
 3. Configure a real project contact in the NWS User-Agent before production use.
 4. Add long-term NOAA wind, heat and coastal datasets; keep them separate from live NWS alerts.
 5. Implement NOAA coastal and historical climate data adapters only after validating dataset coverage, licensing, spatial precision and update cadence.

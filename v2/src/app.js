@@ -22,11 +22,15 @@ function refreshFinancials() {
     maintenance: byId("maintenance").value,
     vacancyPct: byId("vacancy").value
   });
+  if (!scenario.ok) {
+    byId("gross").textContent = "Not assessed";
+    byId("noi").textContent = "Check assumptions";
+    byId("yield").textContent = "—";
+    return;
+  }
   byId("gross").textContent = money(scenario.grossAnnualRent);
   byId("noi").textContent = money(scenario.netOperatingIncome);
-  byId("yield").textContent = scenario.noiYieldPct === null
-    ? "—"
-    : `${scenario.noiYieldPct.toFixed(2)}%`;
+  byId("yield").textContent = `${scenario.noiYieldPct.toFixed(2)}%`;
 }
 
 function createPropertyDraft() {

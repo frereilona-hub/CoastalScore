@@ -24,13 +24,14 @@ Serve the repository root with any static HTTP server, then open `/v2/`. ES modu
 - `src/domain/climate-assessment.js`: evidence coverage aggregator (`assessed`, `partial`, `not_assessed`); it never creates a composite hazard score.
 - `src/domain/census-geocoder.js`: U.S. Census address geocoder adapter. Requires a controlled proxy because the Census API does not provide ordinary browser CORS access; returned coordinates are address-range interpolations, not rooftop coordinates.
 - `src/domain/property-analysis.js`: property-location orchestration. It blocks FEMA/NWS lookups until a user explicitly confirms the returned map coordinates.
+- `../census-worker.js`: restricted Cloudflare relay for Census geocoding; configure `ALLOWED_ORIGIN` and deploy separately from `fema-worker.js`.
 - `src/app.js`: browser UI wiring only.
 - `index.html`: presentation shell.
 
 ## Next engineering steps
 
 1. Connect the FEMA adapter to a deployed Worker URL after confirming the Worker is deployed and reachable.
-2. Deploy a restricted same-origin/Worker proxy for the Census geocoder and configure the existing FEMA Worker URL. The orchestration now requires explicit coordinate confirmation before FEMA/NWS lookups; the UI map-pin confirmation still needs to be built.
+2. Deploy `census-worker.js` as a separate Cloudflare Worker. Set its `ALLOWED_ORIGIN` variable to the exact V2 application origin (currently `https://frereilona-hub.github.io`) and configure that Worker URL in the V2 app. The Worker only permits the official Census address-geocoder endpoint; it is not an open proxy. The orchestration requires explicit coordinate confirmation before FEMA/NWS lookups; the UI map-pin confirmation still needs to be built.
 3. Configure a real project contact in the NWS User-Agent before production use.
 4. Add long-term NOAA wind, heat and coastal datasets; keep them separate from live NWS alerts.
 5. Implement NOAA coastal and historical climate data adapters only after validating dataset coverage, licensing, spatial precision and update cadence.

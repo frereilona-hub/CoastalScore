@@ -6,6 +6,7 @@
 import { geocodeUsAddress } from "./census-geocoder.js";
 import { lookupFemaPoint } from "./fema.js";
 import { lookupActiveNwsAlerts } from "./nws-alerts.js";
+import { assessClimateEvidence } from "./climate-assessment.js";
 
 export async function preparePropertyLocation({
   address, censusProxyUrl, fetchImpl = fetch
@@ -47,8 +48,10 @@ export async function assessConfirmedPropertyLocation({
       latitude, longitude, userAgent: nwsUserAgent, fetchImpl
     })
   ]);
+  const climateAssessment = assessClimateEvidence([fema, nws]);
   return {
-    status: "partial",
+    status: climateAssessment.status,
+    climateAssessment,
     address: preparedLocation.address,
     matchedAddress: preparedLocation.geocode.matchedAddress,
     coordinates: { latitude, longitude },

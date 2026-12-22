@@ -30,13 +30,15 @@ CoastalScore is not yet a production-grade risk platform and must not be used as
 
 Always verify information with official sources and qualified professionals.
 
-## CoastalScore V2 product architecture
+## CoastalScore V2 — modular workspace
 
-See **[PRODUCT-ARCHITECTURE-V2.md](./PRODUCT-ARCHITECTURE-V2.md)** for the proposed product architecture, the seven product spaces, data model, score-quality rules, technical direction, and staged Miami pilot roadmap. This is a target blueprint; it does not mean all listed features are implemented.
+The first executable V2 workspace is available in **[v2/](./v2/)**. It is developed separately from the root prototype to protect the current live experience.
 
-## CoastalScore V2 product architecture
+- [Open the V2 application source](./v2/index.html)
+- [Read the V2 engineering notes](./v2/README.md)
+- [Read the product architecture](./PRODUCT-ARCHITECTURE-V2.md)
 
-See **[PRODUCT-ARCHITECTURE-V2.md](./PRODUCT-ARCHITECTURE-V2.md)** for the proposed product architecture, the seven product spaces, data model, score-quality rules, technical direction, and staged Miami pilot roadmap. This is a target blueprint; it does not mean all listed features are implemented.
+The current V2 shell includes a property draft, a deterministic financial scenario calculator, and evidence-quality rules. It does not yet geocode addresses, retrieve new climate datasets, or calculate a validated risk score.
 
 ## Prototype audit
 

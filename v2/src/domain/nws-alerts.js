@@ -30,7 +30,7 @@ async function getJson(url, fetchImpl, userAgent) {
 
 export async function lookupActiveNwsAlerts({
   latitude, longitude, fetchImpl = fetch,
-  userAgent = "CoastalScore (contact: support@coastalscore.example)"
+  userAgent = "CoastalScore/0.1 (real contact information to be configured)"
 }) {
   let coordinates;
   try {

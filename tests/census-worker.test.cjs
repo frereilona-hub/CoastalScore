@@ -1,6 +1,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const worker = require("../census-worker.js").default;
+const fs = require("node:fs");
+const path = require("node:path");
+const workerSource = fs.readFileSync(path.join(__dirname, "../census-worker.js"), "utf8");
+const workerModuleUrl = "data:text/javascript;base64," + Buffer.from(workerSource).toString("base64");
+let worker;
+
+test("load worker module", async () => { worker = (await import(workerModuleUrl)).default; });
 
 const env = { ALLOWED_ORIGIN: "https://frereilona-hub.github.io" };
 const origin = env.ALLOWED_ORIGIN;

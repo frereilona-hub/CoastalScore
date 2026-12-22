@@ -14,12 +14,15 @@ async function loadModule() {
   const catalogUrl = dataUrl(read("climate-catalog.js"));
   const fema = read("fema.js").replace('"./quality.js"', JSON.stringify(qualityUrl));
   const nws = read("nws-alerts.js").replace('"./quality.js"', JSON.stringify(qualityUrl));
+  const assessment = read("climate-assessment.js").replace('"./climate-catalog.js"', JSON.stringify(catalogUrl));
+  const assessmentUrl = dataUrl(assessment);
   const census = read("census-geocoder.js");
   const femaUrl = dataUrl(fema), nwsUrl = dataUrl(nws), censusUrl = dataUrl(census);
   let source = read("property-analysis.js");
   source = source.replace('"./census-geocoder.js"', JSON.stringify(censusUrl))
     .replace('"./fema.js"', JSON.stringify(femaUrl))
-    .replace('"./nws-alerts.js"', JSON.stringify(nwsUrl));
+    .replace('"./nws-alerts.js"', JSON.stringify(nwsUrl))
+    .replace('"./climate-assessment.js"', JSON.stringify(assessmentUrl));
   return import(dataUrl(source));
 }
 
@@ -88,6 +91,8 @@ test("runs FEMA and NWS lookups only after coordinate confirmation", async () =>
     nwsUserAgent: "CoastalScore test (test@example.com)", fetchImpl
   });
   assert.equal(result.coordinatesConfirmed, true);
+  assert.equal(result.status, "partial");
+  assert.equal(result.climateAssessment.score, null);
   assert.equal(result.climateEvidence.length, 2);
   assert.equal(result.climateEvidence[0].status, "verified");
   assert.equal(result.climateEvidence[1].status, "verified");

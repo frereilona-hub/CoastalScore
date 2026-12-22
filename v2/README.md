@@ -23,7 +23,7 @@ Serve the repository root with any static HTTP server, then open `/v2/`. ES modu
 - `src/domain/climate-catalog.js`: source and methodology registry for flood, active alerts, historical wind, heat and coastal indicators. Planned sources are explicitly marked as not connected.
 - `src/domain/climate-assessment.js`: evidence coverage aggregator (`assessed`, `partial`, `not_assessed`); it never creates a composite hazard score.
 - `src/domain/census-geocoder.js`: U.S. Census address geocoder adapter. Requires a controlled proxy because the Census API does not provide ordinary browser CORS access; returned coordinates are address-range interpolations, not rooftop coordinates.
-- `src/domain/property-analysis.js`: property-location orchestration. It blocks FEMA/NWS lookups until a user explicitly confirms the returned map coordinates.
+- `src/domain/property-analysis.js`: property-location orchestration. It blocks FEMA/NWS lookups until a user explicitly confirms the returned map coordinates, then derives assessment readiness from evidence coverage without calculating a score.
 - `../census-worker.js`: restricted Cloudflare relay for Census geocoding; configure `ALLOWED_ORIGIN` and deploy separately from `fema-worker.js`.
 - `src/app.js`: browser UI wiring, Census geocoding, map-pin adjustment and confirmed hazard lookups. Leaflet and OpenStreetMap tiles are loaded at runtime.
 - `index.html`: presentation shell.

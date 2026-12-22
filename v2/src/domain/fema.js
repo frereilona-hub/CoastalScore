@@ -108,8 +108,8 @@ export function normalizeFemaResponse(payload, requestedCoordinates = {}) {
 export async function lookupFemaPoint({
   workerUrl, latitude, longitude, fetchImpl = fetch
 }) {
-  const url = buildFemaLookupUrl(workerUrl, latitude, longitude);
   try {
+    const url = buildFemaLookupUrl(workerUrl, latitude, longitude);
     const response = await fetchImpl(url, { headers: { Accept: "application/json" } });
     if (!response.ok) {
       return normalizeFemaResponse({ error: `FEMA relay returned HTTP ${response.status}` });

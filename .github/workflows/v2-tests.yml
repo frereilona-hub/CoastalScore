@@ -20,4 +20,4 @@ jobs:
         with:
           node-version: 22
       - name: Run V2 domain tests
-        run: node --test v2/tests/*.test.cjs
+        run: node --test tests/*.test.cjs v2/tests/*.test.cjs

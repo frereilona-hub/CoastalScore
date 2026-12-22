@@ -1,0 +1,23 @@
+name: CoastalScore V2 checks
+
+on:
+  push:
+    branches:
+      - v2-product-architecture
+  pull_request:
+    branches:
+      - main
+      - v2-product-architecture
+
+jobs:
+  v2-domain-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run V2 domain tests
+        run: node --test v2/tests/*.test.cjs

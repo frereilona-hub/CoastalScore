@@ -35,10 +35,14 @@ function validateTarget(rawTarget) {
   if (!rawTarget || rawTarget.length > 2000) throw new Error("Missing or oversized Census target URL.");
   const target = new URL(rawTarget);
   if (target.protocol !== "https:" || target.hostname !== CENSUS_HOST ||
-      target.pathname !== CENSUS_PATH || target.username || target.password || target.hash) {
+      target.pathname !== CENSUS_PATH || target.port || target.username || target.password || target.hash) {
     throw new Error("Only the official Census address geocoder endpoint is allowed.");
   }
   const params = target.searchParams;
+  if ([...params.keys()].length !== 3 ||
+      ["address", "benchmark", "format"].some((key) => params.getAll(key).length !== 1)) {
+    throw new Error("Census geocoder parameters must be present exactly once.");
+  }
   const address = params.get("address") || "";
   if (address.trim().length < 6 || address.length > MAX_ADDRESS_LENGTH) {
     throw new Error("Provide a complete U.S. street address (maximum 300 characters).");
@@ -81,6 +85,7 @@ export default {
     try {
       const upstream = await fetch(target.toString(), {
         headers: { "Accept": "application/json" },
+        redirect: "error",
         signal: AbortSignal.timeout(12000)
       });
       if (!upstream.ok) {

@@ -28,6 +28,13 @@ test("rejects a target outside the official Census geocoder endpoint", async () 
   assert.equal(response.status, 400);
 });
 
+test("rejects nonstandard ports and duplicate query parameters", async () => {
+  const portTarget = makeTarget().replace("geocoding.geo.census.gov/", "geocoding.geo.census.gov:8443/");
+  const duplicateTarget = makeTarget() + "&address=another-address";
+  assert.equal((await worker.fetch(request(portTarget), env)).status, 400);
+  assert.equal((await worker.fetch(request(duplicateTarget), env)).status, 400);
+});
+
 test("rejects unexpected upstream query parameters", async () => {
   const response = await worker.fetch(request(makeTarget({ redirect: "https://example.com" })), env);
   assert.equal(response.status, 400);

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../property-finder.html", import.meta.url), "utf8");
-const inlineScripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)]
+const inlineScripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
   .map((match) => match[1])
   .filter((source) => source.trim());
 
@@ -17,13 +17,13 @@ for (const [index, source] of inlineScripts.entries()) {
   }
 }
 
-const ids = [...html.matchAll(/\\bid=["']([^"']+)["']/g)].map((match) => match[1]);
+const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map((match) => match[1]);
 const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
 if (duplicates.length) {
   throw new Error("Duplicate Property Finder HTML id(s): " + [...new Set(duplicates)].join(", "));
 }
 
-const references = [...html.matchAll(/getElementById\\(['"]([^'"]+)['"]\\)/g)].map((match) => match[1]);
+const references = [...html.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)].map((match) => match[1]);
 const missing = [...new Set(references.filter((id) => !ids.includes(id)))];
 if (missing.length) {
   throw new Error("Missing Property Finder DOM element id(s): " + missing.join(", "));

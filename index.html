@@ -388,18 +388,24 @@ function recalc(){
   annualInterestRate:document.getElementById('calcInterestRate')?.value.trim()||'',
   loanTermYears:document.getElementById('calcLoanTerm')?.value.trim()||''
  });
+ const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
  if(!financial.ok){outputIds.concat(financeOutputIds).forEach(id=>set(id,'Vérifiez les valeurs saisies'));return;}
  const grossRent=financial.annualGrossRent,effectiveRent=financial.annualEffectiveRent,managementCost=financial.managementCost;
  const noi=financial.noi,cashFlow=financial.cashFlow,stressedNoi=financial.stressNoi,stressedCashFlow=financial.stressCashFlow;
  const money=value=>(value<0?'−':'')+'$'+Math.round(Math.abs(value)).toLocaleString('en-US');
- const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
  set('calcGross',price>0?(grossRent/price*100).toFixed(2)+'%':'Le prix doit être supérieur à 0 $');
  set('calcEffectiveRent',money(effectiveRent));set('calcAssuranceBurden',grossRent>0?(ins/grossRent*100).toFixed(2)+'%':'Loyer nécessaire');set('calcNOI',money(noi));set('calcCashFlow',money(cashFlow));
  set('calcNet',price>0?(noi/price*100).toFixed(2)+'%':'—');
  set('calcStressNOI',money(stressedNoi));set('calcStressCashFlow',money(stressedCashFlow));
  if(Number.isFinite(financial.annualDebtService)){
-  set('calcDebtService',money(financial.annualDebtService));set('calcLeveredCashFlow',money(financial.leveragedCashFlow));
-  set('calcCashOnCash',financial.cashOnCash!==null?financial.cashOnCash.toFixed(2)+'%':'Non disponible · apport égal à 0 
+  set('calcDebtService',money(financial.annualDebtService));
+  set('calcLeveredCashFlow',money(financial.leveragedCashFlow));
+  set('calcCashOnCash',financial.cashOnCash!==null?financial.cashOnCash.toFixed(2)+'%':'Non disponible · apport égal à 0');
+  set('calcStressLeveredCashFlow',money(financial.stressLeveragedCashFlow));
+ } else {
+  const message=financial.debtError==='loan_parameters_out_of_range'?'Vérifiez les paramètres du prêt : apport de 0 à 99,9 %, taux de 0 à 30 %, durée de 1 à 50 ans.':financial.debtError==='incomplete_loan_parameters'?'Renseignez les trois paramètres du prêt':'Renseignez les trois paramètres du prêt';
+  financeOutputIds.forEach(id=>set(id,message));
+ }
  set('calcStressNet',price>0?(stressedNoi/price*100).toFixed(2)+'%':'—');
  const resilience=document.getElementById('financialResilienceStatus');
  const resilienceNote=document.getElementById('financialResilienceNote');

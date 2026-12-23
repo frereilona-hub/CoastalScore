@@ -30,6 +30,16 @@ CoastalScore is not yet a production-grade risk platform and must not be used as
 
 Always verify information with official sources and qualified professionals.
 
+## CoastalScore V2 — modular workspace
+
+The first executable V2 workspace is available in **[v2/](./v2/)**. It is developed separately from the root prototype to protect the current live experience.
+
+- [Open the V2 application source](./v2/index.html)
+- [Read the V2 engineering notes](./v2/README.md)
+- [Read the product architecture](./PRODUCT-ARCHITECTURE-V2.md)
+
+The current V2 shell includes a property draft, a deterministic financial scenario calculator, and evidence-quality rules. It does not yet geocode addresses, retrieve new climate datasets, or calculate a validated risk score.
+
 ## Prototype audit
 
 See **[AUDIT-AND-STAGE-1-CHECKLIST.md](./AUDIT-AND-STAGE-1-CHECKLIST.md)** for the source-code audit, known limitations, live-test requirements, risk priorities, and Stage 1 exit criteria.

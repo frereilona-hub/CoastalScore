@@ -28,7 +28,7 @@ function json(data, status = 200, origin = "") {
     "vary": "Origin"
   };
   if (origin && ALLOWED_ORIGINS.has(origin)) headers["access-control-allow-origin"] = origin;
-  return new Response(JSON.stringify(data, null, 2), { status, headers });
+  return new Response(status === 204 ? null : JSON.stringify(data, null, 2), { status, headers });
 }
 
 function extractZillowSlugAddress(listingUrl) {

@@ -52,9 +52,11 @@ function extractZillowSlugAddress(listingUrl) {
 
 function safeAddress(value) {
   if (typeof value !== "string") return null;
-  const clean = value.trim().replace(/\s+/g, " ");
+  let clean = value.trim().replace(/\s+/g, " ");
   if (!clean || clean.length > 160 || /[<>\u0000-\u001f]/.test(clean)) return null;
-  return clean;
+  clean = clean.replace(/,\s*(?:Miami Beach|North Miami Beach|Coral Gables|North Miami|South Miami|Miami|Hialeah|Doral|Homestead|Aventura|Sunny Isles Beach|Key Biscayne|Cutler Bay|Pinecrest|Surfside|Bal Harbour|Bay Harbor Islands|Opa Locka|Miami Gardens|Sweetwater|West Miami)\s*,?\s*FL(?:\s+\d{5})?$/i, "");
+  clean = clean.replace(/,\s*FL\s+\d{5}$/i, "");
+  return clean.trim();
 }
 
 async function queryArcGIS(layer, where, outFields) {

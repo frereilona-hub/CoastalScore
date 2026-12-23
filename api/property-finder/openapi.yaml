@@ -143,7 +143,7 @@ components:
           type: boolean
     Resolution:
       type: object
-      required: [status, listing, evidence, warnings]
+      required: [status]
       properties:
         status:
           type: string

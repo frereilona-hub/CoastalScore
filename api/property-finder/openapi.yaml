@@ -43,19 +43,23 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [listingUrl, countryCode]
+              required: [listingUrl]
               properties:
                 listingUrl:
                   type: string
                   format: uri
                   maxLength: 2048
+                addressCandidate:
+                  type: string
+                  maxLength: 160
+                  description: Optional street-address candidate. If omitted, the Zillow URL slug may be inspected for an address-shaped value.
                 countryCode:
                   type: string
                   pattern: "^[A-Z]{2}$"
-                  examples: [US]
+                  default: US
                 region:
                   type: string
-                  description: Optional state or county hint, e.g. FL or Miami-Dade.
+                  description: Optional state or county hint. The first adapter supports Miami-Dade County, FL.
       responses:
         "200":
           description: Resolution completed, including non-match outcomes
@@ -65,6 +69,12 @@ paths:
                 $ref: "#/components/schemas/Resolution"
         "400":
           description: Invalid request or unsupported URL protocol
+        "403":
+          description: Origin not allowed
+        "404":
+          description: Endpoint not found
+        "405":
+          description: HTTP method not allowed
         "413":
           description: Request or upstream content exceeds configured limits
         "429":
@@ -117,6 +127,10 @@ components:
       properties:
         parcelId:
           type: [string, "null"]
+        parcelStrap:
+          type: [string, "null"]
+        pid:
+          type: [integer, "null"]
         jurisdiction:
           type: [string, "null"]
         source:
@@ -136,9 +150,16 @@ components:
           enum:
             - matched
             - needs_confirmation
+            - needs_address
             - unsupported_source
             - insufficient_data
             - temporarily_unavailable
+            - invalid_request
+            - invalid_url
+            - method_not_allowed
+            - not_found
+            - origin_not_allowed
+            - source_error
         listing:
           type: object
           properties:
@@ -146,6 +167,9 @@ components:
               type: [string, "null"]
             title:
               type: [string, "null"]
+            url:
+              type: [string, "null"]
+              format: uri
         address:
           oneOf:
             - $ref: "#/components/schemas/AddressCandidate"
@@ -154,6 +178,15 @@ components:
           oneOf:
             - $ref: "#/components/schemas/ParcelCandidate"
             - type: "null"
+        checkedAt:
+          type: string
+          format: date-time
+        disclaimer:
+          type: string
+        warnings:
+          type: array
+          items:
+            type: string
         evidence:
           type: array
           items:

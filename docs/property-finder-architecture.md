@@ -1,63 +1,45 @@
-# Property Finder — architecture V1
+# Property Finder — architecture V1.1
 
-## Objectif produit
-À partir d'une URL d'annonce, identifier le bien, retrouver une adresse candidate, puis proposer la parcelle cadastrale correspondante. Une adresse ou une parcelle ne doit jamais être présentée comme certaine sans preuve et niveau de confiance.
+## Objectif
+À partir d'une URL d'annonce, identifier une adresse candidate, la vérifier dans une source officielle, puis retrouver l'identifiant cadastral correspondant. Ne jamais présenter une adresse ou une parcelle comme certaine sans preuve.
 
-## Parcours
-1. **URL reçue** : valider le format et normaliser l'URL.
-2. **Identification de la source** : reconnaître le domaine et choisir un adaptateur autorisé.
-3. **Extraction** : récupérer uniquement les données publiquement accessibles et autorisées (flux partenaire/API, données structurées ou page autorisée). Ne pas contourner connexion, CAPTCHA, paywall ou protection anti-robot.
-4. **Résolution d'adresse** : exploiter l'adresse extraite, puis géocoder avec une source adaptée au pays.
-5. **Parcelle** : interroger la source cadastrale officielle du territoire concerné et comparer les géométries/adresses.
-6. **Résultat** : afficher l'adresse candidate, la parcelle, les sources, la date de vérification et un score de confiance explicable. Si les éléments sont insuffisants, demander une confirmation humaine.
+## Premier périmètre : Miami-Dade, Floride
+- Portail de départ : Zillow (reconnaissance du domaine uniquement).
+- Source officielle adresse/Folio : Miami-Dade Property Appraiser, couche ArcGIS `MDC.PaGis` (Layer 0), champs `TRUE_SITE_ADDR` et `FOLIO`.
+- Source officielle parcelle : couche ArcGIS `MDC.Parcel_poly` (Layer 1), champs `FOLIO`, `PARCEL_STRAP`, `PID`.
+- Les deux couches sont publiées par le service GIS du Miami-Dade Property Appraiser et exposent les capacités de requête JSON/GeoJSON.
 
-## Réponse API proposée
+## Flux actuel
+1. Valider que l'URL est HTTPS et appartient exactement à `zillow.com` ou `www.zillow.com`.
+2. Ne pas télécharger ni scraper la page Zillow. Extraire uniquement un candidat d'adresse déjà présent dans le slug de l'URL, si reconnaissable, ou accepter une adresse saisie par l'utilisateur.
+3. Interroger le Layer 0 sur une égalité exacte de `TRUE_SITE_ADDR`.
+4. Si une seule adresse correspond, récupérer son `FOLIO`.
+5. Interroger le Layer 1 sur ce Folio.
+6. Renvoyer `matched` uniquement si la correspondance est unique dans les deux couches. Sinon renvoyer `needs_address`, `needs_confirmation` ou une erreur explicite.
+
+## API
 `POST /api/property-finder/resolve`
 
 Requête :
 ```json
-{ "listingUrl": "https://...", "countryCode": "US" }
+{ "listingUrl": "https://www.zillow.com/homedetails/...", "addressCandidate": "111 NW 1 ST" }
 ```
 
-Réponse en cas de correspondance :
-```json
-{
-  "status": "matched",
-  "listing": { "source": "provider-name", "title": null },
-  "address": {
-    "formatted": "candidate address",
-    "confidence": 0.0,
-    "verified": false
-  },
-  "parcel": {
-    "id": null,
-    "source": null,
-    "confidence": 0.0,
-    "verified": false
-  },
-  "evidence": [],
-  "warnings": []
-}
-```
+Le champ `addressCandidate` est facultatif. Il peut être extrait du slug Zillow, mais un slug n'est qu'un indice et ne remplace pas la vérification GIS.
 
-États possibles : `matched`, `needs_confirmation`, `unsupported_source`, `insufficient_data`, `temporarily_unavailable`.
+## Contrat de réponse
+- `matched` : adresse officielle, Folio, attributs de parcelle, sources, horodatage.
+- `needs_address` : le lien ne contient pas d'adresse exploitable.
+- `needs_confirmation` : zéro ou plusieurs correspondances exactes.
+- `unsupported_source` : portail non pris en charge.
+- `temporarily_unavailable` / `source_error` : erreur de source externe.
 
-## Architecture modulaire
-- **Source adapters** : un adaptateur par portail ou flux partenaire. Pas de scraping universel supposé fonctionner partout.
-- **Address resolver** : normalisation et géocodage avec pays/région explicites.
-- **Parcel resolver** : connecteur cadastral par juridiction (les États-Unis et la France n'ont pas le même système).
-- **Evidence & confidence** : conserver les sources, dates, correspondances et raisons du score.
-- **Audit & privacy** : minimiser les données conservées, éviter les données personnelles non nécessaires et respecter les conditions d'utilisation des sources.
+## Limites juridiques et techniques
+- Les conditions Zillow interdisent l'extraction automatisée non autorisée. Son API est destinée aux utilisateurs préapprouvés et son usage est contractuel. L'outil ne scrape donc pas Zillow.
+- Pour récupérer automatiquement le contenu complet d'une annonce, CoastalScore doit obtenir un accès écrit/licencié compatible avec un service commercial destiné aux professionnels, ou intégrer un flux MLS/partenaire autorisé.
+- Les annonces peuvent masquer l'adresse. Le produit doit alors demander une adresse ou afficher « localisation non confirmée ».
+- Les données du Property Appraiser sont informatives et peuvent évoluer ; elles ne remplacent pas une vérification juridique.
+- Le Worker ne fait des requêtes sortantes que vers le service GIS fixe du comté, et jamais vers une URL arbitraire fournie par l'utilisateur (protection SSRF de base).
 
-## Décisions importantes
-- CoastalScore commence par son marché initial : biens en Floride / États-Unis. Le cadastre français pourra être un adaptateur distinct, pas une hypothèse cachée dans le moteur.
-- Un lien d'annonce seul ne garantit pas que l'adresse exacte soit publiée. Certaines annonces masquent volontairement l'adresse ; dans ce cas le produit doit le signaler et ne pas inventer une localisation précise.
-- Le prototype GitHub Pages actuel est une interface statique. La résolution réelle nécessite un backend déployé et des accès aux sources choisies.
-- Aucun jeton API ou secret ne doit être placé dans le HTML public ou dans le dépôt.
-
-## Critères d'acceptation V1
-- Refuser les URL malformées et les protocoles autres que HTTPS.
-- Identifier si la source est prise en charge.
-- Ne jamais afficher une adresse comme vérifiée sans source probante.
-- Afficher « à confirmer » si plusieurs adresses/parcelles sont plausibles.
-- Conserver une trace des sources et de la date de vérification.
+## Déploiement
+Voir [api/property-finder/README.md](../api/property-finder/README.md). Le Worker doit être déployé séparément de GitHub Pages. L'URL du Worker doit ensuite être configurée dans `property-finder.html`.

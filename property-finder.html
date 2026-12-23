@@ -5,37 +5,87 @@
 <title>CoastalScore · Property Finder</title>
 <style>
 :root{--navy:#10243a;--teal:#087f8c;--ink:#15283b;--muted:#708093;--line:#e4eaf0;--paper:#f5f7fa}
-*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif}.wrap{max-width:960px;margin:0 auto;padding:42px 22px}.brand{font-weight:800;color:var(--navy);letter-spacing:-.4px}.eyebrow{margin-top:48px;color:var(--teal);font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase}h1{font-size:clamp(30px,5vw,46px);line-height:1.1;letter-spacing:-1.5px;margin:10px 0}.intro{color:var(--muted);max-width:680px}.panel{margin-top:28px;background:white;border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:0 12px 32px #10243a0a}.label{display:block;font-size:12px;font-weight:750;margin-bottom:8px}input{width:100%;padding:14px;border:1px solid #d5dfe6;border-radius:9px;font:inherit}input:focus{outline:3px solid #087f8c18;border-color:var(--teal)}button{margin-top:12px;padding:12px 18px;border:0;border-radius:8px;background:var(--navy);color:white;font-weight:750;font:inherit;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}.hint{font-size:12px;color:var(--muted);margin:9px 0 0}.result{display:none;margin-top:20px;padding:16px;border-radius:10px;background:#f1f6f7;border:1px solid #dce9e9}.result.show{display:block}.result strong{display:block;margin-bottom:5px}.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}.step{background:white;border:1px solid var(--line);border-radius:12px;padding:16px}.step b{display:block;margin-bottom:5px}.step span{font-size:12px;color:var(--muted)}.note{margin-top:22px;padding:14px;border-left:3px solid #c58b35;background:#fffaf0;color:#735a32;font-size:12px;border-radius:7px}a{color:var(--teal)}@media(max-width:650px){.steps{grid-template-columns:1fr}.wrap{padding-top:26px}.panel{padding:18px}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif}.wrap{max-width:960px;margin:0 auto;padding:42px 22px}.brand{font-weight:800;color:var(--navy);letter-spacing:-.4px}.eyebrow{margin-top:48px;color:var(--teal);font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase}h1{font-size:clamp(30px,5vw,46px);line-height:1.1;letter-spacing:-1.5px;margin:10px 0}.intro{color:var(--muted);max-width:680px}.panel{margin-top:28px;background:white;border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:0 12px 32px #10243a0a}.label{display:block;font-size:12px;font-weight:750;margin:16px 0 8px}input{width:100%;padding:14px;border:1px solid #d5dfe6;border-radius:9px;font:inherit}input:focus{outline:3px solid #087f8c18;border-color:var(--teal)}button{margin-top:16px;padding:12px 18px;border:0;border-radius:8px;background:var(--navy);color:white;font-weight:750;font:inherit;cursor:pointer}button:disabled{opacity:.5;cursor:wait}.hint{font-size:12px;color:var(--muted);margin:9px 0 0}.result{display:none;margin-top:20px;padding:16px;border-radius:10px;background:#f1f6f7;border:1px solid #dce9e9;white-space:pre-wrap}.result.show{display:block}.result strong{display:block;margin-bottom:5px}.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}.step{background:white;border:1px solid var(--line);border-radius:12px;padding:16px}.step b{display:block;margin-bottom:5px}.step span{font-size:12px;color:var(--muted)}.note{margin-top:22px;padding:14px;border-left:3px solid #c58b35;background:#fffaf0;color:#735a32;font-size:12px;border-radius:7px}a{color:var(--teal)}.source{font-size:11px;color:var(--muted);margin-top:18px}.source a{margin-right:12px}@media(max-width:650px){.steps{grid-template-columns:1fr}.wrap{padding-top:26px}.panel{padding:18px}}
 </style>
 </head>
 <body><main class="wrap">
 <div class="brand">CoastalScore</div>
-<div class="eyebrow">Nouveau module · Prototype fonctionnel d’interface</div>
+<div class="eyebrow">Module · Recherche immobilière & parcellaire</div>
 <h1>Property Finder</h1>
-<p class="intro">Collez le lien d’une annonce pour lancer le parcours de localisation du bien. L’objectif est de retrouver l’adresse, puis de confirmer la parcelle cadastrale correspondante.</p>
+<p class="intro">Collez un lien Zillow. CoastalScore recherche ensuite une correspondance exacte dans les données officielles de Miami-Dade pour retrouver l'adresse cadastrale et le numéro de parcelle (Folio).</p>
 <section class="panel">
-<label class="label" for="listingUrl">Lien de l’annonce immobilière</label>
-<input id="listingUrl" type="url" placeholder="https://www.exemple.com/annonce/..." autocomplete="url">
-<button id="analyze" type="button">Préparer l’analyse</button>
-<p class="hint">Commencez avec une URL publique complète (https://).</p>
+<label class="label" for="listingUrl">1 · Lien de l'annonce Zillow</label>
+<input id="listingUrl" type="url" placeholder="https://www.zillow.com/homedetails/..." autocomplete="url">
+<label class="label" for="addressCandidate">2 · Adresse de l'annonce (facultatif si elle est présente dans le lien)</label>
+<input id="addressCandidate" type="text" placeholder="Ex. 111 NW 1 ST, Miami, FL" autocomplete="street-address">
+<button id="analyze" type="button">Rechercher l'adresse et la parcelle</button>
+<p class="hint">Première zone pilote : Miami-Dade County, Floride. L'adresse saisie sert à effectuer une correspondance exacte avec la source officielle.</p>
 <div class="result" id="result" role="status" aria-live="polite"></div>
 </section>
 <div class="steps">
-<div class="step"><b>1 · Annonce</b><span>Réception du lien et extraction des informations autorisées.</span></div>
-<div class="step"><b>2 · Adresse</b><span>Recherche de candidats géographiques et estimation du niveau de confiance.</span></div>
-<div class="step"><b>3 · Parcelle</b><span>Correspondance cadastrale à confirmer avant toute analyse complémentaire.</span></div>
+<div class="step"><b>1 · Annonce</b><span>Reconnaissance du domaine Zillow. Aucun contournement de ses protections ni extraction non autorisée.</span></div>
+<div class="step"><b>2 · Adresse officielle</b><span>Correspondance exacte avec la couche d'adresses du Miami-Dade Property Appraiser.</span></div>
+<div class="step"><b>3 · Parcelle</b><span>Recherche du Folio et de la parcelle correspondante dans la couche cadastrale du comté.</span></div>
 </div>
-<div class="note"><b>Limite actuelle :</b> cette première version met en place l’écran et le parcours, mais ne prétend pas retrouver une adresse automatiquement. Le moteur de localisation n’est pas encore connecté. Il faudra un service serveur et des sources autorisées, car les sites d’annonces bloquent souvent l’extraction directe depuis un navigateur.</div>
+<div class="note"><b>État du déploiement :</b> le moteur serveur est préparé dans le dépôt, mais il doit encore être déployé sur Cloudflare Workers et relié à cette page. Tant que l'URL du service n'est pas configurée, cette page ne prétend pas effectuer une recherche réelle. L'accès aux données d'annonces Zillow nécessite une autorisation distincte ; le service cadastral du comté, lui, sert à vérifier l'adresse et la parcelle.</div>
+<div class="source">Sources officielles : <a href="https://www.miamidadepa.gov/pa/real-estate/property-search.page" target="_blank" rel="noopener">Miami-Dade Property Appraiser</a><a href="https://gisfs.miamidade.gov/mdarcgis/rest/services/MD_PA_PropertySearch/MapServer/layers" target="_blank" rel="noopener">Service GIS parcellaire</a><a href="https://www.zillowgroup.com/developers/terms/" target="_blank" rel="noopener">Conditions API Zillow</a></div>
 <p class="hint"><a href="./index.html">← Retour à l’aperçu CoastalScore</a></p>
 </main>
 <script>
-const input=document.getElementById('listingUrl'),button=document.getElementById('analyze'),result=document.getElementById('result');
-button.addEventListener('click',()=>{
- const value=input.value.trim();
- let parsed;
- try{parsed=new URL(value)}catch(e){result.className='result show';result.innerHTML='<strong>Le lien semble incomplet.</strong>Collez une adresse web complète commençant par https://.';return}
- if(!['http:','https:'].includes(parsed.protocol)){result.className='result show';result.innerHTML='<strong>Format non accepté.</strong>Utilisez un lien web http ou https.';return}
- result.className='result show';
- result.innerHTML='<strong>Lien reçu — étape préparatoire terminée.</strong>Le lien est valide. La récupération automatique de l’adresse et la recherche cadastrale nécessitent encore la connexion du moteur de localisation. Aucun résultat d’adresse n’a été inventé.';
+/*
+ * After deploying api/property-finder/worker.js, paste the Worker base URL here,
+ * for example: https://coastalscore-property-finder.YOUR-SUBDOMAIN.workers.dev
+ */
+const API_BASE = "";
+const input=document.getElementById("listingUrl");
+const addressInput=document.getElementById("addressCandidate");
+const button=document.getElementById("analyze");
+const result=document.getElementById("result");
+
+function show(title, detail) {
+  result.replaceChildren();
+  const strong=document.createElement("strong");
+  strong.textContent=title;
+  const body=document.createElement("span");
+  body.textContent=detail;
+  result.append(strong,body);
+  result.className="result show";
+}
+
+button.addEventListener("click", async () => {
+  const listingUrl=input.value.trim();
+  if(!listingUrl){show("Lien manquant","Collez d'abord une URL Zillow complète.");return;}
+  let parsed;
+  try{parsed=new URL(listingUrl);}catch{show("Lien invalide","Collez une adresse web complète commençant par https://.");return;}
+  if(parsed.protocol!=="https:"||!["zillow.com","www.zillow.com"].includes(parsed.hostname)){
+    show("Site non pris en charge","Pour cette première version, seuls les liens HTTPS de Zillow sont acceptés.");return;
+  }
+  if(!API_BASE){
+    show("Interface prête — moteur à déployer","Le connecteur Miami-Dade est préparé dans le dépôt, mais son Worker Cloudflare n'est pas encore déployé. Aucun résultat n'a été simulé.");
+    return;
+  }
+  button.disabled=true;
+  button.textContent="Recherche en cours…";
+  try{
+    const response=await fetch(API_BASE.replace(/\/$/,"")+"/api/property-finder/resolve",{
+      method:"POST",
+      headers:{"content-type":"application/json"},
+      body:JSON.stringify({listingUrl,addressCandidate:addressInput.value.trim()||undefined})
+    });
+    const data=await response.json();
+    if(data.status==="matched"){
+      show("Adresse et parcelle retrouvées",
+        "Adresse : "+data.address.formatted+"\nFolio : "+data.parcel.folio+
+        (data.parcel.parcelStrap?"\nParcel STRAP : "+data.parcel.parcelStrap:"")+
+        "\nConfiance : élevée — correspondances exactes dans les données officielles.\nVérifié le : "+data.checkedAt);
+    }else{
+      show("Résultat : "+(data.status||"inconnu"),data.message||"Aucune correspondance confirmée.");
+    }
+  }catch(error){
+    show("Service indisponible","Impossible de joindre le moteur. Vérifiez que le Worker Cloudflare est déployé et que son URL est configurée.");
+  }finally{
+    button.disabled=false;
+    button.textContent="Rechercher l'adresse et la parcelle";
+  }
 });
 </script></body></html>

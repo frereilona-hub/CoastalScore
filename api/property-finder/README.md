@@ -11,11 +11,11 @@ Le Worker Cloudflare est prêt dans [worker.js](./worker.js). Il n'est pas encor
 - Il récupère le Folio et les attributs de parcelle depuis `MDC.Parcel_poly`.
 
 ## Déploiement Cloudflare Workers
-1. Créer un Worker nommé `coastalscore-property-finder`.
-2. Copier le contenu de `worker.js` dans l'éditeur Cloudflare.
-3. Déployer le Worker depuis le dossier `api/property-finder` avec `npx wrangler deploy` (ou utiliser le tableau de bord Cloudflare).
-4. Dans `property-finder.html`, remplacer `const API_BASE = "";` par l'URL HTTPS du Worker.
-5. Redéployer la branche V2 sur GitHub Pages ou ouvrir le fichier de test depuis un serveur local.
+1. Ouvrir un terminal sur le dépôt et s'authentifier au compte Cloudflare avec `npx wrangler login` (une validation dans le navigateur sera demandée).
+2. Depuis la racine du dépôt, déployer avec `npx wrangler deploy --config api/property-finder/wrangler.toml`. Cette commande crée ou met à jour le Worker `coastalscore-property-finder`.
+3. Copier l'URL HTTPS affichée par Wrangler.
+4. Dans `property-finder.html`, remplacer `const API_BASE = "";` par cette URL.
+5. Publier le changement sur GitHub Pages.
 6. Tester avec une annonce Zillow Miami-Dade dont l'adresse publique est connue, puis comparer le résultat avec le Property Appraiser officiel.
 
 Aucun secret n'est nécessaire pour le connecteur GIS public. Configurer une règle de limitation de débit Cloudflare avant toute utilisation publique.

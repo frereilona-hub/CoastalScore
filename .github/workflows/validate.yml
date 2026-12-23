@@ -18,4 +18,8 @@ jobs:
       - name: Validate HTML and inline JavaScript
         run: node scripts/validate-site.mjs
       - name: Check Cloudflare Worker JavaScript syntax
-        run: node --check fema-worker.js
+        run: |
+          node --check fema-worker.js
+          node --check api/property-finder/worker.js
+      - name: Validate Property Finder HTML and inline JavaScript
+        run: node scripts/validate-property-finder.mjs

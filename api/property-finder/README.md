@@ -13,7 +13,7 @@ Le Worker Cloudflare est prêt dans [worker.js](./worker.js). Il n'est pas encor
 ## Déploiement Cloudflare Workers
 1. Créer un Worker nommé `coastalscore-property-finder`.
 2. Copier le contenu de `worker.js` dans l'éditeur Cloudflare.
-3. Déployer le Worker depuis le dossier `api/property-finder` avec `npx wrangler deploy` (ou utiliser le tableau de bord Cloudflare).
+3. Depuis la racine du dépôt, déployer avec `npx wrangler deploy --config api/property-finder/wrangler.toml` (ou utiliser le tableau de bord Cloudflare).
 4. Dans `property-finder.html`, remplacer `const API_BASE = "";` par l'URL HTTPS du Worker.
 5. Redéployer la branche V2 sur GitHub Pages ou ouvrir le fichier de test depuis un serveur local.
 6. Tester avec une annonce Zillow Miami-Dade dont l'adresse publique est connue, puis comparer le résultat avec le Property Appraiser officiel.

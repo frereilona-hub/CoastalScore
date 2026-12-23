@@ -16,10 +16,10 @@
 <section class="panel">
 <label class="label" for="listingUrl">1 · Lien de l'annonce Zillow</label>
 <input id="listingUrl" type="url" placeholder="https://www.zillow.com/homedetails/..." autocomplete="url">
-<label class="label" for="addressCandidate">2 · Adresse de l'annonce (facultatif si elle est présente dans le lien)</label>
-<input id="addressCandidate" type="text" placeholder="Ex. 111 NW 1 ST, Miami, FL" autocomplete="street-address">
+<label class="label" for="addressCandidate">2 · Adresse de rue (facultatif si elle est présente dans le lien)</label>
+<input id="addressCandidate" type="text" placeholder="Ex. 111 NW 1 ST" autocomplete="street-address">
 <button id="analyze" type="button">Rechercher l'adresse et la parcelle</button>
-<p class="hint">Première zone pilote : Miami-Dade County, Floride. L'adresse saisie sert à effectuer une correspondance exacte avec la source officielle.</p>
+<p class="hint">Première zone pilote : Miami-Dade County, Floride. Saisissez de préférence le numéro et le nom de rue uniquement, sans la ville ni le code postal.</p>
 <div class="result" id="result" role="status" aria-live="polite"></div>
 </section>
 <div class="steps">

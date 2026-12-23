@@ -169,25 +169,39 @@ async function resolve(request) {
   const parcel = parcelFeatures[0].attributes || {};
   return {
     status: "matched",
-    listing: { source: "Zillow", url: listing.toString() },
+    listing: { source: "Zillow", title: null, url: listing.toString() },
     address: {
       formatted: attributes.TRUE_SITE_ADDR,
-      confidence: "high",
+      confidence: 1,
       verified: true,
       source: "Miami-Dade Property Appraiser GIS"
     },
     parcel: {
-      folio,
+      parcelId: String(folio),
+      jurisdiction: "Miami-Dade County, FL",
+      source: "Miami-Dade Property Appraiser GIS",
       parcelStrap: parcel.PARCEL_STRAP || null,
       pid: parcel.PID || null,
-      confidence: "high",
-      verified: true,
-      source: "Miami-Dade Property Appraiser GIS"
+      confidence: 1,
+      verified: true
     },
     evidence: [
-      "Correspondance exacte de TRUE_SITE_ADDR dans la couche officielle MDC.PaGis.",
-      "Correspondance unique du FOLIO dans la couche officielle MDC.Parcel_poly."
+      {
+        source: "Miami-Dade Property Appraiser GIS — MDC.PaGis (Layer 0)",
+        sourceUrl: `${GIS_BASE}/0`,
+        checkedAt: new Date().toISOString(),
+        description: "Correspondance exacte et unique de TRUE_SITE_ADDR.",
+        supports: ["address", "folio"]
+      },
+      {
+        source: "Miami-Dade Property Appraiser GIS — MDC.Parcel_poly (Layer 1)",
+        sourceUrl: `${GIS_BASE}/1`,
+        checkedAt: new Date().toISOString(),
+        description: "Correspondance unique du FOLIO dans la couche parcellaire.",
+        supports: ["parcel"]
+      }
     ],
+    warnings: [],
     checkedAt: new Date().toISOString(),
     disclaimer: "Vérification informative. Le Property Appraiser précise que ses données peuvent évoluer et ne remplacent pas une vérification juridique du titre ou des limites."
   };

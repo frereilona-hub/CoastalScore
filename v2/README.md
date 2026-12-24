@@ -10,6 +10,7 @@ From the `v2/` directory, run `npm test` to execute the climate-domain regressio
 
 - Responsive V2 workspace shell with interactive OpenStreetMap pin placement and explicit coordinate confirmation.
 - Per-property investment brief showing the matched address, user-confirmed map coordinates, climate evidence status and live financial summary (all-in project cost, NOI, NOI yield and cash flow after debt when available). The brief is a working snapshot, not a valuation or investment recommendation.
+- Browser-printable property report with a print-optimized A4 layout; users can choose “Save as PDF” in the browser print dialog. The report includes address, coordinates, key entered financial assumptions, calculated outputs, available climate evidence and limitations. No third-party PDF service is required.
 - Census address geocoding through the restricted Worker relay; downstream FEMA/NWS requests are blocked until the user confirms the pin.
 - Canonical deterministic financial engine (`financial.js`) with all-in acquisition basis, operating expenses, downside stress assumptions and optional debt-service analysis. The financing panel estimates amortizing debt service, leveraged cash flow, downside leveraged cash flow, cash-on-cash return and DSCR when all loan assumptions are entered. Loan principal is currently based on purchase price only; acquisition costs and renovation are not financed in this model.
 - The compact V2 calculator remains supported through a compatibility adapter that delegates to the canonical engine; it no longer has a separate calculation implementation.
@@ -41,7 +42,7 @@ The `tests/financial-engine.test.js` suite covers canonical NOI/cash-flow calcul
 3. Configure a real project contact in the NWS User-Agent before production use.
 4. Add long-term NOAA wind, heat and coastal datasets; keep them separate from live NWS alerts.
 5. Implement NOAA coastal and historical climate data adapters only after validating dataset coverage, licensing, spatial precision and update cadence.
-6. Add parcel-aware geospatial processing and report modules after source quality is established.
+6. Add parcel-aware geospatial processing and extend report modules after source quality is established. The first browser-printable report is implemented.
 
 ## Safety and product rules
 

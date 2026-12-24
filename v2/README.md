@@ -11,7 +11,7 @@ From the `v2/` directory, run `npm test` to execute the climate-domain regressio
 - Responsive V2 workspace shell with interactive OpenStreetMap pin placement and explicit coordinate confirmation.
 - Per-property investment brief showing the matched address, user-confirmed map coordinates, climate evidence status and live financial summary (all-in project cost, NOI, NOI yield and cash flow after debt when available). The brief is a working snapshot, not a valuation or investment recommendation.
 - Browser-printable property report with a print-optimized A4 layout; users can choose “Save as PDF” in the browser print dialog. The report includes address, coordinates, key entered financial assumptions, calculated outputs, available climate evidence and limitations. No third-party PDF service is required.
-- Census address geocoding through the restricted Worker relay; downstream FEMA/NWS requests are blocked until the user confirms the pin.
+- Census address geocoding through the restricted Worker relay, including Census Tract identification. After a match, the app requests 2024 ACS 5-Year tract indicators (population, median household income, housing units, vacancy and median gross rent). These are neighborhood-level estimates, include margins of error and are never presented as property-level facts. The relay allowlists the exact geocoder and ACS endpoints and injects the `CENSUS_API_KEY` Worker secret for ACS requests; Census API keys are free to request, but the secret must be configured before ACS data can load. Downstream FEMA/NWS requests remain blocked until the user confirms the pin.
 - Canonical deterministic financial engine (`financial.js`) with all-in acquisition basis, operating expenses, downside stress assumptions and optional debt-service analysis. The financing panel estimates amortizing debt service, leveraged cash flow, downside leveraged cash flow, cash-on-cash return and DSCR when all loan assumptions are entered. Loan principal is currently based on purchase price only; acquisition costs and renovation are not financed in this model.
 - The compact V2 calculator remains supported through a compatibility adapter that delegates to the canonical engine; it no longer has a separate calculation implementation.
 - Explicit evidence states and validation rules.
@@ -25,7 +25,8 @@ From the `v2/` directory, run `npm test` to execute the climate-domain regressio
 - `src/domain/nws-alerts.js`: NOAA/National Weather Service active-alert adapter; operational alerts are kept separate from long-term climate risk.
 - `src/domain/climate-catalog.js`: source and methodology registry for flood, active alerts, historical wind, heat and coastal indicators. Planned sources are explicitly marked as not connected.
 - `src/domain/climate-assessment.js`: evidence coverage aggregator (`assessed`, `partial`, `not_assessed`); it never creates a composite hazard score.
-- `src/domain/census-geocoder.js`: U.S. Census address geocoder adapter. Requires a controlled proxy because the Census API does not provide ordinary browser CORS access; returned coordinates are address-range interpolations, not rooftop coordinates.
+- `src/domain/census-geocoder.js`: U.S. Census address geocoder adapter; returns a validated 11-digit Census Tract GEOID when available.
+- `src/domain/acs.js`: strict 2024 ACS 5-Year tract adapter with estimates, margins of error, missing-value handling and vacancy-rate derivation. Requires a controlled proxy because the Census API does not provide ordinary browser CORS access; returned coordinates are address-range interpolations, not rooftop coordinates.
 - `src/domain/property-analysis.js`: property-location orchestration. It blocks FEMA/NWS lookups until a user explicitly confirms the returned map coordinates, then derives assessment readiness from evidence coverage without calculating a score.
 - `../census-worker.js`: restricted Cloudflare relay for Census geocoding; configure `ALLOWED_ORIGIN` and deploy separately from `fema-worker.js`.
 - `src/app.js`: browser UI wiring, Census geocoding, map-pin adjustment and confirmed hazard lookups. Leaflet and OpenStreetMap tiles are loaded at runtime.
@@ -39,10 +40,11 @@ The `tests/financial-engine.test.js` suite covers canonical NOI/cash-flow calcul
 
 1. Connect the FEMA adapter to a deployed Worker URL after confirming the Worker is deployed and reachable.
 2. Deploy `census-worker.js` as a separate Cloudflare Worker. Set its `ALLOWED_ORIGIN` variable to the exact V2 application origin (currently `https://frereilona-hub.github.io`) and enter that Worker URL in the V2 Data connections panel. The Worker only permits the official Census address-geocoder endpoint; it is not an open proxy. The V2 UI now supports map-pin adjustment and confirmation before FEMA/NWS lookups.
-3. Configure a real project contact in the NWS User-Agent before production use.
-4. Add long-term NOAA wind, heat and coastal datasets; keep them separate from live NWS alerts.
-5. Implement NOAA coastal and historical climate data adapters only after validating dataset coverage, licensing, spatial precision and update cadence.
-6. Add parcel-aware geospatial processing and extend report modules after source quality is established. The first browser-printable report is implemented.
+3. Request a free Census API key and configure it as the `CENSUS_API_KEY` secret on the Census Worker; without it, the neighborhood panel remains unavailable.
+4. Configure a real project contact in the NWS User-Agent before production use.
+5. Add long-term NOAA wind, heat and coastal datasets; keep them separate from live NWS alerts.
+6. Implement NOAA coastal and historical climate data adapters only after validating dataset coverage, licensing, spatial precision and update cadence.
+7. Add parcel-aware geospatial processing and extend report modules after source quality is established. The first browser-printable report is implemented.
 
 ## Safety and product rules
 

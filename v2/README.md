@@ -49,3 +49,10 @@ The `tests/financial-engine.test.js` suite covers canonical NOI/cash-flow calcul
 - Insurance inputs are user assumptions, never insurer quotes.
 - No aggregate score is shown until methodology, weights, data coverage and validation are defensible.
 - Evidence coverage is not a measure of hazard severity; an `assessed` status means required evidence records exist, not that the property is safe.
+
+
+### Session property comparison
+- The V2 workspace can keep up to five manually entered financial scenarios in a temporary in-memory comparison table.
+- The table compares all-in project cost, annual NOI, NOI yield on all-in cost, leveraged cash flow (when financing inputs are complete) and DSCR.
+- This is a financial-only comparison; climate evidence is not yet linked to each saved scenario.
+- Scenarios are not persisted to an account or database and are cleared when the page session is reset.

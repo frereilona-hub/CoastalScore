@@ -293,7 +293,7 @@ function renderNeighborhood(data) {
     ? "Not available" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
   if (!data || data.status !== "available" || !data.metrics) {
     byId("neighborhoodStatus").textContent = data?.limitations?.[0] || "Neighborhood data unavailable.";
-    ["neighborhoodPopulation","neighborhoodIncome","neighborhoodRent","neighborhoodVacancy","neighborhoodHousing","neighborhoodVacant"].forEach((id) => { byId(id).textContent = "—"; });
+    ["neighborhoodPopulation","neighborhoodIncome","neighborhoodRent","neighborhoodVacancy","neighborhoodHousing","neighborhoodVacant","neighborhoodEducation"].forEach((id) => { byId(id).textContent = "—"; });
     return;
   }
   byId("neighborhoodName").textContent = data.geography;

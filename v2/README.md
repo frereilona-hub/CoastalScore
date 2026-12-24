@@ -12,7 +12,7 @@ From the `v2/` directory, run `npm test` to execute the domain regression tests.
 - Per-property investment brief showing the matched address, user-confirmed map coordinates, climate evidence status and live financial summary. The brief is a working snapshot, not a valuation or investment recommendation.
 - Browser-printable property report with print-optimized A4 layout.
 - Census address geocoding through the restricted Worker relay, including Census Tract identification.
-- Neighborhood Intelligence retrieves 2024 ACS 5-Year tract indicators through the Census Reporter API, without a personal Census API key. It includes population, median household income, educational attainment, housing units, vacancy and median gross rent, with available margins of error. Census Reporter is a third-party API republishing Census Bureau ACS data; the interface labels that provenance and links to the tract profile. These are neighborhood-level estimates, not property-level facts.
+- Neighborhood Intelligence retrieves 2020–2024 ACS 5-Year tract indicators through the Census Reporter API, without a personal Census API key. It includes population, median household income, educational attainment, housing units, vacancy and median gross rent, with available margins of error. Census Reporter is a third-party API republishing Census Bureau ACS data; the interface labels that provenance and links to the tract profile. These are neighborhood-level estimates, not property-level facts.
 - The Census Worker is a restricted relay for two exact endpoints only: the U.S. Census geocoder and Census Reporter's fixed 2024 ACS data endpoint. It requires only the exact `ALLOWED_ORIGIN` variable; no Census API key or secret is required.
 - Canonical deterministic financial engine with all-in acquisition basis, operating expenses, downside stress assumptions and optional debt-service analysis.
 - Explicit evidence states and validation rules. No fabricated climate or property scores.
@@ -26,7 +26,7 @@ From the `v2/` directory, run `npm test` to execute the domain regression tests.
 - `src/domain/climate-catalog.js`: source and methodology registry for flood, active alerts, historical wind, heat and coastal indicators.
 - `src/domain/climate-assessment.js`: evidence coverage aggregator; it never creates a composite hazard score.
 - `src/domain/census-geocoder.js`: U.S. Census address geocoder adapter; returns a validated 11-digit Census Tract GEOID when available.
-- `src/domain/acs.js`: Census Reporter adapter for 2024 ACS 5-Year tract estimates and margins of error.
+- `src/domain/acs.js`: Census Reporter adapter for 2020–2024 ACS 5-Year tract estimates and margins of error.
 - `../census-worker.js`: restricted Cloudflare relay for Census geocoding and Census Reporter ACS data; configure `ALLOWED_ORIGIN` and deploy separately from `fema-worker.js`.
 - `src/app.js`: browser UI wiring, Census geocoding, map-pin adjustment and confirmed hazard lookups.
 

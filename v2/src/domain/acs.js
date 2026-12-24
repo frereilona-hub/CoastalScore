@@ -9,7 +9,7 @@ const SOURCE = "U.S. Census Bureau — 2024 ACS 5-Year Estimates, accessed via C
 
 export function buildAcsTractUrl(geoid) {
   const id = String(geoid || "");
-  if (!/^\\d{11}$/.test(id)) throw new Error("A valid 11-digit Census tract GEOID is required.");
+  if (!/^\d{11}$/.test(id)) throw new Error("A valid 11-digit Census tract GEOID is required.");
   const url = new URL(API_ROOT);
   url.searchParams.set("table_ids", TABLES.join(","));
   url.searchParams.set("geo_ids", `14000US${id}`);
@@ -35,7 +35,7 @@ export function normalizeAcsTractResponse(payload, geoid, observedAt = new Date(
   const id = String(geoid || "");
   const geographyId = `14000US${id}`;
   const tables = payload?.data?.[geographyId];
-  if (!/^\\d{11}$/.test(id) || !tables || !payload?.release?.id) {
+  if (!/^\d{11}$/.test(id) || !tables || !payload?.release?.id) {
     return unavailable(geoid, "Census Reporter returned incomplete data or a different geography.");
   }
   const population = metric(tables, "B01003", "B01003001");
@@ -58,7 +58,7 @@ export function normalizeAcsTractResponse(payload, geoid, observedAt = new Date(
   const vacancyRate = totalUnits.estimate > 0 && vacantUnits.estimate !== null
     ? vacantUnits.estimate / totalUnits.estimate * 100 : null;
   const name = payload.geography?.[geographyId]?.name || `Census tract ${id}`;
-  const year = Number(String(payload.release.id).match(/acs(\\d{4})/)?.[1]) || 2024;
+  const year = Number(String(payload.release.id).match(/acs(\d{4})/)?.[1]) || 2024;
   return {
     status: "available", geoid: id, geography: name, year,
     survey: "ACS 5-Year Estimates", source: SOURCE,

@@ -2,6 +2,7 @@ import { calculateFinancials } from "./domain/financial.js";
 import { createComparisonSnapshot, MAX_COMPARISON_PROPERTIES } from "./domain/comparison.js";
 import { createEvidenceRecord, EvidenceStatus } from "./domain/quality.js";
 import { preparePropertyLocation, assessConfirmedPropertyLocation } from "./domain/property-analysis.js";
+import { fetchAcsTract } from "./domain/acs.js";
 
 const byId = (id) => document.getElementById(id);
 const money = (value) => new Intl.NumberFormat("en-US", {
@@ -23,6 +24,7 @@ let confirmedPropertyCoordinates = null;
 let portfolioMap = null;
 let portfolioMarkerLayer = null;
 let latestClimateEvidence = [];
+let latestNeighborhoodData = null;
 
 function readFinancialInputs() {
   return {
@@ -282,6 +284,30 @@ function clearComparison() {
   byId("comparisonStatus").textContent = "Comparison cleared.";
 }
 
+
+function renderNeighborhood(data) {
+  latestNeighborhoodData = data;
+  const number = (value) => value === null || value === undefined
+    ? "Not available" : new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 }).format(value);
+  const currency = (value) => value === null || value === undefined
+    ? "Not available" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
+  if (!data || data.status !== "available" || !data.metrics) {
+    byId("neighborhoodStatus").textContent = data?.limitations?.[0] || "Neighborhood data unavailable.";
+    ["neighborhoodPopulation","neighborhoodIncome","neighborhoodRent","neighborhoodVacancy","neighborhoodHousing","neighborhoodVacant"].forEach((id) => { byId(id).textContent = "—"; });
+    return;
+  }
+  byId("neighborhoodName").textContent = data.geography;
+  byId("neighborhoodPopulation").textContent = number(data.metrics.population.estimate);
+  byId("neighborhoodIncome").textContent = currency(data.metrics.medianHouseholdIncome.estimate);
+  byId("neighborhoodRent").textContent = currency(data.metrics.medianGrossRent.estimate);
+  byId("neighborhoodVacancy").textContent = data.metrics.vacancyRate.estimate === null ? "Not available" : number(data.metrics.vacancyRate.estimate) + "%";
+  byId("neighborhoodHousing").textContent = number(data.metrics.housingUnits.estimate);
+  byId("neighborhoodVacant").textContent = number(data.metrics.vacantUnits.estimate);
+  byId("neighborhoodStatus").textContent = `2024 ACS 5-Year Estimates · ${data.source}`;
+  byId("neighborhoodSource").href = data.sourceUrl;
+  byId("neighborhoodSource").classList.remove("hidden");
+}
+
 function renderPropertyBrief() {
   const price = calculateFinancials(readFinancialInputs());
   if (!byId("propertyBrief") || !preparedLocation) return;
@@ -366,6 +392,8 @@ async function createPropertyDraft() {
   preparedLocation = null;
   selectedCoordinates = null;
   confirmedPropertyCoordinates = null;
+  latestNeighborhoodData = null;
+  byId("neighborhoodCard").classList.add("hidden");
   byId("propertyBrief").classList.add("hidden");
   byId("propertyTitle").textContent = address;
   const proxyUrl = byId("censusProxyUrl").value.trim();
@@ -393,6 +421,14 @@ async function createPropertyDraft() {
     byId("addressStatus").textContent =
       `Census matched: ${preparedLocation.geocode.matchedAddress || address}. Confirm the pin before hazard checks.`;
     showMap(preparedLocation.geocode.coordinates);
+    byId("neighborhoodCard").classList.remove("hidden");
+    if (preparedLocation.geocode.censusTractGeoid) {
+      byId("neighborhoodStatus").textContent = "Loading official Census tract estimates…";
+      const neighborhood = await fetchAcsTract({ geoid: preparedLocation.geocode.censusTractGeoid, proxyUrl });
+      renderNeighborhood(neighborhood);
+    } else {
+      renderNeighborhood({ status: "unavailable", limitations: ["The geocoder did not return a valid Census tract for this address."] });
+    }
   } catch (error) {
     byId("propertyState").textContent = "Not assessed";
     showLocationError(error?.message || "Address geocoding failed.");
@@ -519,6 +555,19 @@ function buildPrintableReport() {
     record.metric,
     [record.status, record.observedAt || "", (record.limitations || []).join(" "), record.value ? JSON.stringify(record.value) : ""].filter(Boolean).join(" · ")
   ]);
+  if (latestNeighborhoodData?.status === "available") {
+    const metrics = latestNeighborhoodData.metrics;
+    addSection(isFrench ? "Données du quartier — Census tract" : "Neighborhood data — Census tract", [
+      [isFrench ? "Secteur statistique" : "Census tract", latestNeighborhoodData.geography],
+      [isFrench ? "Population estimée" : "Estimated population", metrics.population.estimate],
+      [isFrench ? "Revenu médian des ménages" : "Median household income", metrics.medianHouseholdIncome.estimate],
+      [isFrench ? "Loyer brut médian" : "Median gross rent", metrics.medianGrossRent.estimate],
+      [isFrench ? "Taux de vacance" : "Vacancy rate", metrics.vacancyRate.estimate === null ? "—" : metrics.vacancyRate.estimate + "%"],
+      [isFrench ? "Logements" : "Housing units", metrics.housingUnits.estimate],
+      [isFrench ? "Logements vacants" : "Vacant units", metrics.vacantUnits.estimate],
+      ["Source", latestNeighborhoodData.source]
+    ]);
+  }
   if (evidenceRows.length) addSection(isFrench ? "Éléments climatiques et sources" : "Climate evidence and sources", evidenceRows);
   const note = document.createElement("p");
   note.className = "print-note";

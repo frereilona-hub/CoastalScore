@@ -1,0 +1,22 @@
+name: Financial engine tests
+
+on:
+  push:
+    branches:
+      - development/financial-engine-hardening
+  pull_request:
+    branches:
+      - development/financial-engine-hardening
+
+jobs:
+  financial-engine:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run financial engine tests
+        run: node --test tests/financial-engine.test.js

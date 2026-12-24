@@ -50,7 +50,7 @@ export function validateTarget(rawTarget) {
     const allowedTables = ["B01003","B19013","B25001","B25002","B25064","B15003"];
     if (tables.length !== allowedTables.length || tables.some((table) => !allowedTables.includes(table)) ||
         new Set(tables).size !== tables.length) throw new Error("Unsupported neighborhood tables.");
-    if (!/^14000US\\d{11}$/.test(params.get("geo_ids") || "")) throw new Error("Only one Census tract geography is allowed.");
+    if (!/^14000US\d{11}$/.test(params.get("geo_ids") || "")) throw new Error("Only one Census tract geography is allowed.");
     return { target, type: "neighborhood" };
   }
   throw new Error("Only the approved Census geocoder and 2024 ACS neighborhood endpoints are allowed.");

@@ -15,7 +15,7 @@ Le moteur financier est un module JavaScript pur, sans API externe. La version 2
 
 ## Coût total d'investissement
 
-Deux champs facultatifs sont disponibles pour les futurs formulaires :
+Deux champs facultatifs sont désormais présents dans le simulateur :
 - `acquisitionCosts` : frais d'acquisition et de clôture.
 - `initialRenovation` : travaux initiaux avant mise en location.
 
@@ -30,7 +30,7 @@ Valeurs par défaut, modifiables par appel du moteur :
 - hausse des taxes foncières : 15 % ;
 - hausse de l'entretien : 15 %.
 
-Les hypothèses sont renvoyées dans `stressAssumptions` pour permettre leur affichage et leur sauvegarde avec le rapport. Les paramètres de baisse de loyer et de vacance sont bornés entre 0 et 100 %. Les majorations de dépenses sont bornées entre 0 et 500 %.
+Les hypothèses sont modifiables dans le simulateur et renvoyées dans `stressAssumptions`. Les nouvelles entrées sont sauvegardées avec la fiche locale du bien. Les paramètres de baisse de loyer et de vacance sont bornés entre 0 et 100 %. Les majorations de dépenses sont bornées entre 0 et 500 %.
 
 ## Financement
 

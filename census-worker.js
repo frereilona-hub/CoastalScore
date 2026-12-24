@@ -71,6 +71,11 @@ export default {
     let checked;
     try { checked = validateTarget(requestUrl.searchParams.get("target")); }
     catch (error) { return json({ error: error.message }, 400, origin, allowedOrigin); }
+    if (checked.type === "ACS") {
+      const apiKey = String(env.CENSUS_API_KEY || "").trim();
+      if (!apiKey) return json({ error: "CENSUS_API_KEY secret is not configured on this Worker." }, 503, origin, allowedOrigin);
+      checked.target.searchParams.set("key", apiKey);
+    }
     try {
       const upstream = await fetch(checked.target.toString(), {
         headers: { Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(12000)

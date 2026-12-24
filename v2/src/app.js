@@ -52,6 +52,7 @@ function refreshFinancials() {
   byId("yield").textContent = `${scenario.netOperatingYieldOnAllInCost.toFixed(2)}%`;
   byId("allIn").textContent = money(scenario.allInInvestment);
   byId("stressNoi").textContent = money(scenario.stressNoi);
+  renderPropertyBrief();
 
   const loanOutputs = ["debtService", "leveragedCash", "stressLeveragedCash", "cashOnCash", "dscr"];
   if (scenario.debtError) {
@@ -125,6 +126,19 @@ function clearComparison() {
   comparisonSnapshots.splice(0, comparisonSnapshots.length);
   renderComparison();
   byId("comparisonStatus").textContent = "Comparison cleared.";
+}
+
+function renderPropertyBrief() {
+  const price = calculateFinancials(readFinancialInputs());
+  if (!byId("propertyBrief") || !preparedLocation) return;
+  if (price.ok) {
+    byId("briefProjectCost").textContent = money(price.allInInvestment);
+    byId("briefNoi").textContent = money(price.noi);
+    byId("briefYield").textContent = `${price.netOperatingYieldOnAllInCost.toFixed(2)}%`;
+    byId("briefCashFlow").textContent = price.annualDebtService === undefined || price.debtError ? "Not calculated" : money(price.leveragedCashFlow);
+  } else {
+    ["briefProjectCost", "briefNoi", "briefYield", "briefCashFlow"].forEach((id) => { byId(id).textContent = "Check assumptions"; });
+  }
 }
 
 function showLocationError(message) {
@@ -210,6 +224,10 @@ async function createPropertyDraft() {
       return;
     }
     byId("propertyState").textContent = "Address matched";
+    byId("briefAddress").textContent = preparedLocation.geocode.matchedAddress || address;
+    byId("briefCoordinates").textContent = `${preparedLocation.geocode.coordinates.latitude.toFixed(6)}, ${preparedLocation.geocode.coordinates.longitude.toFixed(6)}`;
+    byId("briefLocationStatus").textContent = "Matched · pin confirmation required";
+    byId("propertyBrief").classList.remove("hidden");
     byId("addressStatus").textContent =
       `Census matched: ${preparedLocation.geocode.matchedAddress || address}. Confirm the pin before hazard checks.`;
     showMap(preparedLocation.geocode.coordinates);
@@ -281,6 +299,9 @@ async function confirmPropertyLocation() {
     byId("evidencePanel").classList.remove("hidden");
     byId("evidenceState").textContent = result.status;
     renderEvidence(result.climateEvidence);
+    byId("briefClimateStatus").textContent = `${result.status} · ${result.climateEvidence.length} evidence records returned`;
+    byId("briefCoordinates").textContent = `${selectedCoordinates.latitude.toFixed(6)}, ${selectedCoordinates.longitude.toFixed(6)} (user-confirmed pin)`;
+    renderPropertyBrief();
     byId("locationState").textContent = "Location confirmed";
     byId("addressStatus").textContent =
       "Location confirmed. Review each source, its date and limitations below; no composite climate score is calculated.";
@@ -305,6 +326,9 @@ byId("address").addEventListener("keydown", (event) => {
 });
 byId("confirmLocation").addEventListener("click", confirmPropertyLocation);
 byId("cancelLocation").addEventListener("click", cancelLocation);
+["price", "rent", "insurance", "tax", "maintenance", "vacancy", "management", "hoa", "capex", "acquisition", "renovation", "downPayment", "interestRate", "loanTerm"].forEach((id) => {
+  byId(id).addEventListener("input", renderPropertyBrief);
+});
 byId("addComparison").addEventListener("click", addCurrentToComparison);
 byId("clearComparison").addEventListener("click", clearComparison);
 ["price", "rent", "insurance", "tax", "maintenance", "vacancy", "management", "hoa", "capex", "acquisition", "renovation", "downPayment", "interestRate", "loanTerm"].forEach((id) => {

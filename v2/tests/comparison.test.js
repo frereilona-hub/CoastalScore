@@ -35,3 +35,10 @@ test("comparison snapshot supports financial-only scenarios without loan data", 
 test("comparison workspace is limited to five properties", () => {
   assert.equal(MAX_COMPARISON_PROPERTIES, 5);
 });
+
+test("saved portfolio snapshot retains assumptions for safe recalculation", () => {
+  const result = createComparisonSnapshot({ label: "Miami rental", assumptions });
+  assert.equal(result.ok, true);
+  assert.equal(result.snapshot.assumptions.purchasePrice, assumptions.purchasePrice);
+  assert.equal(result.snapshot.assumptions.annualInsurance, assumptions.annualInsurance);
+});

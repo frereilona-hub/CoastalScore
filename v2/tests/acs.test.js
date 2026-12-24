@@ -5,7 +5,7 @@ import { buildCensusGeocoderUrl, normalizeCensusGeocoderResponse } from "../src/
 
 test("Census geocoder requests tract geographies", () => {
   const url = new URL(buildCensusGeocoderUrl("100 Biscayne Blvd, Miami, FL"));
-  assert.match(url.pathname, /geographies\\/onelineaddress$/);
+  assert.match(url.pathname, /geographies\/onelineaddress$/);
   assert.equal(url.searchParams.get("layers"), "Census Tracts");
   assert.equal(url.searchParams.get("vintage"), "Current_Current");
 });

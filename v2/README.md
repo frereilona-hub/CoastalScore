@@ -44,7 +44,7 @@ The `tests/financial-engine.test.js` suite covers canonical NOI/cash-flow calcul
 4. Configure a real project contact in the NWS User-Agent before production use.
 5. Add long-term NOAA wind, heat and coastal datasets; keep them separate from live NWS alerts.
 6. Implement NOAA coastal and historical climate data adapters only after validating dataset coverage, licensing, spatial precision and update cadence.
-7. Add parcel-aware geospatial processing and extend report modules after source quality is established. The first browser-printable report is implemented.
+7. Add parcel-aware geospatial processing and extend report modules after source quality is established. The first browser-printable report is implemented. As of December 24, 2026, 2020–2024 ACS 5-Year is the latest published tract-level 5-year release; the Census Bureau says 2021–2025 ACS 5-Year is planned for January 2027.
 
 ## Safety and product rules
 

@@ -1,4 +1,4 @@
-import { calculateOperatingScenario } from "./domain/financial.js";
+import { calculateFinancials } from "./domain/financial.js";
 import { createEvidenceRecord, EvidenceStatus } from "./domain/quality.js";
 import { preparePropertyLocation, assessConfirmedPropertyLocation } from "./domain/property-analysis.js";
 
@@ -20,25 +20,31 @@ let marker = null;
 let selectedCoordinates = null;
 
 function refreshFinancials() {
-  const scenario = calculateOperatingScenario({
-    price: byId("price").value,
+  const scenario = calculateFinancials({
+    purchasePrice: byId("price").value,
     monthlyRent: byId("rent").value,
-    insurance: byId("insurance").value,
-    tax: byId("tax").value,
-    maintenance: byId("maintenance").value,
-    vacancyPct: byId("vacancy").value
+    annualInsurance: byId("insurance").value,
+    annualTax: byId("tax").value,
+    annualUpkeep: byId("maintenance").value,
+    vacancyRate: byId("vacancy").value,
+    managementRate: byId("management").value,
+    annualHoa: byId("hoa").value,
+    annualCapex: byId("capex").value,
+    acquisitionCosts: byId("acquisition").value,
+    initialRenovation: byId("renovation").value
   });
   if (!scenario.ok) {
-    byId("gross").textContent = "Not assessed";
-    byId("noi").textContent = "Check assumptions";
-    byId("yield").textContent = "—";
+    ["gross", "noi", "yield", "allIn", "stressNoi"].forEach((id) => {
+      byId(id).textContent = id === "noi" ? "Check assumptions" : "—";
+    });
     return;
   }
-  byId("gross").textContent = money(scenario.grossAnnualRent);
-  byId("noi").textContent = money(scenario.netOperatingIncome);
-  byId("yield").textContent = `${scenario.noiYieldPct.toFixed(2)}%`;
+  byId("gross").textContent = money(scenario.annualGrossRent);
+  byId("noi").textContent = money(scenario.noi);
+  byId("yield").textContent = `${scenario.netOperatingYieldOnAllInCost.toFixed(2)}%`;
+  byId("allIn").textContent = money(scenario.allInInvestment);
+  byId("stressNoi").textContent = money(scenario.stressNoi);
 }
-
 function showLocationError(message) {
   byId("addressStatus").textContent = message;
   byId("locationPanel").classList.add("hidden");
@@ -217,7 +223,7 @@ byId("address").addEventListener("keydown", (event) => {
 });
 byId("confirmLocation").addEventListener("click", confirmPropertyLocation);
 byId("cancelLocation").addEventListener("click", cancelLocation);
-["price", "rent", "insurance", "tax", "maintenance", "vacancy"].forEach((id) => {
+["price", "rent", "insurance", "tax", "maintenance", "vacancy", "management", "hoa", "capex", "acquisition", "renovation"].forEach((id) => {
   byId(id).addEventListener("input", refreshFinancials);
 });
 

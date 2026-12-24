@@ -31,10 +31,13 @@ function refreshFinancials() {
     annualHoa: byId("hoa").value,
     annualCapex: byId("capex").value,
     acquisitionCosts: byId("acquisition").value,
-    initialRenovation: byId("renovation").value
+    initialRenovation: byId("renovation").value,
+    downPaymentPercent: byId("downPayment").value,
+    annualInterestRate: byId("interestRate").value,
+    loanTermYears: byId("loanTerm").value
   });
   if (!scenario.ok) {
-    ["gross", "noi", "yield", "allIn", "stressNoi"].forEach((id) => {
+    ["gross", "noi", "yield", "allIn", "stressNoi", "debtService", "leveragedCash", "stressLeveragedCash", "cashOnCash", "dscr"].forEach((id) => {
       byId(id).textContent = id === "noi" ? "Check assumptions" : "—";
     });
     return;
@@ -44,6 +47,21 @@ function refreshFinancials() {
   byId("yield").textContent = `${scenario.netOperatingYieldOnAllInCost.toFixed(2)}%`;
   byId("allIn").textContent = money(scenario.allInInvestment);
   byId("stressNoi").textContent = money(scenario.stressNoi);
+
+  const loanOutputs = ["debtService", "leveragedCash", "stressLeveragedCash", "cashOnCash", "dscr"];
+  if (scenario.debtError) {
+    const message = scenario.debtError === "incomplete_loan_parameters"
+      ? "Complete loan inputs" : "Check loan assumptions";
+    loanOutputs.forEach((id) => { byId(id).textContent = message; });
+  } else if (scenario.annualDebtService === undefined) {
+    loanOutputs.forEach((id) => { byId(id).textContent = "—"; });
+  } else {
+    byId("debtService").textContent = money(scenario.annualDebtService);
+    byId("leveragedCash").textContent = money(scenario.leveragedCashFlow);
+    byId("stressLeveragedCash").textContent = money(scenario.stressLeveragedCashFlow);
+    byId("cashOnCash").textContent = scenario.cashOnCash === null ? "—" : `${scenario.cashOnCash.toFixed(2)}%`;
+    byId("dscr").textContent = scenario.dscr === null ? "—" : scenario.dscr.toFixed(2) + "x";
+  }
 }
 function showLocationError(message) {
   byId("addressStatus").textContent = message;
@@ -223,7 +241,7 @@ byId("address").addEventListener("keydown", (event) => {
 });
 byId("confirmLocation").addEventListener("click", confirmPropertyLocation);
 byId("cancelLocation").addEventListener("click", cancelLocation);
-["price", "rent", "insurance", "tax", "maintenance", "vacancy", "management", "hoa", "capex", "acquisition", "renovation"].forEach((id) => {
+["price", "rent", "insurance", "tax", "maintenance", "vacancy", "management", "hoa", "capex", "acquisition", "renovation", "downPayment", "interestRate", "loanTerm"].forEach((id) => {
   byId(id).addEventListener("input", refreshFinancials);
 });
 

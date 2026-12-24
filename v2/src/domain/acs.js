@@ -6,7 +6,7 @@ const ACS_ROOT = "https://api.census.gov/data/2024/acs/acs5";
 const VARIABLES = [
   "NAME", "B01003_001E", "B01003_001M", "B19013_001E", "B19013_001M",
   "B25001_001E", "B25001_001M", "B25002_001E", "B25002_001M",
-  "B25002_003E", "B25002_003M", "B25064_001E", "B25064_001M"
+  "B25002_003E", "B25002_003M", "B25064_001E", "B25064_001M", "B15003_001E", "B15003_001M", "B15003_022E", "B15003_022M", "B15003_023E", "B15003_023M", "B15003_024E", "B15003_024M", "B15003_025E", "B15003_025M"
 ];
 const SOURCE = "U.S. Census Bureau — 2024 ACS 5-Year Estimates";
 
@@ -39,6 +39,20 @@ export function normalizeAcsTractResponse(payload, geoid, observedAt = new Date(
   const occupiedAndVacantTotal = estimate("B25002_001E");
   const vacantUnits = estimate("B25002_003E");
   const medianGrossRent = estimate("B25064_001E");
+  const educationPopulation = estimate("B15003_001E");
+  const degreeParts = ["022","023","024","025"].map((code) => ({
+    estimate: estimate(`B15003_${code}E`), moe: estimate(`B15003_${code}M`)
+  }));
+  const degreeCount = degreeParts.every((part) => part.estimate !== null)
+    ? degreeParts.reduce((sum, part) => sum + part.estimate, 0) : null;
+  const degreeMoe = degreeParts.every((part) => part.moe !== null)
+    ? Math.sqrt(degreeParts.reduce((sum, part) => sum + part.moe ** 2, 0)) : null;
+  const educationMoe = estimate("B15003_001M");
+  const degreeRate = educationPopulation !== null && educationPopulation > 0 && degreeCount !== null
+    ? degreeCount / educationPopulation * 100 : null;
+  const degreeRateMoe = degreeRate !== null && degreeMoe !== null && educationMoe !== null
+    ? (Math.sqrt(Math.max(0, degreeMoe ** 2 - (degreeRate / 100) ** 2 * educationMoe ** 2)) / educationPopulation) * 100
+    : null;
   const vacancyRate = occupiedAndVacantTotal !== null && vacantUnits !== null && occupiedAndVacantTotal > 0
     ? (vacantUnits / occupiedAndVacantTotal) * 100 : null;
   return {
@@ -52,7 +66,9 @@ export function normalizeAcsTractResponse(payload, geoid, observedAt = new Date(
       housingUnits: { estimate: housingUnits, marginOfError: estimate("B25001_001M"), unit: "units" },
       vacantUnits: { estimate: vacantUnits, marginOfError: estimate("B25002_003M"), unit: "units" },
       vacancyRate: { estimate: vacancyRate, marginOfError: null, unit: "percent", derived: true },
-      medianGrossRent: { estimate: medianGrossRent, marginOfError: estimate("B25064_001M"), unit: "USD/month" }
+      medianGrossRent: { estimate: medianGrossRent, marginOfError: estimate("B25064_001M"), unit: "USD/month" },
+      population25Plus: { estimate: educationPopulation, marginOfError: educationMoe, unit: "people" },
+      bachelorsOrHigherRate: { estimate: degreeRate, marginOfError: degreeRateMoe, unit: "percent", derived: true }
     },
     limitations: [
       "These are statistical estimates for the entire Census tract, not measurements of the property or its building.",

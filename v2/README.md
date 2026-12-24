@@ -4,7 +4,7 @@ This folder is the first executable V2 workspace. It is intentionally separate f
 
 ## Run locally
 
-Serve the repository root with any static HTTP server, then open `/v2/`. ES modules require HTTP(S), not a direct `file://` open.
+From the `v2/` directory, run `npm test` to execute the climate-domain regression tests. To open the application, serve the repository root with any static HTTP server, then open `/v2/`. ES modules require HTTP(S), not a direct `file://` open.
 
 ## Current implementation
 
@@ -27,6 +27,10 @@ Serve the repository root with any static HTTP server, then open `/v2/`. ES modu
 - `../census-worker.js`: restricted Cloudflare relay for Census geocoding; configure `ALLOWED_ORIGIN` and deploy separately from `fema-worker.js`.
 - `src/app.js`: browser UI wiring, Census geocoding, map-pin adjustment and confirmed hazard lookups. Leaflet and OpenStreetMap tiles are loaded at runtime.
 - `index.html`: presentation shell.
+
+## Automated tests
+
+The `tests/climate-domain.test.js` suite covers evidence provenance, FEMA direct and county-fallback responses, empty FEMA intersections, malformed responses, NWS active alerts, climate evidence coverage, duplicate records and the explicit map-confirmation gate. These tests use mocked responses and do not prove that the external services or deployed Workers are currently reachable.
 
 ## Next engineering steps
 

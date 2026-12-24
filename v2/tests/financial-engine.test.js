@@ -71,6 +71,13 @@ test("calculates a conventional amortizing loan and coverage ratio", () => {
   assert.equal(result.equity, 100000);
 });
 
+test("cash equity includes acquisition costs and renovation when those costs are not financed", () => {
+  const result = calculateFinancials({ ...base, acquisitionCosts: 15000, initialRenovation: 25000,
+    downPaymentPercent: 20, annualInterestRate: 6, loanTermYears: 30 });
+  assert.equal(result.equity, 140000);
+  assert.equal(result.allInInvestment, 540000);
+});
+
 test("legacy V2 UI adapter delegates to the canonical engine", () => {
   const compact = calculateOperatingScenario({ price: 500000, monthlyRent: 4000,
     insurance: 6000, tax: 7000, maintenance: 3000, vacancyPct: 5 });

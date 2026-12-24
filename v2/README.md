@@ -57,6 +57,7 @@ The `tests/financial-engine.test.js` suite covers canonical NOI/cash-flow calcul
 - Users can save up to 20 validated financial scenarios in browser `localStorage` and remove individual entries or clear the portfolio.
 - Saved entries are recalculated and revalidated when the app loads. Only the user-entered label and financial assumptions are stored; calculated results are recomputed.
 - Data remains on the current browser/device, is not synced to an account and has no cloud backup. Clearing browser data or switching browsers/devices may remove it.
+- JSON backup export and import are available. Imports check the CoastalScore backup type/version, cap files at 1 MB, validate each financial scenario through the canonical engine and merge up to the 20-entry limit. Users should keep backup files in a secure location.
 
 ### Session property comparison
 - The V2 workspace can keep up to five manually entered financial scenarios in a temporary in-memory comparison table.

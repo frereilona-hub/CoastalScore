@@ -19,6 +19,7 @@ let preparedLocation = null;
 let map = null;
 let marker = null;
 let selectedCoordinates = null;
+let latestClimateEvidence = [];
 
 function readFinancialInputs() {
   return {
@@ -243,6 +244,7 @@ async function createPropertyDraft() {
 }
 
 function renderEvidence(records) {
+  latestClimateEvidence = Array.isArray(records) ? records : [];
   const list = byId("evidenceList");
   list.replaceChildren();
   for (const record of records) {
@@ -316,6 +318,58 @@ async function confirmPropertyLocation() {
   }
 }
 
+
+function buildPrintableReport() {
+  const report = byId("printReport");
+  report.replaceChildren();
+  const isFrench = document.documentElement.lang === "fr";
+  const title = document.createElement("h1");
+  title.textContent = isFrench ? "Rapport d’analyse immobilière — CoastalScore" : "Property Analysis Report — CoastalScore";
+  const subtitle = document.createElement("p");
+  subtitle.textContent = isFrench ? "Document de travail généré à partir des informations saisies et des sources disponibles." : "Working document generated from entered assumptions and available source evidence.";
+  report.append(title, subtitle);
+  const addSection = (heading, rows) => {
+    const h = document.createElement("h2"); h.textContent = heading; report.append(h);
+    const table = document.createElement("table");
+    rows.forEach(([label, value]) => {
+      const tr = document.createElement("tr");
+      const th = document.createElement("th"); th.textContent = label;
+      const td = document.createElement("td"); td.textContent = value || "—";
+      tr.append(th, td); table.append(tr);
+    });
+    report.append(table);
+  };
+  const address = byId("briefAddress").textContent;
+  const coords = byId("briefCoordinates").textContent;
+  addSection(isFrench ? "Identification du bien" : "Property identification", [
+    [isFrench ? "Adresse" : "Address", address],
+    [isFrench ? "Coordonnées" : "Coordinates", coords],
+    [isFrench ? "État des données climatiques" : "Climate evidence status", byId("briefClimateStatus").textContent]
+  ]);
+  addSection(isFrench ? "Synthèse financière" : "Financial summary", [
+    [isFrench ? "Prix d’achat" : "Purchase price", money(Number(byId("price").value || 0))],
+    [isFrench ? "Loyer mensuel" : "Monthly rent", money(Number(byId("rent").value || 0))],
+    [isFrench ? "Coût total du projet" : "Total project cost", byId("briefProjectCost").textContent],
+    ["NOI", byId("briefNoi").textContent],
+    [isFrench ? "Rendement NOI sur coût total" : "NOI yield on all-in cost", byId("briefYield").textContent],
+    [isFrench ? "Trésorerie après crédit" : "Cash flow after debt", byId("briefCashFlow").textContent],
+    [isFrench ? "Assurance annuelle saisie" : "Entered annual insurance", money(Number(byId("insurance").value || 0))],
+    [isFrench ? "Taxe foncière annuelle saisie" : "Entered annual property tax", money(Number(byId("tax").value || 0))]
+  ]);
+  const evidenceRows = latestClimateEvidence.map((record) => [
+    record.metric,
+    [record.status, record.observedAt || "", (record.limitations || []).join(" "), record.value ? JSON.stringify(record.value) : ""].filter(Boolean).join(" · ")
+  ]);
+  if (evidenceRows.length) addSection(isFrench ? "Éléments climatiques et sources" : "Climate evidence and sources", evidenceRows);
+  const note = document.createElement("p");
+  note.className = "print-note";
+  note.textContent = isFrench
+    ? "Limites : ce document n’est ni une estimation, ni une inspection, ni un devis d’assurance, ni un conseil en investissement. Une recherche FEMA par point ne constitue pas une détermination de parcelle ou de bâtiment. Les hypothèses financières proviennent de l’utilisateur. Les données manquantes ne signifient pas un risque faible."
+    : "Limitations: this document is not a valuation, inspection, insurance quote or investment advice. A FEMA point lookup is not a parcel or building determination. Financial assumptions are user-provided. Missing data does not mean low risk.";
+  report.append(note);
+  window.print();
+}
+
 function cancelLocation() {
   preparedLocation = null;
   selectedCoordinates = null;
@@ -332,6 +386,7 @@ byId("cancelLocation").addEventListener("click", cancelLocation);
 ["price", "rent", "insurance", "tax", "maintenance", "vacancy", "management", "hoa", "capex", "acquisition", "renovation", "downPayment", "interestRate", "loanTerm"].forEach((id) => {
   byId(id).addEventListener("input", renderPropertyBrief);
 });
+byId("printReportButton").addEventListener("click", buildPrintableReport);
 byId("addComparison").addEventListener("click", addCurrentToComparison);
 byId("clearComparison").addEventListener("click", clearComparison);
 ["price", "rent", "insurance", "tax", "maintenance", "vacancy", "management", "hoa", "capex", "acquisition", "renovation", "downPayment", "interestRate", "loanTerm"].forEach((id) => {

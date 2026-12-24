@@ -42,3 +42,27 @@ test("saved portfolio snapshot retains assumptions for safe recalculation", () =
   assert.equal(result.snapshot.assumptions.purchasePrice, assumptions.purchasePrice);
   assert.equal(result.snapshot.assumptions.annualInsurance, assumptions.annualInsurance);
 });
+
+
+test("portfolio snapshot retains only explicitly confirmed valid coordinates", () => {
+  const confirmed = createComparisonSnapshot({
+    label: "Miami address",
+    assumptions,
+    location: { latitude: 25.7617, longitude: -80.1918, confirmed: true }
+  });
+  assert.deepEqual(confirmed.snapshot.location, {
+    latitude: 25.7617, longitude: -80.1918, confirmed: true
+  });
+  const unconfirmed = createComparisonSnapshot({
+    label: "Unconfirmed address",
+    assumptions,
+    location: { latitude: 25.7617, longitude: -80.1918, confirmed: false }
+  });
+  assert.equal(unconfirmed.snapshot.location, null);
+  const invalid = createComparisonSnapshot({
+    label: "Invalid coordinates",
+    assumptions,
+    location: { latitude: 125, longitude: -80, confirmed: true }
+  });
+  assert.equal(invalid.snapshot.location, null);
+});

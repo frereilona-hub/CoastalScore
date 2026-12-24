@@ -336,6 +336,8 @@ function showMap(coordinates) {
     marker.on("dragend", () => {
       const point = marker.getLatLng();
       selectedCoordinates = { latitude: point.lat, longitude: point.lng };
+      confirmedPropertyCoordinates = null;
+      byId("briefLocationStatus").textContent = "Pin adjusted · confirmation required";
       updateCoordinateReadout();
     });
   } else {

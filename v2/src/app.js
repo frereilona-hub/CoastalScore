@@ -396,6 +396,7 @@ async function createPropertyDraft() {
   selectedCoordinates = null;
   confirmedPropertyCoordinates = null;
   latestNeighborhoodData = null;
+  byId("neighborhoodSource").classList.add("hidden");
   byId("neighborhoodCard").classList.add("hidden");
   byId("propertyBrief").classList.add("hidden");
   byId("propertyTitle").textContent = address;

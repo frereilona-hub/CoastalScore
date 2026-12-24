@@ -1,37 +1,59 @@
 # Revue du moteur financier — CoastalScore
 
-## État observé
+## Version examinée
 
-Le dépôt contient déjà `src/core/financial-engine.js`, chargé par la page principale. Il s'agit d'un moteur de calcul pur (sans API externe) qui renvoie un objet structuré avec `ok`, `errors`, les résultats d'exploitation et, si les trois paramètres de financement sont fournis, les indicateurs liés à la dette.
+Le moteur financier est un module JavaScript pur, sans API externe. La version 2.1.0 conserve les résultats existants et ajoute une base de coût total d'investissement ainsi que des hypothèses de scénario défavorable configurables.
 
-## Formules actuellement appliquées
+## Calculs d'exploitation
 
 - Loyers bruts annuels = loyer mensuel × 12.
 - Loyers effectifs = loyers bruts × (1 − taux de vacance).
-- Coût de gestion = loyers effectifs × taux de gestion.
+- Gestion = loyers effectifs × taux de gestion.
 - NOI = loyers effectifs − assurance − taxes foncières − entretien − gestion − HOA.
-- Trésorerie avant financement = NOI − réserve annuelle pour travaux (CapEx).
-- Rendement brut = loyers bruts ÷ prix d'achat.
-- Rendement net d'exploitation = NOI ÷ prix d'achat.
-- Scénario défavorable : loyers bruts réduits de 10 %, vacance augmentée de 5 points, assurance augmentée de 25 %, taxes et entretien augmentés de 15 %.
-- Dette : amortissement mensuel standard, puis service annuel de la dette, trésorerie après dette, cash-on-cash et DSCR.
+- Trésorerie d'exploitation avant financement = NOI − réserve annuelle pour travaux (CapEx).
+- Rendement brut et rendement net d'exploitation sont calculés sur le prix d'achat, pour conserver la compatibilité avec la version précédente.
 
-## Points à sécuriser avant une utilisation professionnelle
+## Coût total d'investissement
 
-1. **Scénario défavorable paramétrable** : les chocs de 10 %, 5 points, 25 % et 15 % sont actuellement codés en dur. Ils doivent être visibles, modifiables et datés dans chaque rapport.
-2. **Coût total d'acquisition** : le prix seul est utilisé comme dénominateur des rendements. Ajouter séparément frais de clôture, inspection, travaux initiaux et autres coûts d'acquisition.
-3. **Financement** : le modèle ne comprend pas les frais de prêt, points, assurance emprunteur éventuelle, ni les variations de taux.
-4. **Fiscalité** : les résultats sont avant impôt sur le revenu et ne doivent pas être présentés comme un rendement après impôt.
-5. **CapEx et entretien** : conserver deux postes distincts et expliquer précisément ce que l'utilisateur doit saisir dans chacun pour éviter le double comptage.
-6. **Données probantes** : assurance, taxes, loyers, HOA et coûts doivent porter une provenance (devis, document, saisie utilisateur ou démonstration) et une date.
-7. **Devise et période** : afficher explicitement USD et annuel pour chaque résultat ; éviter les mélanges entre charges mensuelles et annuelles.
+Deux champs facultatifs sont disponibles pour les futurs formulaires :
+- `acquisitionCosts` : frais d'acquisition et de clôture.
+- `initialRenovation` : travaux initiaux avant mise en location.
 
-## Tests ajoutés
+Le moteur calcule `allInInvestment`, puis les rendements brut et net sur cette base. Les frais non renseignés restent à zéro dans le calcul : l'interface doit donc afficher clairement qu'il s'agit d'une hypothèse incomplète, et non d'un coût total certifié.
 
-Le fichier `tests/financial-engine.test.js` couvre les champs obligatoires, le calcul NOI/rendement, les pourcentages hors limites, le financement à taux zéro et les paramètres de prêt incomplets.
+## Scénario défavorable
 
-Commande de test : `node --test tests/financial-engine.test.js`
+Valeurs par défaut, modifiables par appel du moteur :
+- baisse des loyers : 10 % ;
+- hausse du taux de vacance : 5 points ;
+- hausse de l'assurance : 25 % ;
+- hausse des taxes foncières : 15 % ;
+- hausse de l'entretien : 15 %.
+
+Les hypothèses sont renvoyées dans `stressAssumptions` pour permettre leur affichage et leur sauvegarde avec le rapport. Les paramètres de baisse de loyer et de vacance sont bornés entre 0 et 100 %. Les majorations de dépenses sont bornées entre 0 et 500 %.
+
+## Financement
+
+Le modèle de dette reste calculé sur le prix d'achat uniquement, avec apport, taux annuel et durée d'amortissement. Il ne comprend pas encore les frais de dossier, points, frais de garantie, assurance emprunteur, fiscalité ni variation du taux. Le résultat cash-on-cash doit être présenté comme une simulation simplifiée.
+
+## Points à finaliser avant usage professionnel
+
+1. Ajouter dans l'interface les champs frais d'acquisition et travaux initiaux.
+2. Afficher les hypothèses du scénario défavorable et permettre leur modification.
+3. Enregistrer les hypothèses et leur provenance pour chaque bien.
+4. Ajouter les frais de financement et les coûts de clôture spécifiques au marché local.
+5. Séparer explicitement entretien courant et réserve CapEx pour éviter le double comptage.
+6. Ajouter les sources, dates et niveaux de confiance aux loyers, taxes, assurance et charges.
+7. Afficher USD et période (mensuelle/annuelle) à côté de chaque entrée et résultat.
+8. Ne pas présenter ces calculs comme une recommandation d'investissement ni comme une prévision garantie.
+
+## Vérification automatisée
+
+Tests Node.js intégrés :
+`node --test tests/financial-engine.test.js`
+
+Ils couvrent les champs requis, le NOI, le rendement, les paramètres de prêt, les frais initiaux et les scénarios de stress. La CI GitHub exécute ces tests lors des pushs et pull requests ciblant cette branche de développement.
 
 ## Limite
 
-Cette revue ne constitue pas une validation financière, fiscale, juridique ou assurantielle. Le modèle reste un outil de scénarios à hypothèses explicites ; il ne vérifie pas automatiquement les données réelles d'un bien.
+Cette revue n'est pas une validation financière, fiscale, juridique ou assurantielle. Le moteur calcule uniquement les hypothèses saisies ; il ne confirme pas que ces données correspondent à un bien réel.

@@ -205,8 +205,11 @@ async function createPropertyDraft() {
     byId("address").focus();
     return;
   }
-  const proxyUrl = byId("censusProxyUrl").value.trim();
+  preparedLocation = null;
+  selectedCoordinates = null;
+  byId("propertyBrief").classList.add("hidden");
   byId("propertyTitle").textContent = address;
+  const proxyUrl = byId("censusProxyUrl").value.trim();
   byId("propertyState").textContent = "Geocoding…";
   byId("addressStatus").textContent = "Checking the address with the U.S. Census Bureau…";
   byId("analyze").disabled = true;

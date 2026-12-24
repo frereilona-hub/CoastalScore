@@ -114,7 +114,9 @@ export function calculateFinancials(input = {}) {
         !Number.isFinite(years) || years < 1 || years > 50) {
       result.debtError = "loan_parameters_out_of_range";
     } else {
-      const equity = values.purchasePrice * down / 100;
+      // Acquisition costs and renovation are assumed to be paid in cash.
+      const equity = values.purchasePrice * down / 100 +
+        values.acquisitionCosts + values.initialRenovation;
       const principal = values.purchasePrice - equity;
       const monthlyRate = rate / 1200;
       const months = years * 12;

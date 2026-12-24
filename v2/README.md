@@ -53,6 +53,11 @@ The `tests/financial-engine.test.js` suite covers canonical NOI/cash-flow calcul
 - Evidence coverage is not a measure of hazard severity; an `assessed` status means required evidence records exist, not that the property is safe.
 
 
+### Local property portfolio
+- Users can save up to 20 validated financial scenarios in browser `localStorage` and remove individual entries or clear the portfolio.
+- Saved entries are recalculated and revalidated when the app loads. Only the user-entered label and financial assumptions are stored; calculated results are recomputed.
+- Data remains on the current browser/device, is not synced to an account and has no cloud backup. Clearing browser data or switching browsers/devices may remove it.
+
 ### Session property comparison
 - The V2 workspace can keep up to five manually entered financial scenarios in a temporary in-memory comparison table.
 - The table compares all-in project cost, annual NOI, NOI yield on all-in cost, leveraged cash flow (when financing inputs are complete) and DSCR.

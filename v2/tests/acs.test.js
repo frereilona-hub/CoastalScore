@@ -5,7 +5,7 @@ import { buildCensusGeocoderUrl, normalizeCensusGeocoderResponse } from "../src/
 
 test("Census geocoder requests tract geographies", () => {
   const url = new URL(buildCensusGeocoderUrl("100 Biscayne Blvd, Miami, FL"));
-  assert.match(url.pathname, /geographies\/onelineaddress$/);
+  assert.match(url.pathname, /geographies\\/onelineaddress$/);
   assert.equal(url.searchParams.get("layers"), "Census Tracts");
   assert.equal(url.searchParams.get("vintage"), "Current_Current");
 });
@@ -29,46 +29,71 @@ test("missing or malformed tract geography does not invent a GEOID", () => {
   assert.equal(result.censusTractGeoid, null);
 });
 
-test("ACS URL uses the state, county and tract components of a validated GEOID", () => {
+test("neighborhood request uses the Census Reporter 2024 ACS 5-year release", () => {
   const url = new URL(buildAcsTractUrl("12086000107"));
-  assert.equal(url.origin, "https://api.census.gov");
-  assert.equal(url.searchParams.get("for"), "tract:000107");
-  assert.equal(url.searchParams.get("in"), "state:12 county:086");
+  assert.equal(url.origin, "https://api.censusreporter.org");
+  assert.equal(url.pathname, "/1.0/data/show/acs2024_5yr");
+  assert.equal(url.searchParams.get("table_ids"), "B01003,B19013,B25001,B25002,B25064,B15003");
+  assert.equal(url.searchParams.get("geo_ids"), "14000US12086000107");
   assert.throws(() => buildAcsTractUrl("12086001"), /11-digit/);
 });
 
-test("ACS response normalizes tract estimates and computes vacancy rate", () => {
-  const headers = ["NAME","B01003_001E","B01003_001M","B19013_001E","B19013_001M","B25001_001E","B25001_001M","B25002_001E","B25002_001M","B25002_003E","B25002_003M","B25064_001E","B25064_001M","state","county","tract"];
-  const row = ["Census Tract 1.07, Miami-Dade County, Florida","5000","200","75000","9000","2100","100","2000","90","100","30","1800","100","12","086","000107"];
-  const result = normalizeAcsTractResponse([headers,row], "12086000107", "2026-12-24T00:00:00.000Z");
+function samplePayload() {
+  const geo = "14000US12086000107";
+  const values = {
+    B01003: ["B01003001", 5000, 200],
+    B19013: ["B19013001", 75000, 9000],
+    B25001: ["B25001001", 2100, 100],
+    B25002: null,
+    B25064: ["B25064001", 1800, 100],
+    B15003: null
+  };
+  const makeTable = (entries) => ({
+    estimate: Object.fromEntries(entries.map(([id, value]) => [id, value])),
+    error: Object.fromEntries(entries.map(([id, , moe]) => [id, moe]))
+  });
+  const tables = {
+    B01003: makeTable([["B01003001",5000,200]]),
+    B19013: makeTable([["B19013001",75000,9000]]),
+    B25001: makeTable([["B25001001",2100,100]]),
+    B25002: makeTable([["B25002001",2000,90],["B25002003",100,30]]),
+    B25064: makeTable([["B25064001",1800,100]]),
+    B15003: makeTable([
+      ["B15003001",4000,120],["B15003022",1000,60],["B15003023",500,40],
+      ["B15003024",100,20],["B15003025",50,15]
+    ])
+  };
+  return {
+    release: { id: "acs2024_5yr", name: "ACS 2024 5-year", years: "2020-2024" },
+    data: { [geo]: tables },
+    geography: { [geo]: { name: "Census Tract 1.07, Miami-Dade County, Florida" } }
+  };
+}
+
+test("Census Reporter response normalizes tract estimates, margins of error and derived rates", () => {
+  const result = normalizeAcsTractResponse(samplePayload(), "12086000107", "2026-12-24T00:00:00.000Z");
   assert.equal(result.status, "available");
+  assert.equal(result.year, 2024);
   assert.equal(result.metrics.population.estimate, 5000);
+  assert.equal(result.metrics.population.marginOfError, 200);
   assert.equal(result.metrics.medianHouseholdIncome.estimate, 75000);
   assert.equal(result.metrics.vacancyRate.estimate, 5);
   assert.equal(result.metrics.medianGrossRent.estimate, 1800);
+  assert.equal(result.metrics.bachelorsOrHigherRate.estimate, 41.25);
+  assert.match(result.source, /Census Reporter/);
 });
 
-test("ACS sentinel and missing values stay unavailable rather than becoming zero", () => {
-  const headers = ["NAME","B01003_001E","B01003_001M","B19013_001E","B19013_001M","B25001_001E","B25001_001M","B25002_001E","B25002_001M","B25002_003E","B25002_003M","B25064_001E","B25064_001M","state","county","tract"];
-  const row = ["Census Tract","-666666666","-666666666","-","-","0","0","0","0","0","0","-","-","12","086","000107"];
-  const result = normalizeAcsTractResponse([headers,row], "12086000107");
+test("missing and suppressed estimates remain unavailable, not zero", () => {
+  const payload = samplePayload();
+  payload.data["14000US12086000107"].B01003.estimate.B01003001 = null;
+  payload.data["14000US12086000107"].B25002.estimate.B25002001 = 0;
+  payload.data["14000US12086000107"].B25002.estimate.B25002003 = 0;
+  const result = normalizeAcsTractResponse(payload, "12086000107");
   assert.equal(result.metrics.population.estimate, null);
-  assert.equal(result.metrics.medianHouseholdIncome.estimate, null);
-  assert.equal(result.metrics.housingUnits.estimate, 0);
-  assert.equal(result.metrics.medianGrossRent.estimate, null);
   assert.equal(result.metrics.vacancyRate.estimate, null);
 });
 
-test("ACS rejects malformed or mismatched geography responses", () => {
+test("Census Reporter response rejects missing or mismatched geography", () => {
   assert.equal(normalizeAcsTractResponse({}, "12086000107").status, "unavailable");
-  const result = normalizeAcsTractResponse([["NAME","state","county","tract"],["Some tract","12","086","000108"]], "12086000107");
-  assert.equal(result.status, "unavailable");
-});
-
-test("ACS derives the share of adults with a bachelor's degree or higher", () => {
-  const headers = ["NAME","B01003_001E","B01003_001M","B19013_001E","B19013_001M","B25001_001E","B25001_001M","B25002_001E","B25002_001M","B25002_003E","B25002_003M","B25064_001E","B25064_001M","B15003_001E","B15003_001M","B15003_022E","B15003_022M","B15003_023E","B15003_023M","B15003_024E","B15003_024M","B15003_025E","B15003_025M","state","county","tract"];
-  const row = ["Census Tract","5000","200","75000","9000","2100","100","2000","90","100","30","1800","100","4000","120","1000","60","500","40","100","20","50","15","12","086","000107"];
-  const result = normalizeAcsTractResponse([headers,row], "12086000107");
-  assert.equal(result.metrics.bachelorsOrHigherRate.estimate, 41.25);
-  assert.ok(result.metrics.bachelorsOrHigherRate.marginOfError > 0);
+  assert.equal(normalizeAcsTractResponse(samplePayload(), "12086000108").status, "unavailable");
 });

@@ -165,13 +165,13 @@ export function calculateOperatingScenario(input = {}) {
     ...result,
     grossAnnualRent: result.annualGrossRent,
     effectiveRent: result.annualEffectiveRent,
-    operatingExpenses: input.insurance + input.tax + input.maintenance,
+    operatingExpenses: Number(input.insurance) + Number(input.tax) + Number(input.maintenance),
     netOperatingIncome: result.noi,
     noiYieldPct: result.netOperatingYield,
     stress: {
       effectiveRent: result.annualGrossRent * (1 - DEFAULT_STRESS.rentDeclinePercent / 100) *
         (1 - Math.min(100, Number(input.vacancyPct) + DEFAULT_STRESS.vacancyIncreasePoints) / 100),
-      operatingExpenses: result.annualInsurance * 1.25 + result.annualTax * 1.15 + result.annualUpkeep * 1.15,
+      operatingExpenses: Number(input.insurance) * 1.25 + Number(input.tax) * 1.15 + Number(input.maintenance) * 1.15,
       netOperatingIncome: result.stressNoi,
       noiYieldPct: result.stressNetOperatingYield
     },

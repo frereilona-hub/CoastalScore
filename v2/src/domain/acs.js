@@ -1,91 +1,86 @@
 /**
- * 2024 ACS 5-year neighborhood indicators for a Census tract.
- * Values are tract-level estimates, not property-level facts.
+ * Neighborhood indicators from the Census Reporter API, sourced from ACS 2024 5-year estimates.
+ * Census Reporter republishes Census Bureau ACS estimates and margins of error.
+ * Values describe a Census tract, not an individual property.
  */
-const ACS_ROOT = "https://api.census.gov/data/2024/acs/acs5";
-const VARIABLES = [
-  "NAME", "B01003_001E", "B01003_001M", "B19013_001E", "B19013_001M",
-  "B25001_001E", "B25001_001M", "B25002_001E", "B25002_001M",
-  "B25002_003E", "B25002_003M", "B25064_001E", "B25064_001M", "B15003_001E", "B15003_001M", "B15003_022E", "B15003_022M", "B15003_023E", "B15003_023M", "B15003_024E", "B15003_024M", "B15003_025E", "B15003_025M"
-];
-const SOURCE = "U.S. Census Bureau — 2024 ACS 5-Year Estimates";
+const API_ROOT = "https://api.censusreporter.org/1.0/data/show/acs2024_5yr";
+const TABLES = ["B01003","B19013","B25001","B25002","B25064","B15003"];
+const SOURCE = "U.S. Census Bureau — 2024 ACS 5-Year Estimates, accessed via Census Reporter";
 
 export function buildAcsTractUrl(geoid) {
   const id = String(geoid || "");
-  if (!/^\d{11}$/.test(id)) throw new Error("A valid 11-digit Census tract GEOID is required.");
-  const state = id.slice(0, 2), county = id.slice(2, 5), tract = id.slice(5);
-  const url = new URL(ACS_ROOT);
-  url.searchParams.set("get", VARIABLES.join(","));
-  url.searchParams.set("for", `tract:${tract}`);
-  url.searchParams.set("in", `state:${state} county:${county}`);
+  if (!/^\\d{11}$/.test(id)) throw new Error("A valid 11-digit Census tract GEOID is required.");
+  const url = new URL(API_ROOT);
+  url.searchParams.set("table_ids", TABLES.join(","));
+  url.searchParams.set("geo_ids", `14000US${id}`);
   return url.toString();
 }
 
-export function normalizeAcsTractResponse(payload, geoid, observedAt = new Date().toISOString()) {
-  if (!Array.isArray(payload) || payload.length < 2 || !Array.isArray(payload[0]) || !Array.isArray(payload[1])) {
-    return unavailable(geoid, "ACS response was malformed.");
-  }
-  const headers = payload[0], row = payload[1];
-  if (headers.length !== row.length || !headers.includes("NAME")) return unavailable(geoid, "ACS response columns did not match.");
-  const values = Object.fromEntries(headers.map((key, index) => [key, row[index]]));
-  const state = String(values.state || ""), county = String(values.county || ""), tract = String(values.tract || "");
-  if (!/^\d{2}$/.test(state) || !/^\d{3}$/.test(county) || !/^\d{6}$/.test(tract) || state + county + tract !== geoid) {
-    return unavailable(geoid, "ACS response did not match the requested Census tract.");
-  }
-  const estimate = (key) => parseEstimate(values[key]);
-  const population = estimate("B01003_001E");
-  const income = estimate("B19013_001E");
-  const housingUnits = estimate("B25001_001E");
-  const occupiedAndVacantTotal = estimate("B25002_001E");
-  const vacantUnits = estimate("B25002_003E");
-  const medianGrossRent = estimate("B25064_001E");
-  const educationPopulation = estimate("B15003_001E");
-  const degreeParts = ["022","023","024","025"].map((code) => ({
-    estimate: estimate(`B15003_${code}E`), moe: estimate(`B15003_${code}M`)
-  }));
-  const degreeCount = degreeParts.every((part) => part.estimate !== null)
-    ? degreeParts.reduce((sum, part) => sum + part.estimate, 0) : null;
-  const degreeMoe = degreeParts.every((part) => part.moe !== null)
-    ? Math.sqrt(degreeParts.reduce((sum, part) => sum + part.moe ** 2, 0)) : null;
-  const educationMoe = estimate("B15003_001M");
-  const degreeRate = educationPopulation !== null && educationPopulation > 0 && degreeCount !== null
-    ? degreeCount / educationPopulation * 100 : null;
-  const degreeRateMoe = degreeRate !== null && degreeMoe !== null && educationMoe !== null
-    ? (Math.sqrt(Math.max(0, degreeMoe ** 2 - (degreeRate / 100) ** 2 * educationMoe ** 2)) / educationPopulation) * 100
-    : null;
-  const vacancyRate = occupiedAndVacantTotal !== null && vacantUnits !== null && occupiedAndVacantTotal > 0
-    ? (vacantUnits / occupiedAndVacantTotal) * 100 : null;
+function numeric(value) {
+  if (value === null || value === undefined || value === "" || value === "-") return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+function tableValue(data, table, column, kind = "estimate") {
+  return numeric(data?.[table]?.[kind]?.[column]);
+}
+function metric(data, table, column) {
   return {
-    status: "available", geoid, geography: values.NAME || `Census tract ${geoid}`,
-    year: 2024, survey: "ACS 5-Year Estimates", source: SOURCE,
-    sourceUrl: `https://api.census.gov/data/2024/acs/acs5?get=NAME&for=tract:${tract}&in=state:${state}%20county:${county}`,
-    observedAt,
+    estimate: tableValue(data, table, column, "estimate"),
+    marginOfError: tableValue(data, table, column, "error")
+  };
+}
+
+export function normalizeAcsTractResponse(payload, geoid, observedAt = new Date().toISOString()) {
+  const id = String(geoid || "");
+  const geographyId = `14000US${id}`;
+  const tables = payload?.data?.[geographyId];
+  if (!/^\\d{11}$/.test(id) || !tables || !payload?.release?.id) {
+    return unavailable(geoid, "Census Reporter returned incomplete data or a different geography.");
+  }
+  const population = metric(tables, "B01003", "B01003001");
+  const income = metric(tables, "B19013", "B19013001");
+  const housingUnits = metric(tables, "B25001", "B25001001");
+  const totalUnits = metric(tables, "B25002", "B25002001");
+  const vacantUnits = metric(tables, "B25002", "B25002003");
+  const medianGrossRent = metric(tables, "B25064", "B25064001");
+  const educationPopulation = metric(tables, "B15003", "B15003001");
+  const degreeParts = ["022","023","024","025"].map(code => metric(tables, "B15003", `B15003${code}`));
+  const degreeCount = degreeParts.every(part => part.estimate !== null)
+    ? degreeParts.reduce((sum, part) => sum + part.estimate, 0) : null;
+  const degreeMoe = degreeParts.every(part => part.marginOfError !== null)
+    ? Math.sqrt(degreeParts.reduce((sum, part) => sum + part.marginOfError ** 2, 0)) : null;
+  const degreeRate = educationPopulation.estimate > 0 && degreeCount !== null
+    ? degreeCount / educationPopulation.estimate * 100 : null;
+  const degreeRateMoe = degreeRate !== null && degreeMoe !== null && educationPopulation.marginOfError !== null
+    ? Math.sqrt(Math.max(0, degreeMoe ** 2 - (degreeRate / 100) ** 2 * educationPopulation.marginOfError ** 2)) /
+      educationPopulation.estimate * 100 : null;
+  const vacancyRate = totalUnits.estimate > 0 && vacantUnits.estimate !== null
+    ? vacantUnits.estimate / totalUnits.estimate * 100 : null;
+  const name = payload.geography?.[geographyId]?.name || `Census tract ${id}`;
+  const year = Number(String(payload.release.id).match(/acs(\\d{4})/)?.[1]) || 2024;
+  return {
+    status: "available", geoid: id, geography: name, year,
+    survey: "ACS 5-Year Estimates", source: SOURCE,
+    sourceUrl: `https://censusreporter.org/profiles/14000US${id}/`,
+    observedAt, providerRelease: payload.release.id,
     metrics: {
-      population: { estimate: population, marginOfError: estimate("B01003_001M"), unit: "people" },
-      medianHouseholdIncome: { estimate: income, marginOfError: estimate("B19013_001M"), unit: "USD/year" },
-      housingUnits: { estimate: housingUnits, marginOfError: estimate("B25001_001M"), unit: "units" },
-      vacantUnits: { estimate: vacantUnits, marginOfError: estimate("B25002_003M"), unit: "units" },
+      population: { ...population, unit: "people" },
+      medianHouseholdIncome: { ...income, unit: "USD/year" },
+      housingUnits: { ...housingUnits, unit: "units" },
+      vacantUnits: { ...vacantUnits, unit: "units" },
       vacancyRate: { estimate: vacancyRate, marginOfError: null, unit: "percent", derived: true },
-      medianGrossRent: { estimate: medianGrossRent, marginOfError: estimate("B25064_001M"), unit: "USD/month" },
-      population25Plus: { estimate: educationPopulation, marginOfError: educationMoe, unit: "people" },
+      medianGrossRent: { ...medianGrossRent, unit: "USD/month" },
+      population25Plus: { ...educationPopulation, unit: "people" },
       bachelorsOrHigherRate: { estimate: degreeRate, marginOfError: degreeRateMoe, unit: "percent", derived: true }
     },
     limitations: [
       "These are statistical estimates for the entire Census tract, not measurements of the property or its building.",
       "ACS 5-year estimates pool survey responses across five years; margins of error should be considered.",
+      "Data is delivered by Census Reporter, an independent third-party API using Census Bureau ACS data; verify material decisions against the official Census source.",
       "A missing or suppressed estimate is shown as unavailable, never as zero."
     ]
   };
-}
-
-function parseEstimate(value) {
-  if (value === null || value === undefined || value === "" || value === "-") return null;
-  const number = Number(value);
-  return Number.isFinite(number) && number >= 0 ? number : null;
-}
-
-function unavailable(geoid, reason) {
-  return { status: "unavailable", geoid: String(geoid || ""), source: SOURCE, year: 2024, metrics: null, limitations: [reason] };
 }
 
 export async function fetchAcsTract({ geoid, proxyUrl, fetchImpl = fetch }) {
@@ -93,13 +88,17 @@ export async function fetchAcsTract({ geoid, proxyUrl, fetchImpl = fetch }) {
   try { target = buildAcsTractUrl(geoid); }
   catch (error) { return unavailable(geoid, error.message); }
   const proxy = String(proxyUrl || "").trim();
-  if (!proxy) return unavailable(geoid, "A controlled Census proxy URL is not configured.");
+  if (!proxy) return unavailable(geoid, "A Census Worker URL is required to retrieve neighborhood data.");
   try {
     const endpoint = new URL(proxy);
-    if (!["https:", "http:"].includes(endpoint.protocol)) throw new Error("Census proxy URL must use HTTP or HTTPS.");
+    if (!["https:", "http:"].includes(endpoint.protocol)) throw new Error("Census Worker URL must use HTTP or HTTPS.");
     endpoint.searchParams.set("target", target);
     const response = await fetchImpl(endpoint.toString(), { headers: { Accept: "application/json" } });
-    if (!response.ok) return unavailable(geoid, `Census proxy returned HTTP ${response.status}.`);
+    if (!response.ok) return unavailable(geoid, `Census Worker returned HTTP ${response.status}.`);
     return normalizeAcsTractResponse(await response.json(), geoid);
-  } catch (error) { return unavailable(geoid, error?.message || "ACS request failed."); }
+  } catch (error) { return unavailable(geoid, error?.message || "Neighborhood data request failed."); }
+}
+
+function unavailable(geoid, reason) {
+  return { status: "unavailable", geoid: String(geoid || ""), source: SOURCE, year: 2024, metrics: null, limitations: [reason] };
 }

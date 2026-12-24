@@ -1,13 +1,12 @@
 /**
- * Restricted relay for the U.S. Census Bureau geocoder and ACS API.
+ * Restricted relay for the U.S. Census Bureau geocoder and Census Reporter ACS data API.
  * Deploy as a Cloudflare Worker separate from the FEMA relay.
  * Required variable: ALLOWED_ORIGIN=https://frereilona-hub.github.io
- * Only two exact Census endpoints and narrowly allowlisted parameters are reachable.
+ * No Census API key or secret is required for Census Reporter requests.
  */
 const GEOCODER_HOST = "geocoding.geo.census.gov";
-const ACS_HOST = "api.census.gov";
+const REPORTER_HOST = "api.censusreporter.org";
 const MAX_ADDRESS_LENGTH = 300;
-const ACS_VARIABLES = new Set(["NAME","B01003_001E","B01003_001M","B19013_001E","B19013_001M","B25001_001E","B25001_001M","B25002_001E","B25002_001M","B25002_003E","B25002_003M","B25064_001E","B25064_001M","B15003_001E","B15003_001M","B15003_022E","B15003_022M","B15003_023E","B15003_023M","B15003_024E","B15003_024M","B15003_025E","B15003_025M"]);
 
 function corsHeaders(origin, allowedOrigin) {
   const headers = { "Vary": "Origin" };
@@ -26,10 +25,10 @@ function json(data, status, origin, allowedOrigin) {
   }});
 }
 export function validateTarget(rawTarget) {
-  if (!rawTarget || rawTarget.length > 3000) throw new Error("Missing or oversized Census target URL.");
+  if (!rawTarget || rawTarget.length > 3000) throw new Error("Missing or oversized data target URL.");
   const target = new URL(rawTarget);
   if (target.protocol !== "https:" || target.port || target.username || target.password || target.hash) {
-    throw new Error("Only approved HTTPS Census endpoints are allowed.");
+    throw new Error("Only approved HTTPS data endpoints are allowed.");
   }
   const params = target.searchParams;
   if (target.hostname === GEOCODER_HOST && target.pathname === "/geocoder/geographies/onelineaddress") {
@@ -44,19 +43,17 @@ export function validateTarget(rawTarget) {
     }
     return { target, type: "geocoder" };
   }
-  if (target.hostname === ACS_HOST && target.pathname === "/data/2024/acs/acs5") {
-    if ([...params.keys()].length !== 3 || ["get","for","in"].some((key) => params.getAll(key).length !== 1) ||
-        [...params.keys()].some((key) => !["get","for","in"].includes(key))) throw new Error("Unexpected ACS parameters.");
-    const vars = (params.get("get") || "").split(",");
-    if (vars.length !== ACS_VARIABLES.size || vars.some((v) => !ACS_VARIABLES.has(v)) || new Set(vars).size !== vars.length) {
-      throw new Error("Unsupported ACS variables.");
-    }
-    const tractMatch = /^tract:(\d{6})$/.exec(params.get("for") || "");
-    const inMatch = /^state:(\d{2}) county:(\d{3})$/.exec(params.get("in") || "");
-    if (!tractMatch || !inMatch) throw new Error("Only one Census tract query is allowed.");
-    return { target, type: "ACS" };
+  if (target.hostname === REPORTER_HOST && target.pathname === "/1.0/data/show/acs2024_5yr") {
+    if ([...params.keys()].length !== 2 || ["table_ids","geo_ids"].some((key) => params.getAll(key).length !== 1) ||
+        [...params.keys()].some((key) => !["table_ids","geo_ids"].includes(key))) throw new Error("Unexpected neighborhood data parameters.");
+    const tables = (params.get("table_ids") || "").split(",");
+    const allowedTables = ["B01003","B19013","B25001","B25002","B25064","B15003"];
+    if (tables.length !== allowedTables.length || tables.some((table) => !allowedTables.includes(table)) ||
+        new Set(tables).size !== tables.length) throw new Error("Unsupported neighborhood tables.");
+    if (!/^14000US\\d{11}$/.test(params.get("geo_ids") || "")) throw new Error("Only one Census tract geography is allowed.");
+    return { target, type: "neighborhood" };
   }
-  throw new Error("Only the approved Census geocoder and 2024 ACS tract endpoints are allowed.");
+  throw new Error("Only the approved Census geocoder and 2024 ACS neighborhood endpoints are allowed.");
 }
 export default {
   async fetch(request, env) {
@@ -71,24 +68,19 @@ export default {
     let checked;
     try { checked = validateTarget(requestUrl.searchParams.get("target")); }
     catch (error) { return json({ error: error.message }, 400, origin, allowedOrigin); }
-    if (checked.type === "ACS") {
-      const apiKey = String(env.CENSUS_API_KEY || "").trim();
-      if (!apiKey) return json({ error: "CENSUS_API_KEY secret is not configured on this Worker." }, 503, origin, allowedOrigin);
-      checked.target.searchParams.set("key", apiKey);
-    }
     try {
       const upstream = await fetch(checked.target.toString(), {
         headers: { Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(12000)
       });
-      if (!upstream.ok) return json({ error: `Census ${checked.type} returned HTTP ${upstream.status}.` }, 502, origin, allowedOrigin);
+      if (!upstream.ok) return json({ error: `${checked.type} returned HTTP ${upstream.status}.` }, 502, origin, allowedOrigin);
       const payload = await upstream.json();
       const valid = checked.type === "geocoder"
         ? payload && typeof payload === "object" && Array.isArray(payload.result?.addressMatches)
-        : Array.isArray(payload) && Array.isArray(payload[0]) && Array.isArray(payload[1]);
-      if (!valid) return json({ error: "Census returned an unexpected response." }, 502, origin, allowedOrigin);
+        : payload && typeof payload === "object" && payload.release && payload.data && typeof payload.data === "object";
+      if (!valid) return json({ error: "Data provider returned an unexpected response." }, 502, origin, allowedOrigin);
       return json(payload, 200, origin, allowedOrigin);
     } catch (error) {
-      return json({ error: error?.message || "Census upstream request failed." }, 502, origin, allowedOrigin);
+      return json({ error: error?.message || "Data provider request failed." }, 502, origin, allowedOrigin);
     }
   }
 };

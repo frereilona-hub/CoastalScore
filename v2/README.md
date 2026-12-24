@@ -34,7 +34,7 @@ From the `v2/` directory, run `npm test` to execute the climate-domain regressio
 
 ## Automated tests
 
-The `tests/financial-engine.test.js` suite covers canonical NOI/cash-flow calculations, all-in project cost, stress assumptions, validation, debt service, incomplete loan inputs and the compact UI adapter. The `tests/climate-domain.test.js` suite covers evidence provenance, FEMA direct and county-fallback responses, empty FEMA intersections, malformed responses, NWS active alerts, climate evidence coverage, duplicate records and the explicit map-confirmation gate. These tests use mocked responses and do not prove that the external services or deployed Workers are currently reachable.
+The `tests/financial-engine.test.js` suite covers canonical NOI/cash-flow calculations, all-in project cost, stress assumptions, validation, debt service, incomplete loan inputs and the compact UI adapter. The `tests/census-worker.test.js` suite verifies the restricted relay rejects arbitrary hosts, datasets, variables and malformed tract requests. The `tests/acs.test.js` suite covers tract lookup, estimate parsing, vacancy-rate calculation and missing values. The `tests/climate-domain.test.js` suite covers evidence provenance, FEMA direct and county-fallback responses, empty FEMA intersections, malformed responses, NWS active alerts, climate evidence coverage, duplicate records and the explicit map-confirmation gate. These tests use mocked responses and do not prove that the external services or deployed Workers are currently reachable.
 
 ## Next engineering steps
 

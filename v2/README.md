@@ -9,6 +9,7 @@ From the `v2/` directory, run `npm test` to execute the climate-domain regressio
 ## Current implementation
 
 - Responsive V2 workspace shell with interactive OpenStreetMap pin placement and explicit coordinate confirmation.
+- Per-property investment brief showing the matched address, user-confirmed map coordinates, climate evidence status and live financial summary (all-in project cost, NOI, NOI yield and cash flow after debt when available). The brief is a working snapshot, not a valuation or investment recommendation.
 - Census address geocoding through the restricted Worker relay; downstream FEMA/NWS requests are blocked until the user confirms the pin.
 - Canonical deterministic financial engine (`financial.js`) with all-in acquisition basis, operating expenses, downside stress assumptions and optional debt-service analysis. The financing panel estimates amortizing debt service, leveraged cash flow, downside leveraged cash flow, cash-on-cash return and DSCR when all loan assumptions are entered. Loan principal is currently based on purchase price only; acquisition costs and renovation are not financed in this model.
 - The compact V2 calculator remains supported through a compatibility adapter that delegates to the canonical engine; it no longer has a separate calculation implementation.

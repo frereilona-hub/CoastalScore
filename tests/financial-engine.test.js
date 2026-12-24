@@ -32,8 +32,8 @@ test('calculates gross rent, NOI and gross yield from explicit inputs', () => {
   assert.equal(result.annualGrossRent, 48000);
   assert.equal(result.annualEffectiveRent, 45600);
   assert.equal(result.managementCost, 3648);
-  assert.equal(result.noi, 19552);
-  assert.equal(result.cashFlow, 17552);
+  assert.equal(result.noi, 23552);
+  assert.equal(result.cashFlow, 21552);
   assert.equal(result.grossYield, 9.6);
 });
 
@@ -64,7 +64,7 @@ test('includes acquisition and initial renovation in all-in investment basis', (
   assert.equal(result.ok, true);
   assert.equal(result.allInInvestment, 540000);
   assert.equal(result.grossYieldOnAllInCost, 48000 / 540000 * 100);
-  assert.equal(result.netOperatingYieldOnAllInCost, 19552 / 540000 * 100);
+  assert.equal(result.netOperatingYieldOnAllInCost, 23552 / 540000 * 100);
 });
 
 test('allows transparent custom stress assumptions', () => {

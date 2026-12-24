@@ -9,6 +9,7 @@ export function createComparisonSnapshot({ label, assumptions } = {}) {
     ok: true,
     snapshot: {
       label: String(label || "").trim() || "Untitled property",
+      assumptions: { ...(assumptions || {}) },
       financial,
       debtStatus: financial.debtError || (financial.annualDebtService === undefined ? "not_provided" : "calculated")
     }

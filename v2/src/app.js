@@ -19,6 +19,9 @@ let preparedLocation = null;
 let map = null;
 let marker = null;
 let selectedCoordinates = null;
+let confirmedPropertyCoordinates = null;
+let portfolioMap = null;
+let portfolioMarkerLayer = null;
 let latestClimateEvidence = [];
 
 function readFinancialInputs() {
@@ -83,7 +86,7 @@ function loadPortfolio() {
     if (!Array.isArray(stored)) return [];
     return stored.slice(0, MAX_PORTFOLIO_PROPERTIES).flatMap((entry) => {
       if (!entry || typeof entry.label !== "string" || !entry.assumptions || typeof entry.assumptions !== "object") return [];
-      const checked = createComparisonSnapshot({ label: entry.label, assumptions: entry.assumptions });
+      const checked = createComparisonSnapshot({ label: entry.label, assumptions: entry.assumptions, location: entry.location });
       return checked.ok ? [checked.snapshot] : [];
     });
   } catch { return []; }
@@ -91,7 +94,7 @@ function loadPortfolio() {
 
 function persistPortfolio() {
   try {
-    localStorage.setItem(PORTFOLIO_STORAGE_KEY, JSON.stringify(portfolioEntries.map(({ label, assumptions }) => ({ label, assumptions }))));
+    localStorage.setItem(PORTFOLIO_STORAGE_KEY, JSON.stringify(portfolioEntries.map(({ label, assumptions, location }) => ({ label, assumptions, location }))));
     byId("portfolioStatus").textContent = "Portfolio saved in this browser on this device.";
   } catch {
     byId("portfolioStatus").textContent = "Browser storage is unavailable. Export or keep a separate copy of your assumptions.";
@@ -114,13 +117,56 @@ function renderPortfolio() {
   byId("portfolioEmpty").classList.toggle("hidden", portfolioEntries.length > 0);
   byId("portfolioTableWrap").classList.toggle("hidden", portfolioEntries.length === 0);
   byId("portfolioCount").textContent = `${portfolioEntries.length} / ${MAX_PORTFOLIO_PROPERTIES}`;
+  renderPortfolioMap();
   byId("savePortfolio").disabled = portfolioEntries.length >= MAX_PORTFOLIO_PROPERTIES;
+}
+
+function renderPortfolioMap() {
+  const mapElement = byId("portfolioMap");
+  if (!mapElement || !window.L) return;
+  if (!portfolioMap) {
+    portfolioMap = window.L.map("portfolioMap").setView([25.7617, -80.1918], 10);
+    window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(portfolioMap);
+    portfolioMarkerLayer = window.L.layerGroup().addTo(portfolioMap);
+  }
+  portfolioMarkerLayer.clearLayers();
+  const located = portfolioEntries.filter((entry) => entry.location?.confirmed === true);
+  located.forEach((entry) => {
+    const marker = window.L.marker([entry.location.latitude, entry.location.longitude]);
+    marker.bindPopup(
+      `<strong>${escapeMapText(entry.label)}</strong><br>${money(entry.financial.allInInvestment)} · ${entry.financial.netOperatingYieldOnAllInCost.toFixed(2)}% NOI yield`
+    );
+    portfolioMarkerLayer.addLayer(marker);
+  });
+  if (located.length) {
+    const bounds = window.L.latLngBounds(located.map((entry) => [entry.location.latitude, entry.location.longitude]));
+    portfolioMap.fitBounds(bounds, { padding: [24, 24], maxZoom: 14 });
+  } else {
+    portfolioMap.setView([25.7617, -80.1918], 10);
+  }
+  byId("portfolioMapStatus").textContent = located.length
+    ? `${located.length} confirmed location(s) shown. Properties without a confirmed pin are not mapped.`
+    : "No saved property has a confirmed map pin yet.";
+  window.setTimeout(() => portfolioMap.invalidateSize(), 100);
+}
+
+function escapeMapText(value) {
+  return String(value).replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[char]);
 }
 
 function saveCurrentToPortfolio() {
   if (portfolioEntries.length >= MAX_PORTFOLIO_PROPERTIES) return;
   const label = byId("address").value.trim() || `Property ${portfolioEntries.length + 1}`;
-  const result = createComparisonSnapshot({ label, assumptions: readFinancialInputs() });
+  const result = createComparisonSnapshot({
+    label,
+    assumptions: readFinancialInputs(),
+    location: confirmedPropertyCoordinates ? { ...confirmedPropertyCoordinates, confirmed: true } : null
+  });
   if (!result.ok) { byId("portfolioStatus").textContent = "Correct the financial assumptions before saving."; return; }
   portfolioEntries.push(result.snapshot);
   persistPortfolio(); renderPortfolio();
@@ -133,7 +179,7 @@ function exportPortfolio() {
     type: "property-portfolio",
     version: PORTFOLIO_EXPORT_VERSION,
     exportedAt: new Date().toISOString(),
-    properties: portfolioEntries.map(({ label, assumptions }) => ({ label, assumptions }))
+    properties: portfolioEntries.map(({ label, assumptions, location }) => ({ label, assumptions, location }))
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
@@ -159,7 +205,7 @@ async function importPortfolio(event) {
     }
     const imported = payload.properties.slice(0, MAX_PORTFOLIO_PROPERTIES).flatMap((entry) => {
       if (!entry || typeof entry.label !== "string" || !entry.assumptions || typeof entry.assumptions !== "object" || Array.isArray(entry.assumptions)) return [];
-      const checked = createComparisonSnapshot({ label: entry.label, assumptions: entry.assumptions });
+      const checked = createComparisonSnapshot({ label: entry.label, assumptions: entry.assumptions, location: entry.location });
       return checked.ok ? [checked.snapshot] : [];
     });
     if (!imported.length) throw new Error("No valid property was found in this backup.");
@@ -302,6 +348,8 @@ function showMap(coordinates) {
 
 function moveMarker(latitude, longitude) {
   selectedCoordinates = { latitude, longitude };
+  confirmedPropertyCoordinates = null;
+  byId("briefLocationStatus").textContent = "Pin adjusted · confirmation required";
   if (marker) marker.setLatLng([latitude, longitude]);
   updateCoordinateReadout();
 }
@@ -315,6 +363,7 @@ async function createPropertyDraft() {
   }
   preparedLocation = null;
   selectedCoordinates = null;
+  confirmedPropertyCoordinates = null;
   byId("propertyBrief").classList.add("hidden");
   byId("propertyTitle").textContent = address;
   const proxyUrl = byId("censusProxyUrl").value.trim();
@@ -408,6 +457,7 @@ async function confirmPropertyLocation() {
       femaWorkerUrl: byId("femaWorkerUrl").value.trim(),
       nwsUserAgent: "CoastalScore/0.1 (contact: configure-before-production)"
     });
+    confirmedPropertyCoordinates = { ...selectedCoordinates };
     byId("evidencePanel").classList.remove("hidden");
     byId("evidenceState").textContent = result.status;
     renderEvidence(result.climateEvidence);
@@ -480,6 +530,7 @@ function buildPrintableReport() {
 function cancelLocation() {
   preparedLocation = null;
   selectedCoordinates = null;
+  confirmedPropertyCoordinates = null;
   byId("locationPanel").classList.add("hidden");
   byId("addressStatus").textContent = "Location confirmation cancelled. No hazard lookup was run.";
 }

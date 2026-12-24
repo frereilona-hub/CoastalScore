@@ -1,4 +1,5 @@
 import { calculateFinancials } from "./domain/financial.js";
+import { createComparisonSnapshot, MAX_COMPARISON_PROPERTIES } from "./domain/comparison.js";
 import { createEvidenceRecord, EvidenceStatus } from "./domain/quality.js";
 import { preparePropertyLocation, assessConfirmedPropertyLocation } from "./domain/property-analysis.js";
 
@@ -19,8 +20,8 @@ let map = null;
 let marker = null;
 let selectedCoordinates = null;
 
-function refreshFinancials() {
-  const scenario = calculateFinancials({
+function readFinancialInputs() {
+  return {
     purchasePrice: byId("price").value,
     monthlyRent: byId("rent").value,
     annualInsurance: byId("insurance").value,
@@ -35,7 +36,11 @@ function refreshFinancials() {
     downPaymentPercent: byId("downPayment").value,
     annualInterestRate: byId("interestRate").value,
     loanTermYears: byId("loanTerm").value
-  });
+  };
+}
+
+function refreshFinancials() {
+  const scenario = calculateFinancials(readFinancialInputs());
   if (!scenario.ok) {
     ["gross", "noi", "yield", "allIn", "stressNoi", "debtService", "leveragedCash", "stressLeveragedCash", "cashOnCash", "dscr"].forEach((id) => {
       byId(id).textContent = id === "noi" ? "Check assumptions" : "—";
@@ -63,6 +68,65 @@ function refreshFinancials() {
     byId("dscr").textContent = scenario.dscr === null ? "—" : scenario.dscr.toFixed(2) + "x";
   }
 }
+const comparisonSnapshots = [];
+
+function renderComparison() {
+  const body = byId("comparisonBody");
+  body.replaceChildren();
+  comparisonSnapshots.forEach((snapshot, index) => {
+    const row = document.createElement("tr");
+    const values = [
+      snapshot.label,
+      money(snapshot.financial.allInInvestment),
+      money(snapshot.financial.noi),
+      `${snapshot.financial.netOperatingYieldOnAllInCost.toFixed(2)}%`,
+      snapshot.financial.annualDebtService === undefined ? "—" : money(snapshot.financial.leveragedCashFlow),
+      snapshot.financial.dscr === undefined || snapshot.financial.dscr === null ? "—" : snapshot.financial.dscr.toFixed(2) + "x"
+    ];
+    values.forEach((value) => {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      row.append(cell);
+    });
+    const actionCell = document.createElement("td");
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "btn secondary";
+    remove.textContent = "Remove";
+    remove.setAttribute("aria-label", `Remove ${snapshot.label} from comparison`);
+    remove.addEventListener("click", () => {
+      comparisonSnapshots.splice(index, 1);
+      renderComparison();
+    });
+    actionCell.append(remove);
+    row.append(actionCell);
+    body.append(row);
+  });
+  byId("comparisonEmpty").classList.toggle("hidden", comparisonSnapshots.length > 0);
+  byId("comparisonTableWrap").classList.toggle("hidden", comparisonSnapshots.length === 0);
+  byId("comparisonCount").textContent = `${comparisonSnapshots.length} / ${MAX_COMPARISON_PROPERTIES}`;
+  byId("addComparison").disabled = comparisonSnapshots.length >= MAX_COMPARISON_PROPERTIES;
+}
+
+function addCurrentToComparison() {
+  if (comparisonSnapshots.length >= MAX_COMPARISON_PROPERTIES) return;
+  const label = byId("address").value.trim() || `Property ${comparisonSnapshots.length + 1}`;
+  const result = createComparisonSnapshot({ label, assumptions: readFinancialInputs() });
+  if (!result.ok) {
+    byId("comparisonStatus").textContent = "Correct the financial assumptions before adding this property.";
+    return;
+  }
+  comparisonSnapshots.push(result.snapshot);
+  renderComparison();
+  byId("comparisonStatus").textContent = `${label} added to this session's comparison.`;
+}
+
+function clearComparison() {
+  comparisonSnapshots.splice(0, comparisonSnapshots.length);
+  renderComparison();
+  byId("comparisonStatus").textContent = "Comparison cleared.";
+}
+
 function showLocationError(message) {
   byId("addressStatus").textContent = message;
   byId("locationPanel").classList.add("hidden");
@@ -241,6 +305,8 @@ byId("address").addEventListener("keydown", (event) => {
 });
 byId("confirmLocation").addEventListener("click", confirmPropertyLocation);
 byId("cancelLocation").addEventListener("click", cancelLocation);
+byId("addComparison").addEventListener("click", addCurrentToComparison);
+byId("clearComparison").addEventListener("click", clearComparison);
 ["price", "rent", "insurance", "tax", "maintenance", "vacancy", "management", "hoa", "capex", "acquisition", "renovation", "downPayment", "interestRate", "loanTerm"].forEach((id) => {
   byId(id).addEventListener("input", refreshFinancials);
 });

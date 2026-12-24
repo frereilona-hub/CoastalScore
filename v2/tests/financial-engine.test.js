@@ -55,6 +55,22 @@ test("does not calculate debt service from incomplete loan inputs", () => {
   assert.equal(result.annualDebtService, undefined);
 });
 
+test("rejects out-of-range loan assumptions without breaking unleveraged outputs", () => {
+  const result = calculateFinancials({ ...base, downPaymentPercent: 20, annualInterestRate: 31, loanTermYears: 30 });
+  assert.equal(result.ok, true);
+  assert.equal(result.debtError, "loan_parameters_out_of_range");
+  assert.equal(result.noi, 23552);
+  assert.equal(result.annualDebtService, undefined);
+});
+
+test("calculates a conventional amortizing loan and coverage ratio", () => {
+  const result = calculateFinancials({ ...base, downPaymentPercent: 20, annualInterestRate: 6, loanTermYears: 30 });
+  assert.equal(result.ok, true);
+  assert.ok(result.annualDebtService > 0);
+  assert.ok(result.dscr > 0);
+  assert.equal(result.equity, 100000);
+});
+
 test("legacy V2 UI adapter delegates to the canonical engine", () => {
   const compact = calculateOperatingScenario({ price: 500000, monthlyRent: 4000,
     insurance: 6000, tax: 7000, maintenance: 3000, vacancyPct: 5 });

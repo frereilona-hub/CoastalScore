@@ -64,3 +64,11 @@ test("ACS rejects malformed or mismatched geography responses", () => {
   const result = normalizeAcsTractResponse([["NAME","state","county","tract"],["Some tract","12","086","000108"]], "12086000107");
   assert.equal(result.status, "unavailable");
 });
+
+test("ACS derives the share of adults with a bachelor's degree or higher", () => {
+  const headers = ["NAME","B01003_001E","B01003_001M","B19013_001E","B19013_001M","B25001_001E","B25001_001M","B25002_001E","B25002_001M","B25002_003E","B25002_003M","B25064_001E","B25064_001M","B15003_001E","B15003_001M","B15003_022E","B15003_022M","B15003_023E","B15003_023M","B15003_024E","B15003_024M","B15003_025E","B15003_025M","state","county","tract"];
+  const row = ["Census Tract","5000","200","75000","9000","2100","100","2000","90","100","30","1800","100","4000","120","1000","60","500","40","100","20","50","15","12","086","000107"];
+  const result = normalizeAcsTractResponse([headers,row], "12086000107");
+  assert.equal(result.metrics.bachelorsOrHigherRate.estimate, 41.25);
+  assert.ok(result.metrics.bachelorsOrHigherRate.marginOfError > 0);
+});

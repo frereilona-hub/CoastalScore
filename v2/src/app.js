@@ -73,6 +73,7 @@ function refreshFinancials() {
 
 const comparisonSnapshots = [];
 const PORTFOLIO_STORAGE_KEY = "coastalscore-v2-portfolio";
+const PORTFOLIO_EXPORT_VERSION = 1;
 const MAX_PORTFOLIO_PROPERTIES = 20;
 let portfolioEntries = loadPortfolio();
 
@@ -123,6 +124,52 @@ function saveCurrentToPortfolio() {
   if (!result.ok) { byId("portfolioStatus").textContent = "Correct the financial assumptions before saving."; return; }
   portfolioEntries.push(result.snapshot);
   persistPortfolio(); renderPortfolio();
+}
+
+
+function exportPortfolio() {
+  const payload = {
+    app: "CoastalScore",
+    type: "property-portfolio",
+    version: PORTFOLIO_EXPORT_VERSION,
+    exportedAt: new Date().toISOString(),
+    properties: portfolioEntries.map(({ label, assumptions }) => ({ label, assumptions }))
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `coastalscore-portfolio-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.append(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+  byId("portfolioStatus").textContent = "Portfolio backup downloaded as a JSON file.";
+}
+
+async function importPortfolio(event) {
+  const file = event.target.files?.[0];
+  event.target.value = "";
+  if (!file) return;
+  if (file.size > 1024 * 1024) {
+    byId("portfolioStatus").textContent = "Import rejected: file is larger than 1 MB.";
+    return;
+  }
+  try {
+    const payload = JSON.parse(await file.text());
+    if (payload?.app !== "CoastalScore" || payload?.type !== "property-portfolio" || payload?.version !== PORTFOLIO_EXPORT_VERSION || !Array.isArray(payload.properties)) {
+      throw new Error("Unsupported backup format.");
+    }
+    const imported = payload.properties.slice(0, MAX_PORTFOLIO_PROPERTIES).flatMap((entry) => {
+      if (!entry || typeof entry.label !== "string" || !entry.assumptions || typeof entry.assumptions !== "object" || Array.isArray(entry.assumptions)) return [];
+      const checked = createComparisonSnapshot({ label: entry.label, assumptions: entry.assumptions });
+      return checked.ok ? [checked.snapshot] : [];
+    });
+    if (!imported.length) throw new Error("No valid property was found in this backup.");
+    const combined = [...portfolioEntries, ...imported].slice(0, MAX_PORTFOLIO_PROPERTIES);
+    portfolioEntries = combined;
+    persistPortfolio(); renderPortfolio();
+    byId("portfolioStatus").textContent = `${imported.length} valid entr${imported.length === 1 ? "y" : "ies"} imported. The portfolio now contains ${portfolioEntries.length} properties.`;
+  } catch (error) {
+    byId("portfolioStatus").textContent = error.message || "Could not read this backup file.";
+  }
 }
 
 function clearPortfolio() {
@@ -448,6 +495,9 @@ byId("cancelLocation").addEventListener("click", cancelLocation);
 });
 byId("printReportButton").addEventListener("click", buildPrintableReport);
 byId("savePortfolio").addEventListener("click", saveCurrentToPortfolio);
+byId("exportPortfolio").addEventListener("click", exportPortfolio);
+byId("importPortfolioFile").addEventListener("change", importPortfolio);
+byId("importPortfolio").addEventListener("click", () => byId("importPortfolioFile").click());
 byId("clearPortfolio").addEventListener("click", clearPortfolio);
 byId("addComparison").addEventListener("click", addCurrentToComparison);
 byId("clearComparison").addEventListener("click", clearComparison);

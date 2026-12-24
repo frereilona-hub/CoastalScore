@@ -17,7 +17,7 @@
   required.forEach(k=>{const n=Number(input[k]);if(input[k]===''||input[k]==null||!Number.isFinite(n))errors.push(k+':missing_or_invalid');else v[k]=n;});
   optionalCosts.forEach(k=>{const raw=input[k];const n=raw==null||raw===''?0:Number(raw);if(!Number.isFinite(n)||n<0)errors.push(k+':must_be_non_negative');else v[k]=n;});
   const stress={};
-  stressKeys.forEach(k=>{const raw=input[k];const n=raw==null||raw===''?DEFAULT_STRESS[k]:Number(raw);if(!Number.isFinite(n)||n<0||n>500)errors.push(k+':out_of_range');else stress[k]=n;});
+  stressKeys.forEach(k=>{const raw=input[k];const n=raw==null||raw===''?DEFAULT_STRESS[k]:Number(raw);const max=(k==='rentDeclinePercent'||k==='vacancyIncreasePoints')?100:500;if(!Number.isFinite(n)||n<0||n>max)errors.push(k+':out_of_range');else stress[k]=n;});
   if(errors.length)return{ok:false,errors};
   if(v.purchasePrice<=0)errors.push('purchasePrice:must_be_positive');
   ['monthlyRent','annualInsurance','annualTax','annualUpkeep','annualHoa','annualCapex'].forEach(k=>{if(v[k]<0)errors.push(k+':must_be_non_negative');});

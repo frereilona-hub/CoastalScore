@@ -10,13 +10,14 @@ From the `v2/` directory, run `npm test` to execute the climate-domain regressio
 
 - Responsive V2 workspace shell with interactive OpenStreetMap pin placement and explicit coordinate confirmation.
 - Census address geocoding through the restricted Worker relay; downstream FEMA/NWS requests are blocked until the user confirms the pin.
-- Deterministic financial operating scenario calculator.
+- Canonical deterministic financial engine (`financial.js`) with all-in acquisition basis, operating expenses, downside stress assumptions and optional debt-service analysis.
+- The compact V2 calculator remains supported through a compatibility adapter that delegates to the canonical engine; it no longer has a separate calculation implementation.
 - Explicit evidence states and validation rules.
 - No fabricated climate or property scores.
 
 ## Module boundaries
 
-- `src/domain/financial.js`: pure financial calculations from user-entered assumptions.
+- `src/domain/financial.js`: canonical pure financial engine and compact-UI compatibility adapter; all outputs are based on user-entered assumptions.
 - `src/domain/quality.js`: evidence status, provenance requirements and coverage.
 - `src/domain/fema.js`: FEMA NFHL point-lookup adapter; direct FEMA results, county fallback and unavailable results remain distinct.
 - `src/domain/nws-alerts.js`: NOAA/National Weather Service active-alert adapter; operational alerts are kept separate from long-term climate risk.
@@ -30,7 +31,7 @@ From the `v2/` directory, run `npm test` to execute the climate-domain regressio
 
 ## Automated tests
 
-The `tests/climate-domain.test.js` suite covers evidence provenance, FEMA direct and county-fallback responses, empty FEMA intersections, malformed responses, NWS active alerts, climate evidence coverage, duplicate records and the explicit map-confirmation gate. These tests use mocked responses and do not prove that the external services or deployed Workers are currently reachable.
+The `tests/financial-engine.test.js` suite covers canonical NOI/cash-flow calculations, all-in project cost, stress assumptions, validation, debt service and the compact UI adapter. The `tests/climate-domain.test.js` suite covers evidence provenance, FEMA direct and county-fallback responses, empty FEMA intersections, malformed responses, NWS active alerts, climate evidence coverage, duplicate records and the explicit map-confirmation gate. These tests use mocked responses and do not prove that the external services or deployed Workers are currently reachable.
 
 ## Next engineering steps
 

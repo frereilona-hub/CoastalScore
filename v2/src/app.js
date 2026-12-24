@@ -303,6 +303,7 @@ function renderNeighborhood(data) {
   byId("neighborhoodVacancy").textContent = data.metrics.vacancyRate.estimate === null ? "Not available" : number(data.metrics.vacancyRate.estimate) + "%";
   byId("neighborhoodHousing").textContent = number(data.metrics.housingUnits.estimate);
   byId("neighborhoodVacant").textContent = number(data.metrics.vacantUnits.estimate);
+  byId("neighborhoodEducation").textContent = data.metrics.bachelorsOrHigherRate.estimate === null ? "Not available" : number(data.metrics.bachelorsOrHigherRate.estimate) + "%";
   byId("neighborhoodStatus").textContent = `2024 ACS 5-Year Estimates · ${data.source}`;
   byId("neighborhoodSource").href = data.sourceUrl;
   byId("neighborhoodSource").classList.remove("hidden");
@@ -565,6 +566,7 @@ function buildPrintableReport() {
       [isFrench ? "Taux de vacance" : "Vacancy rate", metrics.vacancyRate.estimate === null ? "—" : metrics.vacancyRate.estimate + "%"],
       [isFrench ? "Logements" : "Housing units", metrics.housingUnits.estimate],
       [isFrench ? "Logements vacants" : "Vacant units", metrics.vacantUnits.estimate],
+      [isFrench ? "Diplôme de niveau licence ou supérieur (25 ans et plus)" : "Bachelor’s degree or higher (age 25+)", metrics.bachelorsOrHigherRate.estimate === null ? "—" : metrics.bachelorsOrHigherRate.estimate.toFixed(1) + "%"],
       ["Source", latestNeighborhoodData.source]
     ]);
   }

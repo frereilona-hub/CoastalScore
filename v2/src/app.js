@@ -70,7 +70,67 @@ function refreshFinancials() {
     byId("dscr").textContent = scenario.dscr === null ? "—" : scenario.dscr.toFixed(2) + "x";
   }
 }
+
 const comparisonSnapshots = [];
+const PORTFOLIO_STORAGE_KEY = "coastalscore-v2-portfolio";
+const MAX_PORTFOLIO_PROPERTIES = 20;
+let portfolioEntries = loadPortfolio();
+
+function loadPortfolio() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(PORTFOLIO_STORAGE_KEY) || "[]");
+    if (!Array.isArray(stored)) return [];
+    return stored.slice(0, MAX_PORTFOLIO_PROPERTIES).flatMap((entry) => {
+      if (!entry || typeof entry.label !== "string" || !entry.assumptions || typeof entry.assumptions !== "object") return [];
+      const checked = createComparisonSnapshot({ label: entry.label, assumptions: entry.assumptions });
+      return checked.ok ? [checked.snapshot] : [];
+    });
+  } catch { return []; }
+}
+
+function persistPortfolio() {
+  try {
+    localStorage.setItem(PORTFOLIO_STORAGE_KEY, JSON.stringify(portfolioEntries.map(({ label, assumptions }) => ({ label, assumptions }))));
+    byId("portfolioStatus").textContent = "Portfolio saved in this browser on this device.";
+  } catch {
+    byId("portfolioStatus").textContent = "Browser storage is unavailable. Export or keep a separate copy of your assumptions.";
+  }
+}
+
+function renderPortfolio() {
+  const body = byId("portfolioBody");
+  body.replaceChildren();
+  portfolioEntries.forEach((entry, index) => {
+    const row = document.createElement("tr");
+    [entry.label, money(entry.financial.allInInvestment), money(entry.financial.noi), `${entry.financial.netOperatingYieldOnAllInCost.toFixed(2)}%`].forEach((value) => {
+      const td = document.createElement("td"); td.textContent = value; row.append(td);
+    });
+    const action = document.createElement("td");
+    const remove = document.createElement("button"); remove.type = "button"; remove.className = "btn secondary"; remove.textContent = "Remove";
+    remove.addEventListener("click", () => { portfolioEntries.splice(index, 1); persistPortfolio(); renderPortfolio(); });
+    action.append(remove); row.append(action); body.append(row);
+  });
+  byId("portfolioEmpty").classList.toggle("hidden", portfolioEntries.length > 0);
+  byId("portfolioTableWrap").classList.toggle("hidden", portfolioEntries.length === 0);
+  byId("portfolioCount").textContent = `${portfolioEntries.length} / ${MAX_PORTFOLIO_PROPERTIES}`;
+  byId("savePortfolio").disabled = portfolioEntries.length >= MAX_PORTFOLIO_PROPERTIES;
+}
+
+function saveCurrentToPortfolio() {
+  if (portfolioEntries.length >= MAX_PORTFOLIO_PROPERTIES) return;
+  const label = byId("address").value.trim() || `Property ${portfolioEntries.length + 1}`;
+  const result = createComparisonSnapshot({ label, assumptions: readFinancialInputs() });
+  if (!result.ok) { byId("portfolioStatus").textContent = "Correct the financial assumptions before saving."; return; }
+  portfolioEntries.push(result.snapshot);
+  persistPortfolio(); renderPortfolio();
+}
+
+function clearPortfolio() {
+  portfolioEntries = [];
+  persistPortfolio(); renderPortfolio();
+  byId("portfolioStatus").textContent = "Portfolio cleared from this browser.";
+}
+
 
 function renderComparison() {
   const body = byId("comparisonBody");
@@ -387,11 +447,14 @@ byId("cancelLocation").addEventListener("click", cancelLocation);
   byId(id).addEventListener("input", renderPropertyBrief);
 });
 byId("printReportButton").addEventListener("click", buildPrintableReport);
+byId("savePortfolio").addEventListener("click", saveCurrentToPortfolio);
+byId("clearPortfolio").addEventListener("click", clearPortfolio);
 byId("addComparison").addEventListener("click", addCurrentToComparison);
 byId("clearComparison").addEventListener("click", clearComparison);
 ["price", "rent", "insurance", "tax", "maintenance", "vacancy", "management", "hoa", "capex", "acquisition", "renovation", "downPayment", "interestRate", "loanTerm"].forEach((id) => {
   byId(id).addEventListener("input", refreshFinancials);
 });
 
+renderPortfolio();
 refreshFinancials();
 console.info("CoastalScore V2 shell loaded", { evidenceIndicators: initialEvidence.length });

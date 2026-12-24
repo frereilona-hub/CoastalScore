@@ -171,6 +171,13 @@
     <div class="field"><label>Frais de gestion locative (%)</label><input id="calcManagement" type="number" min="0" max="100" step="0.5" value="" required oninput="recalc()"></div>
     <div class="field"><label>Charges de copropriété et frais fixes annuels (USD)</label><input id="calcHoa" type="number" min="0" value="" required oninput="recalc()"></div>
     <div class="field"><label>Réserve annuelle pour travaux (USD)</label><input id="calcCapex" type="number" min="0" value="" required oninput="recalc()"></div>
+    <div class="field"><label>Frais d’acquisition et de clôture (USD) · facultatif</label><input id="calcAcquisitionCosts" type="number" min="0" value="0" oninput="recalc()"></div>
+    <div class="field"><label>Travaux initiaux avant location (USD) · facultatif</label><input id="calcInitialRenovation" type="number" min="0" value="0" oninput="recalc()"></div>
+    <div class="field"><label>Baisse des loyers en scénario défavorable (%)</label><input id="calcStressRentDecline" type="number" min="0" max="100" step="1" value="10" oninput="recalc()"></div>
+    <div class="field"><label>Hausse de la vacance en scénario défavorable (points)</label><input id="calcStressVacancyIncrease" type="number" min="0" max="100" step="1" value="5" oninput="recalc()"></div>
+    <div class="field"><label>Hausse de l’assurance en scénario défavorable (%)</label><input id="calcStressInsuranceIncrease" type="number" min="0" max="500" step="1" value="25" oninput="recalc()"></div>
+    <div class="field"><label>Hausse des taxes en scénario défavorable (%)</label><input id="calcStressTaxIncrease" type="number" min="0" max="500" step="1" value="15" oninput="recalc()"></div>
+    <div class="field"><label>Hausse de l’entretien en scénario défavorable (%)</label><input id="calcStressUpkeepIncrease" type="number" min="0" max="500" step="1" value="15" oninput="recalc()"></div>
     <div class="field"><label>Apport personnel (%) · facultatif</label><input id="calcDownPayment" type="number" min="0" max="99.9" step="0.5" placeholder="ex. : 25" oninput="recalc()"></div>
     <div class="field"><label>Taux d’intérêt du prêt (%) · facultatif</label><input id="calcInterestRate" type="number" min="0" max="30" step="0.1" placeholder="ex. : 7" oninput="recalc()"></div>
     <div class="field"><label>Durée du prêt (années) · facultatif</label><input id="calcLoanTerm" type="number" min="1" max="50" step="1" placeholder="ex. : 30" oninput="recalc()"></div>
@@ -179,7 +186,11 @@
     <div class="calc-result"><span>Remboursement annuel estimé du prêt</span><strong id="calcDebtService">Renseignez les hypothèses de financement.</strong><small>Capital et intérêts uniquement · estimation d’un prêt amortissable.</small></div>
     <div class="calc-result"><span>Trésorerie annuelle après réserve et remboursement du prêt.</span><strong id="calcLeveredCashFlow">Renseignez les hypothèses de financement.</strong><small>Trésorerie avant financement diminuée du remboursement annuel estimé du capital et des intérêts</small></div>
     <div class="calc-result"><span>Rendement des fonds propres investis</span><strong id="calcCashOnCash">Renseignez les hypothèses de financement.</strong><small>Trésorerie annuelle après financement ÷ apport personnel ; hors frais d’acquisition et impôts</small></div>
-    <div class="calc-result"><span>Trésorerie avec financement en scénario défavorable.</span><strong id="calcStressLeveredCashFlow">Renseignez les hypothèses de financement.</strong><small>Scénario d’exploitation défavorable diminué du même remboursement annuel du prêt</small></div><div class="calc-result"><span>Rendement net d’exploitation</span><strong id="calcNet">—</strong><small>Revenu net d’exploitation annuel (NOI) ÷ purchase price</small></div><hr class="divider"><div class="calc-result"><span>Test de résistance · NOI annuel</span><strong id="calcStressNOI">—</strong><small>Loyer −10 %, vacance +5 points, assurance +25 %, taxes et entretien +15 %</small></div><div class="calc-result"><span>Scénario défavorable · trésorerie après réserve</span><strong id="calcStressCashFlow">—</strong><small>NOI en scénario défavorable diminué de la même réserve annuelle pour travaux</small></div><div class="calc-result"><span>Rendement d’exploitation en scénario défavorable.</span><strong id="calcStressNet">—</strong><small>Stress NOI ÷ prix d’achat</small></div><hr class="divider"><p class="footnote">Scénario illustratif sans financement. Hors frais d’acquisition, impôts sur le revenu et devis vérifiés de loyer ou d’assurance. Ne constitue pas un conseil en investissement, fiscal, juridique ou financier.</p></div></div></div>
+    <div class="calc-result"><span>Trésorerie avec financement en scénario défavorable.</span><strong id="calcStressLeveredCashFlow">Renseignez les hypothèses de financement.</strong><small>Scénario d’exploitation défavorable diminué du même remboursement annuel du prêt</small></div><div class="calc-result"><span>Rendement net d’exploitation</span><strong id="calcNet">—</strong><small>Revenu net d’exploitation annuel (NOI) ÷ prix d’achat</small></div>
+    <div class="calc-result"><span>Coût total estimé du projet</span><strong id="calcAllInInvestment">—</strong><small>Prix d’achat + frais d’acquisition + travaux initiaux renseignés.</small></div>
+    <div class="calc-result"><span>Rendement brut sur coût total</span><strong id="calcGrossAllIn">—</strong><small>Loyers annuels potentiels ÷ coût total estimé du projet.</small></div>
+    <div class="calc-result"><span>Rendement net sur coût total</span><strong id="calcNetAllIn">—</strong><small>NOI annuel ÷ coût total estimé du projet.</small></div><hr class="divider"><div class="calc-result"><span>Test de résistance · NOI annuel</span><strong id="calcStressNOI">—</strong><small>Loyer −10 %, vacance +5 points, assurance +25 %, taxes et entretien +15 %</small></div><div class="calc-result"><span>Scénario défavorable · trésorerie après réserve</span><strong id="calcStressCashFlow">—</strong><small>NOI en scénario défavorable diminué de la même réserve annuelle pour travaux</small></div><div class="calc-result"><span>Rendement d’exploitation en scénario défavorable.</span><strong id="calcStressNet">—</strong><small>Stress NOI ÷ prix d’achat</small></div>
+    <div class="calc-result"><span>Hypothèses du scénario défavorable</span><strong id="calcStressAssumptions">—</strong><small>Paramètres modifiables dans les champs du simulateur.</small></div><hr class="divider"><p class="footnote">Scénario illustratif sans financement. Hors frais d’acquisition, impôts sur le revenu et devis vérifiés de loyer ou d’assurance. Ne constitue pas un conseil en investissement, fiscal, juridique ou financier.</p></div></div></div>
   </section>
 
   <section class="page" id="ai">
@@ -232,7 +243,7 @@ document.querySelectorAll('.nav button[data-page]').forEach(b=>b.addEventListene
 let toastTimer;function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.display='none',3000)}
 function cleanAddress(v){return (v||'').trim().replace(/\s+/g,' ')}
 function loadDemoAddress(){const input=document.getElementById('addressSearch');if(!input)return;input.value='1200 Brickell Ave, Miami, FL 33131';analyzeAddress();}
-function loadDemoFinancialScenario(){const values={calcPrice:650000,calcRent:4200,calcAssurance:6000,calcTax:8500,calcUpkeep:3000,calcVacancy:5,calcManagement:8,calcHoa:6000,calcCapex:3000,calcDownPayment:25,calcInterestRate:7,calcLoanTerm:30};Object.entries(values).forEach(([id,value])=>{const el=document.getElementById(id);if(el)el.value=String(value);});recalc();toast('Scénario illustratif chargé. Remplacez ces hypothèses par les données réelles du bien.');}
+function loadDemoFinancialScenario(){const values={calcPrice:650000,calcRent:4200,calcAssurance:6000,calcTax:8500,calcUpkeep:3000,calcVacancy:5,calcManagement:8,calcHoa:6000,calcCapex:3000,calcAcquisitionCosts:19500,calcInitialRenovation:0,calcStressRentDecline:10,calcStressVacancyIncrease:5,calcStressInsuranceIncrease:25,calcStressTaxIncrease:15,calcStressUpkeepIncrease:15,calcDownPayment:25,calcInterestRate:7,calcLoanTerm:30};Object.entries(values).forEach(([id,value])=>{const el=document.getElementById(id);if(el)el.value=String(value);});recalc();toast('Scénario illustratif chargé. Remplacez ces hypothèses par les données réelles du bien.');}
 function analyzeAddress(fromAnalysis=false){
  const input=document.getElementById(fromAnalysis?'analysisAddress':'addressSearch');
  const value=cleanAddress(input.value);
@@ -270,7 +281,7 @@ function writeSavedProperties(items){
 function saveCurrentProperty(){
  const address=cleanAddress(document.getElementById('analysisAddress')?.value||document.getElementById('analysisTitle')?.textContent||'');
  if(!address||address==='Aucun bien sélectionné'){toast('Chargez une adresse avant d’enregistrer le bien.');return;}
- const ids=['calcPrice','calcRent','calcAssurance','calcTax','calcUpkeep','calcVacancy','calcManagement','calcHoa','calcCapex','calcDownPayment','calcInterestRate','calcLoanTerm'];
+ const ids=['calcPrice','calcRent','calcAssurance','calcTax','calcUpkeep','calcVacancy','calcManagement','calcHoa','calcCapex','calcAcquisitionCosts','calcInitialRenovation','calcStressRentDecline','calcStressVacancyIncrease','calcStressInsuranceIncrease','calcStressTaxIncrease','calcStressUpkeepIncrease','calcDownPayment','calcInterestRate','calcLoanTerm'];
  const inputs={};ids.forEach(id=>{const el=document.getElementById(id);inputs[id]=el?el.value:'';});
  const saved={
   id:address.toLowerCase(),address,inputs,
@@ -364,7 +375,7 @@ window.addEventListener('DOMContentLoaded',renderSavedProperties);
 function recalc(){
  const ids=['calcPrice','calcRent','calcAssurance','calcTax','calcUpkeep','calcVacancy','calcManagement','calcHoa','calcCapex'];
  const complete=ids.every(id=>{const el=document.getElementById(id);return el&&el.value.trim()!=='';});
- const outputIds=['calcGross','calcEffectiveRent','calcAssuranceBurden','calcNOI','calcCashFlow','calcNet','calcStressNOI','calcStressCashFlow','calcStressNet'];
+ const outputIds=['calcGross','calcEffectiveRent','calcAssuranceBurden','calcNOI','calcCashFlow','calcNet','calcStressNOI','calcStressCashFlow','calcStressNet','calcAllInInvestment','calcGrossAllIn','calcNetAllIn','calcStressAssumptions'];
  const financeOutputIds=['calcDebtService','calcLeveredCashFlow','calcCashOnCash','calcStressLeveredCashFlow'];
  if(!complete){outputIds.forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='Renseignez tous les champs';});financeOutputIds.forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='Renseignez d’abord les hypothèses d’exploitation';});const status=document.getElementById('financialResilienceStatus');if(status)status.textContent='Non évalué';const note=document.getElementById('financialResilienceNote');if(note)note.textContent='Complétez toutes les hypothèses pour évaluer le scénario de référence et le scénario défavorable';const insurance=document.getElementById('dashboardAssurance');if(insurance)insurance.textContent='Non renseigné';renderPropertyFinancialSnapshot();return;}
  const get=id=>Number(document.getElementById(id)?.value);
@@ -384,6 +395,13 @@ function recalc(){
  const financial=window.CoastalScoreCore.calculateFinancials({
   purchasePrice:price,monthlyRent:rent,annualInsurance:ins,annualTax:tax,annualUpkeep:upkeep,
   vacancyRate:vacancy*100,managementRate:management*100,annualHoa:hoa,annualCapex:capex,
+  acquisitionCosts:document.getElementById('calcAcquisitionCosts')?.value??'',
+  initialRenovation:document.getElementById('calcInitialRenovation')?.value??'',
+  rentDeclinePercent:document.getElementById('calcStressRentDecline')?.value??'',
+  vacancyIncreasePoints:document.getElementById('calcStressVacancyIncrease')?.value??'',
+  insuranceIncreasePercent:document.getElementById('calcStressInsuranceIncrease')?.value??'',
+  taxIncreasePercent:document.getElementById('calcStressTaxIncrease')?.value??'',
+  upkeepIncreasePercent:document.getElementById('calcStressUpkeepIncrease')?.value??'',
   downPaymentPercent:document.getElementById('calcDownPayment')?.value.trim()||'',
   annualInterestRate:document.getElementById('calcInterestRate')?.value.trim()||'',
   loanTermYears:document.getElementById('calcLoanTerm')?.value.trim()||''
@@ -396,6 +414,11 @@ function recalc(){
  set('calcGross',price>0?(grossRent/price*100).toFixed(2)+'%':'Le prix doit être supérieur à 0 $');
  set('calcEffectiveRent',money(effectiveRent));set('calcAssuranceBurden',grossRent>0?(ins/grossRent*100).toFixed(2)+'%':'Loyer nécessaire');set('calcNOI',money(noi));set('calcCashFlow',money(cashFlow));
  set('calcNet',price>0?(noi/price*100).toFixed(2)+'%':'—');
+  set('calcAllInInvestment',money(financial.allInInvestment));
+  set('calcGrossAllIn',financial.grossYieldOnAllInCost.toFixed(2)+'%');
+  set('calcNetAllIn',financial.netOperatingYieldOnAllInCost.toFixed(2)+'%');
+  const sa=financial.stressAssumptions;
+  set('calcStressAssumptions','Loyers −'+sa.rentDeclinePercent+'% · vacance +'+sa.vacancyIncreasePoints+' pts · assurance +'+sa.insuranceIncreasePercent+'% · taxes +'+sa.taxIncreasePercent+'% · entretien +'+sa.upkeepIncreasePercent+'%');
  set('calcStressNOI',money(stressedNoi));set('calcStressCashFlow',money(stressedCashFlow));
  if(Number.isFinite(financial.annualDebtService)){
   set('calcDebtService',money(financial.annualDebtService));
@@ -699,6 +722,21 @@ details.textContent = 'Échec pendant l’étape : ' + failedAt + ': ' + (error 
  "Simulateur modifiable":"Editable calculator","Hypothèses du bien":"Property assumptions","Charger un exemple illustratif":"Load illustrative example",
  "Prix d’achat (USD)":"Purchase price (USD)","Loyer mensuel (USD)":"Monthly rent (USD)","Assurance annuelle (USD)":"Annual insurance (USD)","Taxes foncières annuelles (USD)":"Annual property taxes (USD)","Entretien et autres charges annuelles (USD)":"Maintenance and other annual costs (USD)",
  "Taux de vacance locative (%)":"Vacancy rate (%)","Frais de gestion locative (%)":"Property management fee (%)","Charges de copropriété et frais fixes annuels (USD)":"HOA fees and other fixed annual costs (USD)","Réserve annuelle pour travaux (USD)":"Annual capital expenditure reserve (USD)",
+  "Frais d’acquisition et de clôture (USD) · facultatif":"Acquisition and closing costs (USD) · optional",
+  "Travaux initiaux avant location (USD) · facultatif":"Initial renovation before renting (USD) · optional",
+  "Baisse des loyers en scénario défavorable (%)":"Rent decline in downside scenario (%)",
+  "Hausse de la vacance en scénario défavorable (points)":"Vacancy increase in downside scenario (points)",
+  "Hausse de l’assurance en scénario défavorable (%)":"Insurance increase in downside scenario (%)",
+  "Hausse des taxes en scénario défavorable (%)":"Property tax increase in downside scenario (%)",
+  "Hausse de l’entretien en scénario défavorable (%)":"Maintenance increase in downside scenario (%)",
+  "Coût total estimé du projet":"Estimated all-in project cost",
+  "Prix d’achat + frais d’acquisition + travaux initiaux renseignés.":"Purchase price + entered acquisition costs + initial renovation.",
+  "Rendement brut sur coût total":"Gross yield on all-in cost",
+  "Loyers annuels potentiels ÷ coût total estimé du projet.":"Potential annual rent ÷ estimated all-in project cost.",
+  "Rendement net sur coût total":"Net yield on all-in cost",
+  "NOI annuel ÷ coût total estimé du projet.":"Annual NOI ÷ estimated all-in project cost.",
+  "Hypothèses du scénario défavorable":"Downside scenario assumptions",
+  "Paramètres modifiables dans les champs du simulateur.":"Parameters can be changed in the calculator fields.",
  "Résultats de la simulation":"Simulation results","Calculés à partir de vos saisies":"Calculated from your inputs","Rendement locatif brut":"Gross rental yield","Loyers annuels après vacance":"Annual rent after vacancy",
  "Rendement net d’exploitation":"Net operating yield","Test de résistance · NOI annuel":"Stress test · annual NOI",
  "Votre assistant à l’investissement.":"Your investment assistant.","Non connecté à une IA en direct":"Not connected to live AI","Assistant à l’analyse immobilière":"Real estate analysis assistant","Mode démonstration":"Demo mode","Envoyer ↗":"Send ↗",

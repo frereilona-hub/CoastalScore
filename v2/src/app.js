@@ -291,7 +291,9 @@ function renderNeighborhood(data) {
     ? "Not available" : new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 }).format(value);
   const currency = (value) => value === null || value === undefined
     ? "Not available" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
+  byId("neighborhoodSource").classList.add("hidden");
   if (!data || data.status !== "available" || !data.metrics) {
+    byId("neighborhoodName").textContent = "Census tract context";
     byId("neighborhoodStatus").textContent = data?.limitations?.[0] || "Neighborhood data unavailable.";
     ["neighborhoodPopulation","neighborhoodIncome","neighborhoodRent","neighborhoodVacancy","neighborhoodHousing","neighborhoodVacant","neighborhoodEducation"].forEach((id) => { byId(id).textContent = "—"; });
     return;
@@ -304,7 +306,7 @@ function renderNeighborhood(data) {
   byId("neighborhoodHousing").textContent = number(data.metrics.housingUnits.estimate);
   byId("neighborhoodVacant").textContent = number(data.metrics.vacantUnits.estimate);
   byId("neighborhoodEducation").textContent = data.metrics.bachelorsOrHigherRate.estimate === null ? "Not available" : number(data.metrics.bachelorsOrHigherRate.estimate) + "%";
-  byId("neighborhoodStatus").textContent = `2024 ACS 5-Year Estimates · ${data.source}`;
+  byId("neighborhoodStatus").textContent = `2020–2024 ACS 5-Year Estimates · ${data.source}`;
   byId("neighborhoodSource").href = data.sourceUrl;
   byId("neighborhoodSource").classList.remove("hidden");
 }
@@ -424,7 +426,7 @@ async function createPropertyDraft() {
     showMap(preparedLocation.geocode.coordinates);
     byId("neighborhoodCard").classList.remove("hidden");
     if (preparedLocation.geocode.censusTractGeoid) {
-      byId("neighborhoodStatus").textContent = "Loading official Census tract estimates…";
+      byId("neighborhoodStatus").textContent = "Loading ACS neighborhood estimates…";
       const neighborhood = await fetchAcsTract({ geoid: preparedLocation.geocode.censusTractGeoid, proxyUrl });
       renderNeighborhood(neighborhood);
     } else {

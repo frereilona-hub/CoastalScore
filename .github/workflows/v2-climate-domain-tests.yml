@@ -1,0 +1,29 @@
+name: CoastalScore V2 climate domain tests
+
+on:
+  push:
+    branches:
+      - development/financial-engine-hardening
+    paths:
+      - "v2/**"
+      - ".github/workflows/v2-climate-domain-tests.yml"
+  pull_request:
+    branches:
+      - development/financial-engine-hardening
+    paths:
+      - "v2/**"
+      - ".github/workflows/v2-climate-domain-tests.yml"
+
+jobs:
+  climate-domain:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run CoastalScore V2 climate tests
+        working-directory: v2
+        run: npm test

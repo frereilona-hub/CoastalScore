@@ -25,7 +25,7 @@ function json(data, status, origin, allowedOrigin) {
     ...corsHeaders(origin, allowedOrigin)
   }});
 }
-function validateTarget(rawTarget) {
+export function validateTarget(rawTarget) {
   if (!rawTarget || rawTarget.length > 3000) throw new Error("Missing or oversized Census target URL.");
   const target = new URL(rawTarget);
   if (target.protocol !== "https:" || target.port || target.username || target.password || target.hash) {

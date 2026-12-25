@@ -221,12 +221,104 @@ function cancelLocation() {
   byId("addressStatus").textContent = "Location confirmation cancelled. No hazard lookup was run.";
 }
 
+
+const SAVED_SCENARIOS_KEY = "coastalscore-v2-saved-scenarios";
+
+function readSavedScenarios() {
+  try {
+    const value = JSON.parse(localStorage.getItem(SAVED_SCENARIOS_KEY) || "[]");
+    return Array.isArray(value) ? value.filter(item =>
+      item && typeof item.id === "string" &&
+      typeof item.title === "string" &&
+      Number.isFinite(item.noi) &&
+      Number.isFinite(item.yieldPct) &&
+      Number.isFinite(item.stressNoi) &&
+      Number.isFinite(item.stressYieldPct)
+    ) : [];
+  } catch {
+    return [];
+  }
+}
+
+function renderSavedScenarios() {
+  const list = byId("savedScenarios");
+  list.replaceChildren();
+  const scenarios = readSavedScenarios();
+  byId("savedCount").textContent = String(scenarios.length);
+  if (!scenarios.length) {
+    const empty = document.createElement("p");
+    empty.className = "sub";
+    empty.textContent = "No saved scenarios yet.";
+    list.append(empty);
+    return;
+  }
+  for (const item of scenarios) {
+    const card = document.createElement("article");
+    card.className = "evidence-item";
+    const heading = document.createElement("strong");
+    heading.textContent = item.title;
+    const details = document.createElement("small");
+    details.textContent = `NOI: ${money(item.noi)} · Yield: ${item.yieldPct.toFixed(2)}% · Downside NOI: ${money(item.stressNoi)} · Downside yield: ${item.stressYieldPct.toFixed(2)}%`;
+    const date = document.createElement("small");
+    date.textContent = `Saved: ${new Date(item.savedAt).toLocaleString()}`;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "btn secondary";
+    remove.textContent = "Delete";
+    remove.addEventListener("click", () => {
+      const remaining = readSavedScenarios().filter(saved => saved.id !== item.id);
+      try {
+        localStorage.setItem(SAVED_SCENARIOS_KEY, JSON.stringify(remaining));
+        renderSavedScenarios();
+      } catch {
+        byId("saveStatus").textContent = "Could not update browser storage.";
+      }
+    });
+    card.append(heading, details, document.createElement("br"), date, document.createElement("br"), remove);
+    list.append(card);
+  }
+}
+
+function saveFinancialScenario() {
+  const scenario = calculateOperatingScenario({
+    price: byId("price").value,
+    monthlyRent: byId("rent").value,
+    insurance: byId("insurance").value,
+    tax: byId("tax").value,
+    maintenance: byId("maintenance").value,
+    vacancyPct: byId("vacancy").value
+  });
+  if (!scenario.ok) {
+    byId("saveStatus").textContent = "Check the financial assumptions before saving.";
+    return;
+  }
+  const scenarios = readSavedScenarios();
+  scenarios.unshift({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    title: byId("address").value.trim() || "Untitled property",
+    noi: scenario.netOperatingIncome,
+    yieldPct: scenario.noiYieldPct,
+    stressNoi: scenario.stress.netOperatingIncome,
+    stressYieldPct: scenario.stress.noiYieldPct,
+    savedAt: new Date().toISOString()
+  });
+  try {
+    localStorage.setItem(SAVED_SCENARIOS_KEY, JSON.stringify(scenarios.slice(0, 10)));
+    byId("saveStatus").textContent = "Scenario saved on this device.";
+    renderSavedScenarios();
+  } catch {
+    byId("saveStatus").textContent = "Browser storage is unavailable. Check your browser settings.";
+  }
+}
+
 byId("analyze").addEventListener("click", createPropertyDraft);
 byId("address").addEventListener("keydown", (event) => {
   if (event.key === "Enter") createPropertyDraft();
 });
 byId("confirmLocation").addEventListener("click", confirmPropertyLocation);
 byId("cancelLocation").addEventListener("click", cancelLocation);
+byId("saveScenario").addEventListener("click", saveFinancialScenario);
+renderSavedScenarios();
 ["price", "rent", "insurance", "tax", "maintenance", "vacancy"].forEach((id) => {
   byId(id).addEventListener("input", refreshFinancials);
 });

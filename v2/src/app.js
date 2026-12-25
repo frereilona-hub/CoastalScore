@@ -32,11 +32,21 @@ function refreshFinancials() {
     byId("gross").textContent = "Not assessed";
     byId("noi").textContent = "Check assumptions";
     byId("yield").textContent = "—";
+    byId("stressNoi").textContent = "—";
+    byId("stressYield").textContent = "—";
+    byId("resilience").textContent = "—";
     return;
   }
   byId("gross").textContent = money(scenario.grossAnnualRent);
   byId("noi").textContent = money(scenario.netOperatingIncome);
   byId("yield").textContent = `${scenario.noiYieldPct.toFixed(2)}%`;
+  byId("stressNoi").textContent = money(scenario.stress.netOperatingIncome);
+  byId("stressYield").textContent = `${scenario.stress.noiYieldPct.toFixed(2)}%`;
+  byId("resilience").textContent = scenario.resilience === "resilient"
+    ? "Positive under downside scenario"
+    : scenario.resilience === "sensitive"
+      ? "Sensitive to downside scenario"
+      : "Negative under base scenario";
 }
 
 function showLocationError(message) {

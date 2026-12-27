@@ -40,7 +40,7 @@ Serve the repository root with any static HTTP server, then open `/v2/`. ES modu
 
 ## Tests
 
-Run the V2 domain tests from this folder with `node --test tests/*.test.cjs`. The suite covers geocoding, FEMA evidence normalization, climate evidence coverage, NWS relay behavior, property confirmation and financial scenarios.
+Run the V2 domain tests from this folder with `node --test tests/*.test.cjs`. The suite covers geocoding, FEMA evidence normalization, climate evidence coverage, NWS relay behavior, property confirmation and financial scenarios. GitHub Actions also checks both HTML shells, V2 DOM references and Worker syntax on pull requests.
 
 ## Safety and product rules
 

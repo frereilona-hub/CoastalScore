@@ -50,6 +50,9 @@ function refreshFinancials() {
     byId("cashInvested").textContent = "—";
     byId("cashFlow").textContent = "—";
     byId("cashOnCash").textContent = "—";
+    byId("breakEvenRent").textContent = "—";
+    byId("breakEvenOperatingRent").textContent = "—";
+    byId("rentAboveBreakEven").textContent = "—";
     byId("stressCashFlow").textContent = "—";
     return;
   }
@@ -61,6 +64,9 @@ function refreshFinancials() {
   byId("cashInvested").textContent = money(scenario.cashInvested);
   byId("cashFlow").textContent = money(scenario.cashFlowAfterDebtService);
   byId("cashOnCash").textContent = scenario.cashOnCashPct === null ? "—" : `${scenario.cashOnCashPct.toFixed(2)}%`;
+  byId("breakEvenRent").textContent = scenario.breakEvenRentMonthly === null ? "—" : money(scenario.breakEvenRentMonthly);
+  byId("breakEvenOperatingRent").textContent = scenario.breakEvenOperatingRentMonthly === null ? "—" : money(scenario.breakEvenOperatingRentMonthly);
+  byId("rentAboveBreakEven").textContent = scenario.rentAboveBreakEvenMonthly === null ? "—" : money(scenario.rentAboveBreakEvenMonthly);
   byId("stressNoi").textContent = money(scenario.stress.netOperatingIncome);
   byId("stressYield").textContent = `${scenario.stress.noiYieldPct.toFixed(2)}%`;
   byId("stressCashFlow").textContent = money(scenario.stress.cashFlowAfterDebtService);

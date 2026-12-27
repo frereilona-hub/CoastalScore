@@ -32,9 +32,9 @@ function initializeDataConnections() {
     saved = {};
   }
   byId("censusProxyUrl").value = typeof saved.censusProxyUrl === "string" ? saved.censusProxyUrl : "";
-  byId("femaWorkerUrl").value = typeof saved.femaWorkerUrl === "string"
-    ? saved.femaWorkerUrl
-    : DEFAULT_FEMA_WORKER_URL;
+  // An old empty saved value must never override the known FEMA pilot endpoint.
+  const savedFemaUrl = typeof saved.femaWorkerUrl === "string" ? saved.femaWorkerUrl.trim() : "";
+  byId("femaWorkerUrl").value = savedFemaUrl || DEFAULT_FEMA_WORKER_URL;
   byId("nwsWorkerUrl").value = typeof saved.nwsWorkerUrl === "string" ? saved.nwsWorkerUrl : "";
 
   ["censusProxyUrl", "femaWorkerUrl", "nwsWorkerUrl"].forEach((id) => {

@@ -140,10 +140,12 @@ footer{color:#74899a;font-size:12px;padding:26px 3px}.hidden{display:none}
    observer.observe(document.body,{subtree:true,childList:true,characterData:true});
  }
  observer=new MutationObserver(records=>{
+   observer.disconnect();
    records.forEach(record=>{
      record.addedNodes.forEach(node=>walk(node,true));
      if(record.type==="characterData")translateNode(record.target,true);
    });
+   observer.observe(document.body,{subtree:true,childList:true,characterData:true});
  });
  observer.observe(document.body,{subtree:true,childList:true,characterData:true});
  document.getElementById("langEN").addEventListener("click",()=>apply("en"));

@@ -43,6 +43,12 @@ footer{color:#74899a;font-size:12px;padding:26px 3px}.hidden{display:none}
 #propertyMap{height:390px;min-height:280px;border:1px solid var(--line);border-radius:11px;overflow:hidden;background:#edf3f7}
 .map-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
 .config-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.config-grid label{display:grid;gap:5px;color:#61788b;font-size:12px}.config-grid input{width:100%}
+.score-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:14px 0 20px}
+.score-card{background:#fff;border:1px solid var(--line);border-radius:15px;padding:18px;box-shadow:0 5px 18px rgba(30,65,90,.04)}
+.score-value{font-size:38px;line-height:1.15;font-weight:850;letter-spacing:-1px;margin:10px 0 4px;color:#18324b}
+.score-caption{font-size:12px;color:var(--muted)}
+.score-card p{font-size:12px;color:var(--muted);margin:9px 0 0}
+@media(max-width:650px){.score-grid{grid-template-columns:1fr}}
 .evidence-list{display:grid;gap:9px;margin-top:14px}.evidence-item{background:#f7fafc;border:1px solid #e1eaf0;border-radius:10px;padding:12px}.evidence-item strong{display:block;margin-bottom:4px}.evidence-item small{color:#71879a}
 .top-controls{display:flex;align-items:center;gap:12px}.language-switch{display:inline-flex;gap:3px;padding:3px;border:1px solid #d8e3eb;border-radius:9px;background:#fff}
 .language-switch button{border:0;background:transparent;color:#6b8193;font-size:11px;font-weight:850;padding:7px 10px;border-radius:6px;cursor:pointer}
@@ -67,6 +73,12 @@ footer{color:#74899a;font-size:12px;padding:26px 3px}.hidden{display:none}
 </section>
 <section class="search"><input id="address" aria-label="Property address" placeholder="Enter a Florida property address (e.g. Miami, FL)"><button class="btn" id="analyze">Analyze this property</button></section>
 <p id="addressStatus" class="sub" aria-live="polite">No property selected. Enter an address to start a property analysis.</p>
+<section class="score-grid" aria-label="Property risk scores">
+<article class="score-card"><div class="label">Climate Risk Score</div><div class="score-value" id="climateRiskScore">Pending</div><strong id="climateRiskLabel">More verified climate datasets needed</strong><p id="climateRiskDetail">A single flood-map lookup is not enough to represent total climate risk. Wind, heat and coastal evidence are not yet connected.</p></article>
+<article class="score-card"><div class="label">Flood screening · FEMA</div><div class="score-value" id="floodScreenScore">—</div><strong id="floodScreenLabel">Awaiting verified FEMA data</strong><p id="floodScreenDetail">Confirm the property pin and complete a live FEMA lookup to show a mapped flood indicator.</p></article>
+<article class="score-card"><div class="label">Financial Risk Score</div><div class="score-value" id="financialRiskScore">—</div><strong id="financialRiskLabel">Complete assumptions to calculate</strong><p id="financialRiskDrivers">Calculated from the financial assumptions entered below; higher means more modeled risk.</p></article>
+<article class="score-card"><div class="label">Data Confidence</div><div class="score-value" id="dataConfidence">—</div><strong>Usable source results</strong><p id="dataConfidenceDetail">No property-specific source lookups have been completed.</p></article>
+</section>
 <section class="card span-12 hidden" id="locationPanel" style="margin-top:16px">
 <div class="row"><div><h2>Confirm the property location</h2><div class="sub">Census coordinates are interpolated. Move the marker to the correct building entrance or parcel location before continuing.</div></div><span class="pill" id="locationState">Awaiting geocode</span></div>
 <div id="propertyMap" style="margin-top:14px" role="application" aria-label="Interactive property location map"></div>

@@ -2,7 +2,7 @@ import { readFileSync, existsSync } from "node:fs";
 
 function validateHtml(path) {
   const html = readFileSync(path, "utf8");
-  const inlineScripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)]
+  const inlineScripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
     .map((match) => match[1])
     .filter((source) => source.trim());
 
@@ -12,22 +12,22 @@ function validateHtml(path) {
     catch (error) { throw new Error(path + " inline script " + (index + 1) + " has a syntax error: " + error.message); }
   }
 
-  const ids = [...html.matchAll(/\\bid=["']([^"']+)["']/g)].map((match) => match[1]);
+  const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map((match) => match[1]);
   const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
   if (duplicates.length) throw new Error(path + " has duplicate HTML id(s): " + [...new Set(duplicates)].join(", "));
 
   const references = inlineScripts.flatMap((source) =>
-    [...source.matchAll(/getElementById\\(['"]([^'"]+)['"]\\)/g)].map((match) => match[1])
+    [...source.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)].map((match) => match[1])
   );
   const missing = [...new Set(references.filter((id) => !ids.includes(id)))];
   if (missing.length) throw new Error(path + " references missing DOM id(s): " + missing.join(", "));
   return { html, ids };
 }
 
-const root = validateHtml("index.html");
+validateHtml("index.html");
 const v2 = validateHtml("v2/index.html");
 const app = readFileSync("v2/src/app.js", "utf8");
-const appIds = [...app.matchAll(/byId\\(['"]([^'"]+)['"]\\)/g)].map((match) => match[1]);
+const appIds = [...app.matchAll(/byId\(['"]([^'"]+)['"]\)/g)].map((match) => match[1]);
 const missingAppIds = [...new Set(appIds.filter((id) => !v2.ids.includes(id)))];
 if (missingAppIds.length) throw new Error("V2 app references missing DOM id(s): " + missingAppIds.join(", "));
 
@@ -45,7 +45,5 @@ for (const file of [
   if (!existsSync(file)) throw new Error("Required V2 module is missing: " + file);
 }
 
-console.log(
-  "CoastalScore validation passed: root and V2 HTML, inline scripts, unique IDs, " +
-  appIds.length + " V2 DOM references and required product modules."
-);
+console.log("CoastalScore validation passed: root and V2 HTML, inline scripts, unique IDs, " +
+  appIds.length + " V2 DOM references and required product modules.");

@@ -45,7 +45,9 @@ function refreshFinancials() {
     byId("stressNoi").textContent = "—";
     byId("stressYield").textContent = "—";
     byId("resilience").textContent = "—";
+    byId("monthlyMortgage").textContent = "—";
     byId("debtService").textContent = "—";
+    byId("cashInvested").textContent = "—";
     byId("cashFlow").textContent = "—";
     byId("cashOnCash").textContent = "—";
     byId("stressCashFlow").textContent = "—";
@@ -54,7 +56,9 @@ function refreshFinancials() {
   byId("gross").textContent = money(scenario.grossAnnualRent);
   byId("noi").textContent = money(scenario.netOperatingIncome);
   byId("yield").textContent = `${scenario.noiYieldPct.toFixed(2)}%`;
+  byId("monthlyMortgage").textContent = money(scenario.monthlyMortgagePayment);
   byId("debtService").textContent = money(scenario.annualDebtService);
+  byId("cashInvested").textContent = money(scenario.cashInvested);
   byId("cashFlow").textContent = money(scenario.cashFlowAfterDebtService);
   byId("cashOnCash").textContent = scenario.cashOnCashPct === null ? "—" : `${scenario.cashOnCashPct.toFixed(2)}%`;
   byId("stressNoi").textContent = money(scenario.stress.netOperatingIncome);
@@ -314,6 +318,7 @@ function saveFinancialScenario() {
     cashFlow: scenario.cashFlowAfterDebtService,
     cashOnCashPct: scenario.cashOnCashPct,
     annualDebtService: scenario.annualDebtService,
+    monthlyMortgagePayment: scenario.monthlyMortgagePayment,
     cashInvested: scenario.cashInvested,
     savedAt: new Date().toISOString()
   });

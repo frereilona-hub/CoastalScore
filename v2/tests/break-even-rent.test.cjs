@@ -1,8 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { calculateOperatingScenario } = await import("../src/domain/financial.js");
 
-test("break-even rent includes operating costs, vacancy, management and debt", () => {
+test("break-even rent includes operating costs, vacancy, management and debt", async () => {
+  const { calculateOperatingScenario } = await import("../src/domain/financial.js");
   const result = calculateOperatingScenario({
     price: 300000, monthlyRent: 2500, insurance: 2400, tax: 3600,
     maintenance: 1200, vacancyPct: 5, hoaMonthly: 200,
@@ -18,7 +18,8 @@ test("break-even rent includes operating costs, vacancy, management and debt", (
   assert.ok(Math.abs(result.rentAboveBreakEvenMonthly - (2500 - expectedAllIn)) < 0.001);
 });
 
-test("break-even rent is unavailable when all collected rent is lost", () => {
+test("break-even rent is unavailable when all collected rent is lost", async () => {
+  const { calculateOperatingScenario } = await import("../src/domain/financial.js");
   const result = calculateOperatingScenario({
     price: 100000, monthlyRent: 1000, insurance: 1000, tax: 1000,
     maintenance: 0, vacancyPct: 100, hoaMonthly: 0, managementFeePct: 0,

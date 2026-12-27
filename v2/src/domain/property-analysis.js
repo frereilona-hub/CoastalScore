@@ -30,7 +30,7 @@ export async function assessConfirmedPropertyLocation({
   preparedLocation,
   confirmed,
   femaWorkerUrl,
-  nwsUserAgent,
+  nwsWorkerUrl,
   fetchImpl = fetch
 }) {
   if (!preparedLocation || preparedLocation.geocode?.status !== "matched") {
@@ -45,7 +45,7 @@ export async function assessConfirmedPropertyLocation({
       workerUrl: femaWorkerUrl, latitude, longitude, fetchImpl
     }),
     lookupActiveNwsAlerts({
-      latitude, longitude, userAgent: nwsUserAgent, fetchImpl
+      latitude, longitude, workerUrl: nwsWorkerUrl, fetchImpl
     })
   ]);
   const climateAssessment = assessClimateEvidence([fema, nws]);

@@ -216,7 +216,9 @@ async function confirmPropertyLocation() {
       preparedLocation: confirmedLocation,
       confirmed: true,
       femaWorkerUrl: byId("femaWorkerUrl").value.trim(),
-      nwsUserAgent: "CoastalScore/0.1 (contact: configure-before-production)"
+      nwsUserAgent: byId("nwsContactEmail").value.trim()
+        ? `CoastalScore/0.1 (contact: ${byId("nwsContactEmail").value.trim()})`
+        : ""
     });
     byId("evidencePanel").classList.remove("hidden");
     byId("evidenceState").textContent = result.status;

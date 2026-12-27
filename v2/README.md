@@ -19,7 +19,8 @@ Serve the repository root with any static HTTP server, then open `/v2/`. ES modu
 - `src/domain/financial.js`: pure financial calculations from user-entered assumptions.
 - `src/domain/quality.js`: evidence status, provenance requirements and coverage.
 - `src/domain/fema.js`: FEMA NFHL point-lookup adapter; direct FEMA results, county fallback and unavailable results remain distinct.
-- `src/domain/nws-alerts.js`: browser adapter for the restricted NWS Worker; operational alerts are kept separate from long-term climate risk.\n- `nws-alerts-worker.js`: server-side NOAA/NWS relay. Deploy as a Cloudflare Worker and set the `CONTACT_EMAIL` environment variable to a real monitored project email; the Worker sends the required NWS User-Agent server-side.
+- `src/domain/nws-alerts.js`: browser adapter for the restricted NWS Worker; operational alerts are kept separate from long-term climate risk.
+- `nws-alerts-worker.js`: server-side NOAA/NWS relay. Deploy as a Cloudflare Worker and set the `CONTACT_EMAIL` environment variable to a real monitored project email; the Worker sends the required NWS User-Agent server-side.
 - `src/domain/climate-catalog.js`: source and methodology registry for flood, active alerts, historical wind, heat and coastal indicators. Planned sources are explicitly marked as not connected.
 - `src/domain/climate-assessment.js`: evidence coverage aggregator (`assessed`, `partial`, `not_assessed`); it never creates a composite hazard score.
 - `src/domain/census-geocoder.js`: U.S. Census address geocoder adapter. Requires a controlled proxy because the Census API does not provide ordinary browser CORS access; returned coordinates are address-range interpolations, not rooftop coordinates.

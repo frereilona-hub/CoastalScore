@@ -19,7 +19,7 @@ Serve the repository root with any static HTTP server, then open `/v2/`. ES modu
 - `src/domain/financial.js`: pure financial calculations from user-entered assumptions.
 - `src/domain/quality.js`: evidence status, provenance requirements and coverage.
 - `src/domain/fema.js`: FEMA NFHL point-lookup adapter; direct FEMA results, county fallback and unavailable results remain distinct.
-- `src/domain/nws-alerts.js`: NOAA/National Weather Service active-alert adapter; operational alerts are kept separate from long-term climate risk.
+- `src/domain/nws-alerts.js`: browser adapter for the restricted NWS Worker; operational alerts are kept separate from long-term climate risk.\n- `nws-alerts-worker.js`: server-side NOAA/NWS relay. Deploy as a Cloudflare Worker and set the `CONTACT_EMAIL` environment variable to a real monitored project email; the Worker sends the required NWS User-Agent server-side.
 - `src/domain/climate-catalog.js`: source and methodology registry for flood, active alerts, historical wind, heat and coastal indicators. Planned sources are explicitly marked as not connected.
 - `src/domain/climate-assessment.js`: evidence coverage aggregator (`assessed`, `partial`, `not_assessed`); it never creates a composite hazard score.
 - `src/domain/census-geocoder.js`: U.S. Census address geocoder adapter. Requires a controlled proxy because the Census API does not provide ordinary browser CORS access; returned coordinates are address-range interpolations, not rooftop coordinates.
@@ -32,12 +32,12 @@ Serve the repository root with any static HTTP server, then open `/v2/`. ES modu
 
 1. Connect the FEMA adapter to a deployed Worker URL after confirming the Worker is deployed and reachable.
 2. Deploy `census-worker.js` as a separate Cloudflare Worker. Set its `ALLOWED_ORIGIN` variable to the exact V2 application origin (currently `https://frereilona-hub.github.io`) and enter that Worker URL in the V2 Data connections panel. The Worker only permits the official Census address-geocoder endpoint; it is not an open proxy. The V2 UI now supports map-pin adjustment and confirmation before FEMA/NWS lookups.
-3. Configure a real project contact in the NWS User-Agent before production use.
+3. Deploy `nws-alerts-worker.js` as a separate Cloudflare Worker. Set `CONTACT_EMAIL` to a real monitored project email, then enter the deployed Worker URL in the V2 Data connections panel. The browser does not attempt to set the restricted `User-Agent` header itself.
 4. Add long-term NOAA wind, heat and coastal datasets; keep them separate from live NWS alerts.
 5. Implement NOAA coastal and historical climate data adapters only after validating dataset coverage, licensing, spatial precision and update cadence.
 6. Add parcel-aware geospatial processing and report modules after source quality is established.
 
-## Safety and product rules
+## Tests\n\nRun the V2 domain tests from this folder with `node --test tests/*.test.cjs`. The suite covers geocoding, FEMA evidence normalization, climate evidence coverage, NWS relay behavior, property confirmation and financial scenarios.\n\n## Safety and product rules
 
 - Missing values remain unavailable or not assessed; they are never converted to zero risk.
 - A point-based flood lookup is not a parcel or building determination.

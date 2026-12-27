@@ -21,5 +21,6 @@ jobs:
         run: |
           node --check fema-worker.js
           node --check api/property-finder/worker.js
+          node --check v2/nws-alerts-worker.js
       - name: Validate Property Finder HTML and inline JavaScript
         run: node scripts/validate-property-finder.mjs

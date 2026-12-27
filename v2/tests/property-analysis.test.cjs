@@ -80,15 +80,19 @@ test("runs FEMA and NWS lookups only after coordinate confirmation", async () =>
       queriedAt: "2026-12-22T00:00:00.000Z",
       coordinates: { lat: 25.7617, lon: -80.1918 }, layer: 28, features: []
     }) };
-    if (String(url).includes("/points/")) return { ok: true, json: async () => ({
-      properties: { forecastZone: "https://api.weather.gov/zones/forecast/FLZ172" }
+    if (String(url).includes("/nws")) return { ok: true, json: async () => ({
+      source: "NOAA National Weather Service API",
+      queriedAt: "2026-12-22T00:00:00.000Z",
+      coordinates: { lat: 25.7617, lon: -80.1918 },
+      forecastZone: "FLZ172",
+      alerts: []
     }) };
     return { ok: true, json: async () => ({ features: [] }) };
   };
   const result = await assessConfirmedPropertyLocation({
     preparedLocation, confirmed: true,
     femaWorkerUrl: "https://example.workers.dev/fema",
-    nwsUserAgent: "CoastalScore test (test@example.com)", fetchImpl
+    nwsWorkerUrl: "https://example.workers.dev/nws", fetchImpl
   });
   assert.equal(result.coordinatesConfirmed, true);
   assert.equal(result.status, "partial");
@@ -96,5 +100,5 @@ test("runs FEMA and NWS lookups only after coordinate confirmation", async () =>
   assert.equal(result.climateEvidence.length, 2);
   assert.equal(result.climateEvidence[0].status, "verified");
   assert.equal(result.climateEvidence[1].status, "verified");
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 2);
 });

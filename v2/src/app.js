@@ -19,15 +19,25 @@ let map = null;
 let marker = null;
 let selectedCoordinates = null;
 
-function refreshFinancials() {
-  const scenario = calculateOperatingScenario({
+function currentFinancialInputs() {
+  return {
     price: byId("price").value,
     monthlyRent: byId("rent").value,
     insurance: byId("insurance").value,
     tax: byId("tax").value,
     maintenance: byId("maintenance").value,
-    vacancyPct: byId("vacancy").value
-  });
+    vacancyPct: byId("vacancy").value,
+    hoaMonthly: byId("hoa").value,
+    managementFeePct: byId("management").value,
+    downPaymentPct: byId("downPayment").value,
+    interestRatePct: byId("interestRate").value,
+    loanTermYears: byId("loanTerm").value,
+    closingCostsPct: byId("closingCosts").value
+  };
+}
+
+function refreshFinancials() {
+  const scenario = calculateOperatingScenario(currentFinancialInputs());
   if (!scenario.ok) {
     byId("gross").textContent = "Not assessed";
     byId("noi").textContent = "Check assumptions";
@@ -35,13 +45,25 @@ function refreshFinancials() {
     byId("stressNoi").textContent = "—";
     byId("stressYield").textContent = "—";
     byId("resilience").textContent = "—";
+    byId("monthlyMortgage").textContent = "—";
+    byId("debtService").textContent = "—";
+    byId("cashInvested").textContent = "—";
+    byId("cashFlow").textContent = "—";
+    byId("cashOnCash").textContent = "—";
+    byId("stressCashFlow").textContent = "—";
     return;
   }
   byId("gross").textContent = money(scenario.grossAnnualRent);
   byId("noi").textContent = money(scenario.netOperatingIncome);
   byId("yield").textContent = `${scenario.noiYieldPct.toFixed(2)}%`;
+  byId("monthlyMortgage").textContent = money(scenario.monthlyMortgagePayment);
+  byId("debtService").textContent = money(scenario.annualDebtService);
+  byId("cashInvested").textContent = money(scenario.cashInvested);
+  byId("cashFlow").textContent = money(scenario.cashFlowAfterDebtService);
+  byId("cashOnCash").textContent = scenario.cashOnCashPct === null ? "—" : `${scenario.cashOnCashPct.toFixed(2)}%`;
   byId("stressNoi").textContent = money(scenario.stress.netOperatingIncome);
   byId("stressYield").textContent = `${scenario.stress.noiYieldPct.toFixed(2)}%`;
+  byId("stressCashFlow").textContent = money(scenario.stress.cashFlowAfterDebtService);
   byId("resilience").textContent = scenario.resilience === "resilient"
     ? "Positive under downside scenario"
     : scenario.resilience === "sensitive"
@@ -198,7 +220,7 @@ async function confirmPropertyLocation() {
       preparedLocation: confirmedLocation,
       confirmed: true,
       femaWorkerUrl: byId("femaWorkerUrl").value.trim(),
-      nwsUserAgent: "CoastalScore/0.1 (contact: configure-before-production)"
+      nwsWorkerUrl: byId("nwsWorkerUrl").value.trim()
     });
     byId("evidencePanel").classList.remove("hidden");
     byId("evidenceState").textContent = result.status;
@@ -258,7 +280,7 @@ function renderSavedScenarios() {
     const heading = document.createElement("strong");
     heading.textContent = item.title;
     const details = document.createElement("small");
-    details.textContent = `NOI: ${money(item.noi)} · Yield: ${item.yieldPct.toFixed(2)}% · Downside NOI: ${money(item.stressNoi)} · Downside yield: ${item.stressYieldPct.toFixed(2)}%`;
+    details.textContent = `NOI: ${money(item.noi)} · Cash flow after debt: ${money(item.cashFlow ?? item.noi)} · Cash-on-cash: ${item.cashOnCashPct == null ? "n/a" : item.cashOnCashPct.toFixed(2) + "%"} · Downside NOI: ${money(item.stressNoi)}`;
     const date = document.createElement("small");
     date.textContent = `Saved: ${new Date(item.savedAt).toLocaleString()}`;
     const remove = document.createElement("button");
@@ -280,14 +302,7 @@ function renderSavedScenarios() {
 }
 
 function saveFinancialScenario() {
-  const scenario = calculateOperatingScenario({
-    price: byId("price").value,
-    monthlyRent: byId("rent").value,
-    insurance: byId("insurance").value,
-    tax: byId("tax").value,
-    maintenance: byId("maintenance").value,
-    vacancyPct: byId("vacancy").value
-  });
+  const scenario = calculateOperatingScenario(currentFinancialInputs());
   if (!scenario.ok) {
     byId("saveStatus").textContent = "Check the financial assumptions before saving.";
     return;
@@ -300,6 +315,11 @@ function saveFinancialScenario() {
     yieldPct: scenario.noiYieldPct,
     stressNoi: scenario.stress.netOperatingIncome,
     stressYieldPct: scenario.stress.noiYieldPct,
+    cashFlow: scenario.cashFlowAfterDebtService,
+    cashOnCashPct: scenario.cashOnCashPct,
+    annualDebtService: scenario.annualDebtService,
+    monthlyMortgagePayment: scenario.monthlyMortgagePayment,
+    cashInvested: scenario.cashInvested,
     savedAt: new Date().toISOString()
   });
   try {
@@ -319,7 +339,7 @@ byId("confirmLocation").addEventListener("click", confirmPropertyLocation);
 byId("cancelLocation").addEventListener("click", cancelLocation);
 byId("saveScenario").addEventListener("click", saveFinancialScenario);
 renderSavedScenarios();
-["price", "rent", "insurance", "tax", "maintenance", "vacancy"].forEach((id) => {
+["price", "rent", "insurance", "tax", "maintenance", "vacancy", "hoa", "management", "downPayment", "interestRate", "loanTerm", "closingCosts"].forEach((id) => {
   byId(id).addEventListener("input", refreshFinancials);
 });
 

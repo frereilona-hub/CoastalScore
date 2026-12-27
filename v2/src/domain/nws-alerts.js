@@ -1,86 +1,67 @@
 /**
- * National Weather Service (NOAA) operational alert adapter.
- *
- * This adapter reports currently active NWS alerts for a point. It is not a
- * historical hurricane climatology dataset and must not be used as a climate
- * risk score. NWS API point metadata is used to discover the forecast zone.
+ * NOAA/National Weather Service active-alert adapter.
+ * Browser requests go through the restricted CoastalScore Worker so the NWS
+ * User-Agent contact can be supplied server-side. Alerts are operational,
+ * not historical climate-risk evidence.
  */
 import { createEvidenceRecord, EvidenceStatus } from "./quality.js";
 
-const NWS_ROOT = "https://api.weather.gov";
-const SOURCE = "NOAA National Weather Service API";
-
-function validCoordinates(latitude, longitude) {
-  const lat = Number(latitude), lon = Number(longitude);
-  if (!Number.isFinite(lat) || lat < -90 || lat > 90 ||
-      !Number.isFinite(lon) || lon < -180 || lon > 180) {
-    throw new Error("Valid decimal latitude and longitude are required");
-  }
-  return { lat, lon };
-}
-
-async function getJson(url, fetchImpl, userAgent) {
-  const response = await fetchImpl(url, {
-    headers: { Accept: "application/geo+json, application/ld+json, application/json",
-      "User-Agent": userAgent }
+function unavailable(reason) {
+  return createEvidenceRecord({
+    metric: "nws_active_hazard_alerts",
+    status: EvidenceStatus.UNAVAILABLE,
+    limitations: [reason, "No hazard score is inferred from missing alert data."]
   });
-  if (!response.ok) throw new Error(`NWS API returned HTTP ${response.status}`);
-  return response.json();
 }
 
 export async function lookupActiveNwsAlerts({
-  latitude, longitude, fetchImpl = fetch,
-  userAgent = "CoastalScore/0.1 (real contact information to be configured)"
+  workerUrl, latitude, longitude, fetchImpl = fetch
 }) {
-  let coordinates;
-  try {
-    coordinates = validCoordinates(latitude, longitude);
-  } catch (error) {
-    return unavailable(error.message);
+  const lat = Number(latitude), lon = Number(longitude);
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90 ||
+      !Number.isFinite(lon) || lon < -180 || lon > 180) {
+    return unavailable("Valid decimal latitude and longitude are required.");
   }
-
+  if (!String(workerUrl || "").trim()) {
+    return unavailable("NWS Worker URL is not configured.");
+  }
   try {
-    const pointUrl = `${NWS_ROOT}/points/${coordinates.lat},${coordinates.lon}`;
-    const point = await getJson(pointUrl, fetchImpl, userAgent);
-    const zoneUrl = point?.properties?.forecastZone;
-    if (!zoneUrl || typeof zoneUrl !== "string") {
-      return unavailable("NWS point response did not include a forecast zone.");
-    }
-
-    const zoneId = zoneUrl.split("/").filter(Boolean).pop();
-    if (!zoneId) return unavailable("NWS forecast zone identifier is missing.");
-
-    const alertsUrl = new URL(`${NWS_ROOT}/alerts/active`);
-    alertsUrl.searchParams.set("zone", zoneId);
-    const alertData = await getJson(alertsUrl.toString(), fetchImpl, userAgent);
-    const features = Array.isArray(alertData?.features) ? alertData.features : [];
-    const alerts = features.map((feature) => {
-      const p = feature?.properties || {};
-      return {
-        id: feature.id || p.id || null,
-        event: p.event || null,
-        severity: p.severity || null,
-        certainty: p.certainty || null,
-        urgency: p.urgency || null,
-        headline: p.headline || null,
-        description: p.description || null,
-        effective: p.effective || null,
-        expires: p.expires || null,
-        senderName: p.senderName || null
-      };
+    const url = new URL(String(workerUrl).trim());
+    if (url.protocol !== "https:") return unavailable("NWS Worker URL must use HTTPS.");
+    url.searchParams.set("lat", String(lat));
+    url.searchParams.set("lon", String(lon));
+    const response = await fetchImpl(url.toString(), {
+      headers: { Accept: "application/json" }
     });
-
+    if (!response.ok) return unavailable("NWS Worker returned HTTP " + response.status + ".");
+    const payload = await response.json();
+    if (payload?.error) return unavailable(payload.error);
+    if (payload?.source !== "NOAA National Weather Service API" ||
+        !payload.queriedAt || typeof payload.forecastZone !== "string" ||
+        !Array.isArray(payload.alerts)) {
+      return unavailable("NWS Worker response did not match the expected data contract.");
+    }
+    const alertsUrl = new URL("https://api.weather.gov/alerts/active");
+    alertsUrl.searchParams.set("zone", payload.forecastZone);
     return createEvidenceRecord({
       metric: "nws_active_hazard_alerts",
-      value: { zoneId, count: alerts.length, alerts },
+      value: {
+        zoneId: payload.forecastZone,
+        count: payload.alerts.length,
+        alerts: payload.alerts
+      },
       unit: "active alerts in NWS forecast zone",
       status: EvidenceStatus.VERIFIED,
-      source: SOURCE,
+      source: "NOAA National Weather Service API",
       sourceUrl: alertsUrl.toString(),
-      observedAt: new Date().toISOString(),
+      observedAt: payload.queriedAt,
       collectedAt: new Date().toISOString(),
-      geography: { latitude: coordinates.lat, longitude: coordinates.lon, forecastZone: zoneId },
-      method: "NWS point metadata followed by active alerts query for the returned forecast zone",
+      geography: {
+        latitude: Number(payload.coordinates?.lat ?? lat),
+        longitude: Number(payload.coordinates?.lon ?? lon),
+        forecastZone: payload.forecastZone
+      },
+      method: "NWS point metadata followed by active alerts query through a restricted server-side relay",
       limitations: [
         "Operational alerts are time-sensitive and are not a historical climate-risk measure.",
         "Alerts apply to the NWS forecast zone, not necessarily to the exact parcel or building.",
@@ -91,12 +72,4 @@ export async function lookupActiveNwsAlerts({
   } catch (error) {
     return unavailable(error?.message || "NWS alert lookup failed.");
   }
-}
-
-function unavailable(reason) {
-  return createEvidenceRecord({
-    metric: "nws_active_hazard_alerts",
-    status: EvidenceStatus.UNAVAILABLE,
-    limitations: [reason, "No hazard score is inferred from missing alert data."]
-  });
 }

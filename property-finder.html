@@ -107,7 +107,7 @@ button.addEventListener("click", async () => {
   if(root.nodeType===Node.ELEMENT_NODE) ["placeholder","aria-label","title"].forEach(a=>{if(root.hasAttribute(a)){const original=root.getAttribute("data-original-"+a)||root.getAttribute(a);if(!root.hasAttribute("data-original-"+a))root.setAttribute("data-original-"+a,original);root.setAttribute(a,lang==="en"?(translations[original]||original):original);}});
  }
  function apply(next){lang=next;document.documentElement.lang=lang;walk(document.body);document.querySelectorAll(".language-switch button").forEach(b=>b.classList.toggle("active",b.id===(lang==="fr"?"langFR":"langEN")));}
- const observer=new MutationObserver(rs=>rs.forEach(r=>{r.addedNodes.forEach(n=>{if(n.nodeType===Node.TEXT_NODE)translate(n);else if(n.nodeType===Node.ELEMENT_NODE)walk(n);});if(r.type==="characterData")translate(r.target);}));
+ const observer=new MutationObserver(rs=>{observer.disconnect();rs.forEach(r=>{r.addedNodes.forEach(n=>{if(n.nodeType===Node.TEXT_NODE)translate(n);else if(n.nodeType===Node.ELEMENT_NODE)walk(n);});if(r.type==="characterData")translate(r.target);});observer.observe(document.body,{subtree:true,childList:true,characterData:true});});
  observer.observe(document.body,{subtree:true,childList:true,characterData:true});
  document.getElementById("langFR").addEventListener("click",()=>apply("fr"));document.getElementById("langEN").addEventListener("click",()=>apply("en"));
  try{if(localStorage.getItem("coastalscore-finder-language")==="en")apply("en")}catch(e){}

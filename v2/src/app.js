@@ -1,6 +1,7 @@
 import { calculateOperatingScenario } from "./domain/financial.js";
 import { createEvidenceRecord, EvidenceStatus } from "./domain/quality.js";
 import { preparePropertyLocation, assessConfirmedPropertyLocation } from "./domain/property-analysis.js";
+import { calculateFinancialRiskScore, assessFloodScreening } from "./domain/scores.js";
 
 const byId = (id) => document.getElementById(id);
 const money = (value) => new Intl.NumberFormat("en-US", {
@@ -91,6 +92,9 @@ function refreshFinancials() {
     byId("breakEvenOperatingRent").textContent = "—";
     byId("rentAboveBreakEven").textContent = "—";
     byId("stressCashFlow").textContent = "—";
+    byId("financialRiskScore").textContent = "—";
+    byId("financialRiskLabel").textContent = "Complete assumptions to calculate";
+    byId("financialRiskDrivers").textContent = "No score until the financial inputs are valid.";
     return;
   }
   byId("gross").textContent = money(scenario.grossAnnualRent);
@@ -112,6 +116,10 @@ function refreshFinancials() {
     : scenario.resilience === "sensitive"
       ? "Sensitive to downside scenario"
       : "Negative under base scenario";
+  const financialRisk = calculateFinancialRiskScore(scenario);
+  byId("financialRiskScore").textContent = String(financialRisk.score);
+  byId("financialRiskLabel").textContent = financialRisk.label;
+  byId("financialRiskDrivers").textContent = financialRisk.drivers.join(" · ");
 }
 
 function showLocationError(message) {
@@ -268,6 +276,13 @@ async function confirmPropertyLocation() {
     byId("evidencePanel").classList.remove("hidden");
     byId("evidenceState").textContent = result.status;
     renderEvidence(result.climateEvidence);
+    const floodScreen = assessFloodScreening(result.climateEvidence.find(item => item.metric === "fema_nfhl_point_lookup"));
+    byId("floodScreenScore").textContent = floodScreen.score === null ? "—" : String(floodScreen.score);
+    byId("floodScreenLabel").textContent = floodScreen.label;
+    byId("floodScreenDetail").textContent = floodScreen.explanation;
+    const usableSources = result.climateEvidence.filter(item => ["verified", "estimated", "user_input"].includes(item.status)).length;
+    byId("dataConfidence").textContent = usableSources + " / " + result.climateEvidence.length;
+    byId("dataConfidenceDetail").textContent = "Usable source results for this screening; not a statistical confidence percentage.";
     byId("locationState").textContent = "Location confirmed";
     byId("addressStatus").textContent =
       "Location confirmed. Review each source, its date and limitations below; no composite climate score is calculated.";

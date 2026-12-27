@@ -19,6 +19,43 @@ let map = null;
 let marker = null;
 let selectedCoordinates = null;
 
+// The legacy CoastalScore workspace already used this FEMA relay. Keep it as a
+// prefilled pilot endpoint, but always show the real lookup result as authoritative.
+const DEFAULT_FEMA_WORKER_URL = "https://coastalscore-fema.frereilona.workers.dev/";
+const CONNECTION_SETTINGS_KEY = "coastalscore-v2-data-connections";
+
+function initializeDataConnections() {
+  let saved = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(CONNECTION_SETTINGS_KEY) || "{}");
+  } catch {
+    saved = {};
+  }
+  byId("censusProxyUrl").value = typeof saved.censusProxyUrl === "string" ? saved.censusProxyUrl : "";
+  byId("femaWorkerUrl").value = typeof saved.femaWorkerUrl === "string"
+    ? saved.femaWorkerUrl
+    : DEFAULT_FEMA_WORKER_URL;
+  byId("nwsWorkerUrl").value = typeof saved.nwsWorkerUrl === "string" ? saved.nwsWorkerUrl : "";
+
+  ["censusProxyUrl", "femaWorkerUrl", "nwsWorkerUrl"].forEach((id) => {
+    byId(id).addEventListener("change", saveDataConnections);
+    byId(id).addEventListener("blur", saveDataConnections);
+  });
+}
+
+function saveDataConnections() {
+  const settings = {
+    censusProxyUrl: byId("censusProxyUrl").value.trim(),
+    femaWorkerUrl: byId("femaWorkerUrl").value.trim(),
+    nwsWorkerUrl: byId("nwsWorkerUrl").value.trim()
+  };
+  try {
+    localStorage.setItem(CONNECTION_SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // The app remains usable for the current session when browser storage is blocked.
+  }
+}
+
 function currentFinancialInputs() {
   return {
     price: byId("price").value,
@@ -337,6 +374,7 @@ function saveFinancialScenario() {
   }
 }
 
+initializeDataConnections();
 byId("analyze").addEventListener("click", createPropertyDraft);
 byId("address").addEventListener("keydown", (event) => {
   if (event.key === "Enter") createPropertyDraft();

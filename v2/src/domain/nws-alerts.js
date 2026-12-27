@@ -30,11 +30,14 @@ async function getJson(url, fetchImpl, userAgent) {
 
 export async function lookupActiveNwsAlerts({
   latitude, longitude, fetchImpl = fetch,
-  userAgent = "CoastalScore/0.1 (real contact information to be configured)"
+  userAgent = ""
 }) {
   let coordinates;
   try {
     coordinates = validCoordinates(latitude, longitude);
+    if (!userAgent || /configure-before-production|real contact information to be configured/i.test(userAgent)) {
+      return unavailable("Configure a real project contact in the NWS User-Agent before requesting live alerts.");
+    }
   } catch (error) {
     return unavailable(error.message);
   }

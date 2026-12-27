@@ -37,7 +37,8 @@ export function calculateOperatingScenario(input = {}) {
   const effectiveRent = grossAnnualRent * (1 - values.vacancyPct / 100);
   const managementExpense = effectiveRent * values.managementFeePct / 100;
   const hoaAnnual = values.hoaMonthly * 12;
-  const operatingExpenses = values.insurance + values.tax + values.maintenance + hoaAnnual + managementExpense;
+  const fixedOperatingExpenses = values.insurance + values.tax + values.maintenance + hoaAnnual;
+  const operatingExpenses = fixedOperatingExpenses + managementExpense;
   const netOperatingIncome = effectiveRent - operatingExpenses;
 
   const loanAmount = values.price * (1 - values.downPaymentPct / 100);
@@ -54,6 +55,14 @@ export function calculateOperatingScenario(input = {}) {
   const noiYieldPct = netOperatingIncome / values.price * 100;
   const cashOnCashPct = cashInvested > 0 ? cashFlowAfterDebtService / cashInvested * 100 : null;
 
+  // Rent needed to cover fixed operating costs, then fixed costs plus debt.
+  // Management fees are variable with collected rent, as is vacancy loss.
+  const rentContributionFactor = 12 * (1 - values.vacancyPct / 100) * (1 - values.managementFeePct / 100);
+  const breakEvenOperatingRentMonthly = rentContributionFactor > 0
+    ? fixedOperatingExpenses / rentContributionFactor : null;
+  const breakEvenRentMonthly = rentContributionFactor > 0
+    ? (fixedOperatingExpenses + annualDebtService) / rentContributionFactor : null;
+
   const stressEffectiveRent = grossAnnualRent * 0.9 * (1 - Math.min(100, values.vacancyPct + 5) / 100);
   const stressManagementExpense = stressEffectiveRent * values.managementFeePct / 100;
   const stressOperatingExpenses = values.insurance * 1.25 + values.tax * 1.15 +
@@ -63,9 +72,11 @@ export function calculateOperatingScenario(input = {}) {
 
   return {
     ok: true, grossAnnualRent, effectiveRent, managementExpense, hoaAnnual,
-    operatingExpenses, netOperatingIncome, noiYieldPct, loanAmount,
+    fixedOperatingExpenses, operatingExpenses, netOperatingIncome, noiYieldPct, loanAmount,
     downPaymentAmount, closingCostsAmount, cashInvested, monthlyMortgagePayment,
     annualDebtService, cashFlowAfterDebtService, cashOnCashPct,
+    breakEvenOperatingRentMonthly, breakEvenRentMonthly,
+    rentAboveBreakEvenMonthly: breakEvenRentMonthly === null ? null : values.monthlyRent - breakEvenRentMonthly,
     stress: {
       effectiveRent: stressEffectiveRent, operatingExpenses: stressOperatingExpenses,
       netOperatingIncome: stressNOI, noiYieldPct: stressNOI / values.price * 100,

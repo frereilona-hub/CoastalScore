@@ -1,36 +1,51 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 
-const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-const inlineScripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
-  .map((match) => match[1])
-  .filter((source) => source.trim());
+function validateHtml(path) {
+  const html = readFileSync(path, "utf8");
+  const inlineScripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)]
+    .map((match) => match[1])
+    .filter((source) => source.trim());
 
-if (inlineScripts.length === 0) {
-  throw new Error("No inline JavaScript found in index.html");
-}
-
-for (const [index, source] of inlineScripts.entries()) {
-  try {
-    new Function(source);
-  } catch (error) {
-    throw new Error("Inline script " + (index + 1) + " has a syntax error: " + error.message);
+  if (inlineScripts.length === 0) throw new Error("No inline JavaScript found in " + path);
+  for (const [index, source] of inlineScripts.entries()) {
+    try { new Function(source); }
+    catch (error) { throw new Error(path + " inline script " + (index + 1) + " has a syntax error: " + error.message); }
   }
+
+  const ids = [...html.matchAll(/\\bid=["']([^"']+)["']/g)].map((match) => match[1]);
+  const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
+  if (duplicates.length) throw new Error(path + " has duplicate HTML id(s): " + [...new Set(duplicates)].join(", "));
+
+  const references = inlineScripts.flatMap((source) =>
+    [...source.matchAll(/getElementById\\(['"]([^'"]+)['"]\\)/g)].map((match) => match[1])
+  );
+  const missing = [...new Set(references.filter((id) => !ids.includes(id)))];
+  if (missing.length) throw new Error(path + " references missing DOM id(s): " + missing.join(", "));
+  return { html, ids };
 }
 
-const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map((match) => match[1]);
-const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
-if (duplicates.length) {
-  throw new Error("Duplicate HTML id(s): " + [...new Set(duplicates)].join(", "));
+const root = validateHtml("index.html");
+const v2 = validateHtml("v2/index.html");
+const app = readFileSync("v2/src/app.js", "utf8");
+const appIds = [...app.matchAll(/byId\\(['"]([^'"]+)['"]\\)/g)].map((match) => match[1]);
+const missingAppIds = [...new Set(appIds.filter((id) => !v2.ids.includes(id)))];
+if (missingAppIds.length) throw new Error("V2 app references missing DOM id(s): " + missingAppIds.join(", "));
+
+for (const feature of ["createPropertyDraft", "confirmPropertyLocation", "refreshFinancials", "saveFinancialScenario"]) {
+  if (!app.includes(feature)) throw new Error("V2 app feature is missing: " + feature);
+}
+for (const file of [
+  "v2/src/domain/financial.js",
+  "v2/src/domain/quality.js",
+  "v2/src/domain/property-analysis.js",
+  "v2/src/domain/fema.js",
+  "v2/src/domain/nws-alerts.js",
+  "v2/nws-alerts-worker.js"
+]) {
+  if (!existsSync(file)) throw new Error("Required V2 module is missing: " + file);
 }
 
-const references = [...html.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)].map((match) => match[1]);
-const missing = [...new Set(references.filter((id) => !ids.includes(id)))];
-if (missing.length) {
-  throw new Error("Missing DOM element id(s): " + missing.join(", "));
-}
-
-for (const feature of ["loadDemoAddress", "loadDemoFinancialScenario", "requestFemaProxy", "saveCurrentProperty"]) {
-  if (!html.includes(feature)) throw new Error("Expected feature is missing: " + feature);
-}
-
-console.log("CoastalScore validation passed: " + inlineScripts.length + " inline script(s), " + ids.length + " unique element id(s), and all literal DOM references resolved.");
+console.log(
+  "CoastalScore validation passed: root and V2 HTML, inline scripts, unique IDs, " +
+  appIds.length + " V2 DOM references and required product modules."
+);

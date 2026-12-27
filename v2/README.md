@@ -37,7 +37,11 @@ Serve the repository root with any static HTTP server, then open `/v2/`. ES modu
 5. Implement NOAA coastal and historical climate data adapters only after validating dataset coverage, licensing, spatial precision and update cadence.
 6. Add parcel-aware geospatial processing and report modules after source quality is established.
 
-## Tests\n\nRun the V2 domain tests from this folder with `node --test tests/*.test.cjs`. The suite covers geocoding, FEMA evidence normalization, climate evidence coverage, NWS relay behavior, property confirmation and financial scenarios.\n\n## Safety and product rules
+## Tests
+
+Run the V2 domain tests from this folder with `node --test tests/*.test.cjs`. The suite covers geocoding, FEMA evidence normalization, climate evidence coverage, NWS relay behavior, property confirmation and financial scenarios.
+
+## Safety and product rules
 
 - Missing values remain unavailable or not assessed; they are never converted to zero risk.
 - A point-based flood lookup is not a parcel or building determination.

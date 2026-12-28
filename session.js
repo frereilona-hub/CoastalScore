@@ -1,5 +1,6 @@
 // Sign-in and subscription part of "My account". It appears only where the server exists and says that accounts are open.
 import { t } from "./page-language.js";
+import { showReviews } from "./reviews.js";
 import { make } from "./v2/src/client-shared.js";
 
 const byId = (id) => document.getElementById(id);
@@ -190,6 +191,7 @@ export function render() {
   if (state.user) byId("subscriptionContent").replaceChildren(...subscription());
   if (!state.user) byId("subscriptionContent").replaceChildren(make("p", "", t("Connectez-vous pour choisir ou gérer un abonnement.", "Sign in to choose or manage a plan.")));
   if (focused && byId(focused)) byId(focused).focus();
+  showReviews(state.user);
 }
 
 const loadPrices = async () => { prices = state.sales ? (await call("offer")).plans : {}; };

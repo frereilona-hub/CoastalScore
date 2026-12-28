@@ -7,6 +7,7 @@ import fema from "../fema-worker.js";
 import { createDatabase } from "./database.js";
 import { codeMessage } from "./messages.js";
 import { levelNeeded, levelOf, planFor, trialDays, trialEnd } from "./access.js";
+import { readDecision, readReview } from "./reviews.js";
 import { PLANS, isPaying, planPrices, priceOnSale, readEvent, stripe, stopCheckouts, syncCustomer } from "./billing.js";
 
 const MINUTE = 60_000, DAY = 24 * 60 * MINUTE;
@@ -196,9 +197,33 @@ async function newsletter(request, db, now) {
 
 /** For the owner of the site: how many accounts, and the emails of those who asked for the newsletter. No other email is given. */
 async function subscribers(request, env, db, now) {
-  const user = await signedIn(request, db, now);
-  if (!isOwner(user, env)) throw new Refusal(403, "owner_only");
+  await ownerOnly(request, env, db, now);
   return json({ total: await db.countUsers(), newsletter: await db.newsletter() });
+}
+
+async function saveReview(request, env, db, now) {
+  const user = await signedIn(request, db, now), review = readReview(await readBody(request));
+  if (isOwner(user, env)) throw new Refusal(403, "own_site"); // nobody reviews their own site
+  if (!review) throw new Refusal(400, "bad_review");
+  await limit(db, "review:" + user.id, 10, DAY, now);
+  return json({ review: await db.reviews.save(user.id, review, now) });
+}
+
+async function removeReview(request, db, now) {
+  await db.reviews.remove((await signedIn(request, db, now)).id);
+  return json({ removed: true });
+}
+
+async function ownerOnly(request, env, db, now) {
+  if (!isOwner(await signedIn(request, db, now), env)) throw new Refusal(403, "owner_only");
+}
+
+async function decideReview(request, env, db, now) {
+  await ownerOnly(request, env, db, now);
+  const decision = readDecision(await readBody(request));
+  if (!decision) throw new Refusal(400, "bad_choice");
+  if (!await db.reviews.decide(decision)) throw new Refusal(409, "review_changed");
+  return json({ decided: true });
 }
 
 async function logout(request, db) {
@@ -235,6 +260,12 @@ export async function handleApi(request, env, now = Date.now()) {
       case "POST login": return await login(request, env, db, now);
       case "POST verify": return await verify(request, env, db, now);
       case "POST newsletter": return await newsletter(request, db, now);
+      case "GET reviews": return json(await db.reviews.shown());
+      case "GET my-review": return json({ review: await db.reviews.mine((await signedIn(request, db, now)).id) });
+      case "POST review": return await saveReview(request, env, db, now);
+      case "POST remove-review": return await removeReview(request, db, now);
+      case "GET reviews-waiting": await ownerOnly(request, env, db, now); return json({ reviews: await db.reviews.waiting() });
+      case "POST review-decision": return await decideReview(request, env, db, now);
       case "GET subscribers": return await subscribers(request, env, db, now);
       case "POST refresh": return await refresh(request, env, db, now);
       case "POST checkout": return await checkout(request, env, db, now, origin);
@@ -250,7 +281,25 @@ export async function handleApi(request, env, now = Date.now()) {
 }
 
 /** The files of the site. Those of a tool are given only to visitors whose plan includes it. */
+/** Safari only plays a video that can be sent in parts, which the file service does not do. */
+async function sendVideo(request, env) {
+  const asked = request.headers.get("Range"), whole = new Headers(request.headers);
+  whole.delete("Range");
+  const file = await env.ASSETS.fetch(new Request(request, { headers: whole })), headers = new Headers(file.headers);
+  if (file.status !== 200) return file;
+  headers.set("Accept-Ranges", "bytes");
+  const [, first, last] = /^bytes=(\d*)-(\d*)$/.exec(asked || "") || [];
+  if (request.method !== "GET" || (!first && !last)) return new Response(file.body, { status: 200, headers });
+  const bytes = await file.arrayBuffer(), size = bytes.byteLength;
+  const start = first ? Number(first) : Math.max(0, size - Number(last)), end = first && last ? Math.min(Number(last), size - 1) : size - 1;
+  headers.delete("Content-Length");
+  if (start > end) { headers.set("Content-Range", `bytes */${size}`); return new Response(null, { status: 416, headers }); }
+  headers.set("Content-Range", `bytes ${start}-${end}/${size}`);
+  return new Response(bytes.slice(start, end + 1), { status: 206, headers });
+}
+
 export async function handleFile(request, env, now = Date.now()) {
+  if (/^\/videos\/[\w-]+\.mp4$/.test(new URL(request.url).pathname)) return sendVideo(request, env);
   if (!accountsOpen(env)) return env.ASSETS.fetch(request);
   const { pathname, search, origin } = new URL(request.url), refuse = (status) => new Response(null, { status, headers: { "Cache-Control": "no-store" } });
   // No file of the site has such a path: it could only serve to go around the check below.

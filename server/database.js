@@ -1,10 +1,14 @@
 // Everything kept about an account. No password, card number, address searched or saved property.
+import { reviewStore } from "./reviews.js";
+
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL, terms_at INTEGER,
     customer TEXT UNIQUE, plan TEXT, status TEXT, period_end INTEGER, ending INTEGER NOT NULL DEFAULT 0)`,
   // What the person accepted when creating the account, and the start of the free trial.
   `CREATE TABLE IF NOT EXISTS signups (user_id TEXT PRIMARY KEY, terms_version TEXT NOT NULL, accepted_at INTEGER NOT NULL,
     newsletter INTEGER NOT NULL DEFAULT 0, newsletter_at INTEGER, trial_at INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS reviews (id TEXT NOT NULL UNIQUE, user_id TEXT PRIMARY KEY, stars INTEGER NOT NULL, text TEXT NOT NULL, name TEXT NOT NULL,
+    role TEXT NOT NULL, status TEXT NOT NULL, reason TEXT, written_at INTEGER NOT NULL)`,
   "CREATE TABLE IF NOT EXISTS codes (email TEXT PRIMARY KEY, hash TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, expires_at INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL)",
   "CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id)",
@@ -20,6 +24,7 @@ export async function createDatabase(d1) {
   }
   const ask = (sql, ...values) => d1.prepare(sql).bind(...values);
   return {
+    reviews: reviewStore(ask),
     async countTry(key, now, period) {
       const row = await ask(`INSERT INTO tries (key, count, ends_at) VALUES (?1, 1, ?3) ON CONFLICT (key) DO UPDATE SET
         count = CASE WHEN ends_at <= ?2 THEN 1 ELSE count + 1 END, ends_at = CASE WHEN ends_at <= ?2 THEN ?3 ELSE ends_at END RETURNING count`, key, now, now + period).first();
@@ -55,7 +60,7 @@ export async function createDatabase(d1) {
     saveAcceptance: (id, now) => ask("UPDATE users SET terms_at = ?2 WHERE id = ?1", id, now).run(),
     saveSubscription: (customer, { plan, status, periodEnd, ending }) =>
       ask("UPDATE users SET plan = ?2, status = ?3, period_end = ?4, ending = ?5 WHERE customer = ?1", customer, plan, status, periodEnd, ending ? 1 : 0).run(),
-    removeUser: (id, email) => d1.batch([ask("DELETE FROM sessions WHERE user_id = ?1", id), ask("DELETE FROM codes WHERE email = ?1", email), ask("DELETE FROM signups WHERE user_id = ?1", id), ask("DELETE FROM users WHERE id = ?1", id)]),
+    removeUser: (id, email) => d1.batch([ask("DELETE FROM sessions WHERE user_id = ?1", id), ask("DELETE FROM codes WHERE email = ?1", email), ask("DELETE FROM signups WHERE user_id = ?1", id), ask("DELETE FROM reviews WHERE user_id = ?1", id), ask("DELETE FROM users WHERE id = ?1", id)]),
     clean: (now) => d1.batch(["sessions", "codes"].map((table) => ask(`DELETE FROM ${table} WHERE expires_at <= ?1`, now)).concat(ask("DELETE FROM tries WHERE ends_at <= ?1", now)))
   };
 }

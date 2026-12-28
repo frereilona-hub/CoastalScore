@@ -160,6 +160,7 @@ test("deletes an account only after the payments are stopped", async (t) => {
   await signIn();
   await ask("checkout", { plan: "agent", accepted: true });
   stripe.add("past_due");
+  assert.equal((await ask("review", { stars: 4, text: "Clair et rapide.", name: "Marie", role: "buyer", agree: true })).review.status, "waiting");
   assert.equal((await ask("delete-account", {})).error, "not_confirmed");
   t.mock.method(console, "error", () => {});
   const works = globalThis.fetch;
@@ -169,7 +170,7 @@ test("deletes an account only after the payments are stopped", async (t) => {
   globalThis.fetch = works;
   assert.equal((await ask("delete-account", { confirm: true })).removed, true);
   assert.deepEqual([stripe.subscriptions[0].status, stripe.open.length], ["canceled", 0]);
-  assert.deepEqual(["users", "signups", "sessions", "codes"].map((table) => sqlite.prepare(`SELECT count(*) AS n FROM ${table}`).get().n), [0, 0, 0, 0]);
+  assert.deepEqual(["users", "signups", "sessions", "codes", "reviews"].map((table) => sqlite.prepare(`SELECT count(*) AS n FROM ${table}`).get().n), [0, 0, 0, 0, 0]);
 });
 
 test("shows the prices that Stripe charges", async (t) => {
@@ -289,4 +290,46 @@ test("gives each account one free trial, which starts once sales are open", asyn
   assert.equal(await open("/v2/", start + 8 * DAY), "/account.html?need=discovery#subscription");
   site.env.STRIPE_PRICE_DISCOVERY = undefined;
   assert.equal(await at(start + 8 * DAY), 1);
+});
+
+test("publishes a review only after the owner has read that very text, bad scores included", async () => {
+  const site = setup({ OWNER_EMAIL: "patron@exemple.com" }), good = { stars: 1, text: "  La carte est\nlente. ", name: "Paul", role: "agent", agree: true };
+  assert.equal((await site.ask("review", good)).error, "signed_out");
+  await site.signIn("paul@exemple.com");
+  const paul = site.jar();
+  for (const bad of [{ stars: 0 }, { stars: 4.5 }, { stars: "5" }, { text: "court" }, { text: "x".repeat(601) }, { name: " " }, { role: "owner" }, { agree: false }]) assert.equal((await site.ask("review", { ...good, ...bad })).error, "bad_review", JSON.stringify(bad));
+  assert.deepEqual((await site.ask("review", good)).review, { stars: 1, text: "La carte est lente.", name: "Paul", role: "agent", status: "waiting" });
+  assert.equal((await site.ask("reviews")).count, 0);
+  assert.equal((await site.ask("reviews-waiting")).error, "owner_only");
+  await site.signIn("patron@exemple.com");
+  const owner = site.jar();
+  assert.equal((await site.ask("review", good)).error, "own_site");
+  const { reviews: [first] } = await site.ask("reviews-waiting");
+  assert.ok(!JSON.stringify(first).includes("paul@"), "the owner does not see whose account it is");
+  assert.equal((await site.ask("review-decision", { id: first.id, show: false })).error, "bad_choice");
+  assert.equal((await site.ask("review-decision", { id: first.id, show: false, reason: "low score" })).error, "bad_choice");
+  site.use(paul);
+  assert.equal((await site.ask("review-decision", { id: first.id, show: true })).error, "owner_only");
+  await site.ask("review", { ...good, text: "La carte est lente mais utile." });
+  site.use(owner);
+  assert.equal((await site.ask("review-decision", { id: first.id, show: true })).error, "review_changed");
+  const { reviews: [second] } = await site.ask("reviews-waiting");
+  assert.equal((await site.ask("review-decision", { id: second.id, show: true })).decided, true);
+  site.forget();
+  const { count, average, reviews } = await site.ask("reviews");
+  assert.deepEqual([count, average, reviews], [1, 1, [{ stars: 1, text: "La carte est lente mais utile.", name: "Paul", role: "agent", date: NOW }]]);
+  site.use(paul);
+  assert.equal((await site.ask("my-review")).review.status, "shown");
+  await site.ask("remove-review", {});
+  assert.equal((await site.ask("reviews")).count, 0);
+});
+
+test("sends a video in parts, as Safari asks", async () => {
+  const ASSETS = { fetch: async (request) => { assert.equal(request.headers.get("Range"), null); return new Response("0123456789", { headers: { "Content-Type": "video/mp4" } }); } };
+  const ask = async (range) => { const answer = await handleFile(new Request("https://coastalscore.test/videos/film.mp4", { headers: range ? { Range: range } : {} }), { ASSETS }); return [answer.status, answer.headers.get("Content-Range"), await answer.text()]; };
+  assert.deepEqual(await ask(), [200, null, "0123456789"]);
+  assert.deepEqual(await ask("bytes=0-1"), [206, "bytes 0-1/10", "01"]);
+  assert.deepEqual(await ask("bytes=7-"), [206, "bytes 7-9/10", "789"]);
+  assert.deepEqual(await ask("bytes=-3"), [206, "bytes 7-9/10", "789"]);
+  assert.deepEqual(await ask("bytes=10-"), [416, "bytes */10", ""]);
 });

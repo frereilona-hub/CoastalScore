@@ -7,7 +7,7 @@ import { createEvidenceRecord, EvidenceStatus } from "./domain/quality.js";
 import { lookupFemaPoint } from "./domain/fema.js";
 import { addParcelZones } from "./domain/parcel-flood.js";
 import { findParcelPin } from "./domain/parcel-pin.js";
-import { preparePropertyLocation, assessConfirmedPropertyLocation } from "./domain/property-analysis.js";
+import { preparePropertyLocation, pinnedLocation, assessConfirmedPropertyLocation } from "./domain/property-analysis.js";
 import { calculateFinancialRiskScore, assessFloodScreening } from "./domain/scores.js";
 import { loadNeighborhoodSnapshot } from "./domain/neighborhood.js";
 import { loadPropertyRecord, officialRecordUrl, splitUnit, findUnit } from "./domain/property-record.js";
@@ -215,6 +215,7 @@ let confirmedPlace = null; // coordinates and parcel outline of the results on s
 // Fields the user typed in are never overwritten by public data.
 const editedByUser = new Set();
 let analyzedAddress = "";
+let knownPin = null; // spot clicked on the parcel map, for that address only
 let savedLookup = null;
 let coastalPending = false;
 let figuresChanged = false; // since the last save
@@ -569,7 +570,7 @@ async function createPropertyDraft() {
   try {
     const parts = splitUnit(address);
     requestedUnit = parts.unit;
-    const located = await preparePropertyLocation({
+    const located = knownPin?.address === address ? pinnedLocation(knownPin) : await preparePropertyLocation({
       address: parts.address, censusProxyUrl: proxyUrl, censusLookup: fetchCensusJsonp,
       refineLocation: async (geocode) => await refineBrowardLocation(geocode, fetchWithRetry) || await refinePalmBeachLocation(geocode, fetchWithRetry) || refineMiamiDadeLocation(geocode, fetchWithRetry),
       parcelLookup: (geocode) => findParcelPin(geocode, fetchWithRetry)
@@ -1067,8 +1068,11 @@ refreshFinancials();
 
 // Other CoastalScore pages open this one with ?address=…
 const requestedAddress = new URLSearchParams(location.search).get("address");
+const requestedPin = String(new URLSearchParams(location.search).get("pin") || "").match(/^(\d{2}\.\d+),(-\d{2}\.\d+)$/);
 if (requestedAddress) {
   byId("address").value = requestedAddress.slice(0, 300);
+  // The parcel map already knows the exact spot: no need to look the address up again.
+  if (requestedPin) knownPin = { address: byId("address").value.trim(), latitude: Number(requestedPin[1]), longitude: Number(requestedPin[2]) };
   createPropertyDraft();
 }
 console.info("CoastalScore V2 shell loaded", { evidenceIndicators: initialEvidence.length });

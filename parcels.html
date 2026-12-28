@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CoastalScore · Parcellaire</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="./site.css">
+</head>
+<body class="inner">
+<header class="hero"><img class="scene" src="./coast.svg" alt=""><div class="wrap"><div class="top"><a class="brand" href="./">CoastalScore</a>
+<nav class="nav" aria-label="Menu"><a href="./v2/" data-en="Analyze">Analyser</a><a href="./property-finder.html" data-en="Listings">Annonces</a><a href="./parcels.html" class="active" aria-current="page" data-en="Parcels">Parcellaire</a><a href="./#compare" data-en="Compare">Comparer</a><a href="./#investment" class="wide-only" data-en="Simulations">Simulations</a><a href="./#methodology" class="wide-only" data-en="Method">Méthode</a></nav>
+<div class="switch language-switch" role="group" aria-label="Language"><button type="button" id="langEN">EN</button><button type="button" id="langFR" class="active">FR</button></div></div></div></header>
+<main class="wrap content">
+<h1 class="h-title" data-en="Find a property’s exact address">Trouver l’adresse exacte d’un bien</h1>
+<p class="sub" data-en="Go to the street or the neighborhood, then click the lot. The official address appears below the map.">Allez dans la rue ou le quartier, puis cliquez sur le terrain. L’adresse officielle s’affiche sous la carte.</p>
+<form class="listing-search parcel-search" id="placeSearch"><input id="place" type="search" required maxlength="200" aria-label="Rue, quartier, ville ou code postal" placeholder="Rue, quartier, ville ou code postal" data-en-label="Street, neighborhood, city or ZIP code"><button class="btn primary" data-en="Go there">Aller là</button><button class="btn" type="button" id="locate" data-en="My location">Ma position</button></form>
+<p class="map-status" id="mapStatus" role="status" aria-live="polite"></p>
+<div id="parcelMap" role="application" aria-label="Carte des parcelles" data-en-label="Parcel map"></div>
+<section class="panel parcel-result" id="parcelResult" aria-live="polite" hidden></section>
+<p class="hint" data-en="Outlines and addresses: Florida Department of Revenue, Miami-Dade, Broward and Palm Beach counties. They are for tax purposes and do not replace a survey. Owner names are not requested.">Contours et adresses : Florida Department of Revenue, comtés de Miami-Dade, de Broward et de Palm Beach. Ils servent à l’impôt et ne remplacent pas un relevé de géomètre. Le nom des propriétaires n’est pas demandé.</p>
+</main>
+<footer><div class="wrap"><nav class="links" aria-label="Footer"><a href="./v2/" data-en="Analyze a property">Analyser un bien</a><a href="./property-finder.html" data-en="Homes for sale">Annonces à vendre</a><a href="./#methodology" data-en="Methodology and sources">Méthodologie et sources</a></nav></div></footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script type="module" src="./parcels.js"></script>
+</body></html>

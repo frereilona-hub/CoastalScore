@@ -46,7 +46,7 @@ figcaption{margin-top:8px;color:var(--muted);font-size:14px}
 .block{margin-top:clamp(40px,6vw,72px)}
 .checks,.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(18px,3vw,36px);margin-top:20px}
 .checks>div{padding-top:16px;border-top:3px solid var(--sun)}.checks p{margin-top:6px;color:var(--muted)}
-.tools{gap:16px}
+.tools{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
 .tools>*{display:block;padding:22px;border:0;border-radius:14px;background:var(--foam);color:var(--ink);font:inherit;text-align:left;text-decoration:none;cursor:pointer}
 .tools>:hover{background:#c5e8e0}.tools strong{display:block;font-size:18px}.tools span{color:#3c5667}
 .notice{margin-top:22px;padding:13px 17px;border-radius:10px;background:#fff4e3;color:#6b430c;font-size:15px}
@@ -117,3 +117,10 @@ footer{padding-block:26px;background:var(--sea);color:#c3dbe4;font-size:15px}
 .cell-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 #quickRecords[hidden]{display:none}
 @media(max-width:600px){.compare-table{--name:106px;--column:124px}.compare-table th,.compare-table td{padding-right:10px}.compare-table tbody th,.compare-table thead th:first-child{font-size:14px}.compare-table td,.compare-table thead strong{font-size:16px}.cell-actions .btn{padding:8px 10px}}
+
+/* Parcel map */
+#parcelMap{height:min(68vh,620px);min-height:380px;border:1px solid var(--line);border-radius:14px;z-index:0}
+.parcel-search input{flex:1 1 260px}.map-status{min-height:24px;margin:14px 0 10px;font-weight:700}
+.parcel-result{margin-top:18px}.parcel-result h2{margin-bottom:10px}.parcel-address+.parcel-address{margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
+.parcel-address strong{display:block;font-size:22px;line-height:1.3;user-select:all}.parcel-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.parcel-number{margin-top:14px;color:var(--muted)}
+#parcelMap~.hint{margin-top:18px}

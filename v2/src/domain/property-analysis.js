@@ -26,6 +26,19 @@ export async function preparePropertyLocation({
   };
 }
 
+/** A lot clicked on the parcel map. The user still confirms the pin. */
+export function pinnedLocation({ address, latitude, longitude }) {
+  return {
+    status: "awaiting_coordinate_confirmation", address, coordinatesConfirmed: false, climateEvidence: [],
+    geocode: {
+      status: "matched", matchedAddress: address, coordinates: { latitude, longitude },
+      source: "Florida Department of Revenue", sourceUrl: "https://floridarevenue.com/property/Pages/DataPortal.aspx",
+      matchType: "state_parcel_point", limitations: ["The pin is the spot clicked on the parcel map, not a survey. Confirm it on the map."]
+    },
+    nextAction: "Confirm the returned map pin before requesting property hazard data."
+  };
+}
+
 export async function assessConfirmedPropertyLocation({
   preparedLocation,
   confirmed,

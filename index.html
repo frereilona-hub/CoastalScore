@@ -12,7 +12,7 @@
 <body>
 <header class="hero"><img class="scene" src="./coast.svg" alt=""><div class="wrap">
 <div class="top"><a class="brand" href="./">CoastalScore</a>
-<nav class="nav" aria-label="Menu"><a href="./v2/">Analyser</a><a href="./property-finder.html">Annonces</a><button type="button" data-page="compare">Comparer</button><button type="button" data-page="investment">Simulations</button><button type="button" class="wide-only" data-page="methodology">Méthode</button></nav>
+<nav class="nav" aria-label="Menu"><a href="./v2/">Analyser</a><a href="./property-finder.html">Annonces</a><a href="./parcels.html">Parcellaire</a><button type="button" data-page="compare">Comparer</button><button type="button" data-page="investment" class="wide-only">Simulations</button><button type="button" class="wide-only" data-page="methodology">Méthode</button></nav>
 <div class="switch language-switch" role="group" aria-label="Language"><button type="button" id="langEN" aria-pressed="false">EN</button><button type="button" id="langFR" class="active" aria-pressed="true">FR</button></div></div>
 <div class="pitch"><h1>Comprendre les risques avant d’investir.</h1>
 <p class="lead">Une adresse en Floride suffit : inondations, tempêtes, montée des eaux, fiche officielle et rentabilité locative.</p>
@@ -30,7 +30,7 @@
    <div class="block"><h2>Trouver des biens à vendre</h2><p class="sub">Entrez un code postal de Floride pour ouvrir les annonces en cours. Copiez ensuite le lien d’une annonce dans la barre de recherche en haut de cette page pour l’analyser.</p>
     <form class="listing-search" id="listingSearch"><input id="listingZip" inputmode="numeric" autocomplete="postal-code" required pattern="3[2-4][0-9]{3}" maxlength="5" aria-label="ZIP code" placeholder="33139"><button class="btn primary" value="Zillow">Zillow</button><button class="btn primary" value="Redfin">Redfin</button><button class="btn primary" value="Realtor.com">Realtor.com</button></form></div>
    <div class="block"><h2>Vos outils</h2>
-    <div class="tools"><button type="button" data-page="investment"><strong>Simuler la rentabilité</strong><span>Loyer, charges, prêt et scénario défavorable.</span></button><button type="button" data-page="compare"><strong>Comparer les biens</strong><span>Vos fiches enregistrées, côte à côte.</span></button><a href="./property-finder.html"><strong>Partir d’une annonce</strong><span>Collez un lien Zillow, Redfin ou Realtor.</span></a></div></div>
+    <div class="tools"><button type="button" data-page="investment"><strong>Simuler la rentabilité</strong><span>Loyer, charges, prêt et scénario défavorable.</span></button><button type="button" data-page="compare"><strong>Comparer les biens</strong><span>Vos fiches enregistrées, côte à côte.</span></button><a href="./property-finder.html"><strong>Partir d’une annonce</strong><span>Collez un lien Zillow, Redfin ou Realtor.</span></a><a href="./parcels.html"><strong>Trouver une adresse</strong><span>Cliquez sur un terrain pour avoir son adresse exacte.</span></a></div></div>
    <div class="notice">CoastalScore est un prototype. Il ne donne ni score climatique global, ni devis d’assurance, ni conseil financier. La sécurité du quartier et les écoles ne sont pas encore couvertes. Vérifiez chaque résultat auprès de la source officielle.</div>
   </section>
   <section class="page" id="analysis">
@@ -649,6 +649,9 @@ details.textContent = 'Échec pendant l’étape : ' + failedAt + ': ' + (error 
  "Loyer, charges, prêt et scénario défavorable.": "Rent, costs, loan and downside scenario.",
  "Vos fiches enregistrées, côte à côte.": "Your saved records, side by side.",
  "Partir d’une annonce": "Start from a listing",
+ "Parcellaire": "Parcels",
+ "Trouver une adresse": "Find an address",
+ "Cliquez sur un terrain pour avoir son adresse exacte.": "Click a lot to get its exact address.",
  "Collez un lien Zillow, Redfin ou Realtor.": "Paste a Zillow, Redfin or Realtor link.",
  "CoastalScore est un prototype. Il ne donne ni score climatique global, ni devis d’assurance, ni conseil financier. La sécurité du quartier et les écoles ne sont pas encore couvertes. Vérifiez chaque résultat auprès de la source officielle.": "CoastalScore is a prototype. It gives no overall climate score, insurance quote or financial advice. Neighborhood safety and schools are not covered yet. Check every result with the official source.",
  "Fiche rapide FEMA": "Quick FEMA record",

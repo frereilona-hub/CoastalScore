@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="370" viewBox="0 0 1440 370" preserveAspectRatio="xMidYMax slice">
+<g class="city"><circle cx="1130" cy="190" r="74" fill="#ffb45c"/>
+<path fill="#1f6c84" d="M560 370V262h44v-38h52v60h30v-92h40v72h34v-46h58v40h26V160h22v-22h16v22h22v104h30v-52h50v64h28v-96h46v82h36V192h40v72h32v-34h56v52h30v-76h44v60h38v-28h60v124Z"/>
+<path fill="#134e66" d="M760 370v-88h48v-52h44v72h28v-118l46-16v134h30v-64h54v52h26v-88h50v96h34v-66h42v46h30v-94l52 18v88h34v-40h48v60h38v-46h76v106Z"/>
+<g fill="#ffd9a3"><path d="M906 208h8v8h-8zm14 24h8v8h-8zm-14 26h8v8h-8zm118 8h8v8h-8zm76-28h8v8h-8zm18 24h8v8h-8zm132-32h8v8h-8zm18 28h8v8h-8zm-18 26h8v8h-8z"/></g></g>
+<path fill="#2b93a0" d="M0 292q60-18 120 0t120 0 120 0 120 0 120 0 120 0 120 0 120 0 120 0 120 0 120 0 120 0v78H0Z"/>
+<path fill="#5cc0bd" d="M0 322q48-14 96 0t96 0 96 0 96 0 96 0 96 0 96 0 96 0 96 0 96 0 96 0 96 0 96 0 96 0 96 0v48H0Z"/>
+<path fill="#fff" d="M0 350q72-16 144 0t144 0 144 0 144 0 144 0 144 0 144 0 144 0 144 0 144 0v20H0Z"/>
+</svg>

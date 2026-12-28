@@ -29,7 +29,7 @@ input,select{width:100%;min-height:46px;padding:9px 12px;border:1px solid #b9c8d
 .hero .wrap{position:relative;z-index:1;padding-block:20px clamp(120px,15vw,190px)}
 .scene{position:absolute;inset:auto 0 0;width:100%;height:clamp(150px,30vw,370px)}
 .top{display:flex;justify-content:space-between;align-items:center;gap:16px}
-.brand{font-size:23px;font-weight:800;letter-spacing:-.6px}
+.brand{color:#fff;text-decoration:none;font-size:23px;font-weight:800;letter-spacing:-.6px}
 .switch{display:inline-flex;padding:3px;border-radius:11px;background:#ffffff24}
 .switch button{min-height:40px;padding:6px 14px;border:0;border-radius:8px;background:none;color:#fff;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
 .switch button.active{background:#fff;color:var(--sea)}
@@ -121,7 +121,7 @@ footer summary{color:#fff}footer .three{margin-bottom:18px}footer .mini strong{f
 <path fill="#5cc0bd" d="M0 322q48-14 96 0t96 0 96 0 96 0 96 0 96 0 96 0 96 0 96 0 96 0 96 0 96 0 96 0 96 0 96 0v48H0Z"/>
 <path fill="#fff" d="M0 350q72-16 144 0t144 0 144 0 144 0 144 0 144 0 144 0 144 0 144 0 144 0v20H0Z"/>
 </svg><div class="wrap">
-<div class="top"><div class="brand">CoastalScore</div><div class="switch language-switch" role="group" aria-label="Language"><button type="button" id="langEN" class="active">EN</button><button type="button" id="langFR">FR</button></div></div>
+<div class="top"><a class="brand" href="../">CoastalScore</a><div class="switch language-switch" role="group" aria-label="Language"><button type="button" id="langEN" class="active">EN</button><button type="button" id="langFR">FR</button></div></div>
 <h1 id="workspaceTitle">Understand a property before you invest.</h1>
 <p class="lead" id="workspaceDescription">Check its location, explore climate evidence and estimate rental returns — all in one place.</p>
 <div class="switch mode" role="group" aria-label="Choose a workspace"><button type="button" class="active" id="investorMode" aria-pressed="true">I invest</button><button type="button" id="agentMode" aria-pressed="false">I am an agent</button></div>
@@ -268,7 +268,7 @@ footer summary{color:#fff}footer .three{margin-bottom:18px}footer .mini strong{f
      button.classList.toggle("active",active);
      button.setAttribute("aria-pressed",String(active));
    });
-   if(persist){try{localStorage.setItem("coastalscore-v2-language",lang)}catch(error){}}
+   if(persist){try{["coastalscore-language","coastalscore-finder-language","coastalscore-v2-language"].forEach(key=>localStorage.setItem(key,lang))}catch(error){}}
    observer.observe(document.body,{subtree:true,childList:true,characterData:true});
  }
  observer=new MutationObserver(records=>{

@@ -8,7 +8,7 @@ Live prototype: https://frereilona-hub.github.io/CoastalScore/
 
 ## Current prototype scope
 
-- French / English interface.
+- French / English interface (home page texts in `index.html` and `en.js`, shared style in `site.css`).
 - Florida property address entry and geocoding workflow.
 - Point-based FEMA flood-hazard screening through a Cloudflare Worker relay.
 - Editable rental cash-flow assumptions and a simplified downside scenario.

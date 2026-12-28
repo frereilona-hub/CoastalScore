@@ -1,6 +1,7 @@
 // Parcel map page: click a lot, get its official address.
 import { loadParcels, loadParcelsAt, contains, describeParcels } from "./v2/src/domain/parcel-map.js";
 import { officialRecordUrl } from "./v2/src/domain/property-record.js";
+import { joinPieces } from "./v2/src/domain/parcel-pin.js";
 import { mapBackgrounds, hasSharpPhotos } from "./v2/src/domain/satellite.js";
 import { listingLinks, floridaZip } from "./v2/src/domain/listing-search.js";
 
@@ -73,7 +74,7 @@ async function pick({ lat: latitude, lng: longitude }) {
     let hits = (shown?.parcels || []).filter((parcel) => contains(parcel.geometry, point));
     if (!hits.length) hits = await loadParcelsAt(point, get);
     if (click !== clicks) return;
-    highlight(hits[0]?.geometry);
+    highlight(joinPieces([hits[0], ...(shown?.parcels || []).filter((parcel) => hits[0] && parcel.id === hits[0].id && parcel.county === hits[0].county)]));
     const found = await describeParcels(hits, get);
     if (click === clicks) show(found ? { state: "found", point, ...found } : { state: "none" });
   } catch {

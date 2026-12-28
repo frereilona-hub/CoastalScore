@@ -246,7 +246,7 @@ test("finds a Broward parcel through the county map first, else through the stat
     return [result, asked.join()];
   };
   const [home, homeAsked] = await run("504211510016", [row("504211510016")]);
-  assert.deepEqual([home.beds, home.marketValue, homeAsked], [2, 500000, "county map,state"]);
+  assert.deepEqual([home.beds, home.marketValue, homeAsked], [2, 500000, "county map,county,state"]);
   const villas = [row("494319AM0010", { DOR_UC: "004", PHY_ADDR1: "10 PALM DR" }), row("494319AM0020", { DOR_UC: "004", PHY_ADDR1: "12 PALM DR" })];
   const [condo, condoAsked] = await run("494319AM0000", villas);
   assert.deepEqual([condo.units.map((unit) => unit.label), condoAsked], [["10 PALM DR", "12 PALM DR"], "county map,state,county"]);

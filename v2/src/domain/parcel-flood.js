@@ -20,9 +20,17 @@ function inside(rings, x, y) {
   return result;
 }
 
-/** Up to `max` points spread over the parcel. */
+/** Up to `max` points spread over the parcel. Its largest piece gets the most, and the next three get one each. */
 export function samplePoints(geometry, max = 8) {
   const polygons = geometry?.type === "MultiPolygon" ? geometry.coordinates : geometry?.type === "Polygon" ? [geometry.coordinates] : [];
+  if (polygons.length > 1) {
+    const extent = ([ring = []]) => {
+      const side = (index) => Math.max(...ring.map((point) => point[index])) - Math.min(...ring.map((point) => point[index]));
+      return ring.length ? side(0) * side(1) : 0;
+    };
+    const [main, ...others] = [...polygons].sort((a, b) => extent(b) - extent(a)).slice(0, 4).map((coordinates) => ({ type: "Polygon", coordinates }));
+    return [...samplePoints(main, max - others.length), ...others.map(pointInside).filter(Boolean)];
+  }
   const corners = polygons.flatMap((rings) => rings[0] || []);
   if (!corners.length) return [];
   const xs = corners.map((point) => point[0]), ys = corners.map((point) => point[1]);

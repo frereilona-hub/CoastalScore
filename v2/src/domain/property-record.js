@@ -7,9 +7,11 @@
  *  - Broward County tax roll, published by the county: also bedrooms and bathrooms.
  *  - Palm Beach County: last sale; bedrooms and bathrooms come from palm-beach.js.
  */
+import { joinPieces } from "./parcel-pin.js";
 import { PALM_BEACH, PALM_BEACH_LAYER, PALM_BEACH_FIELDS, PALM_BEACH_PARCEL, nearPalmBeach, palmBeachSale, addPalmBeachRooms } from "./palm-beach.js";
 
 export const STATE_LAYER = "https://services9.arcgis.com/Gh9awoU677aKree0/arcgis/rest/services/Florida_Statewide_Cadastral/FeatureServer/0/query";
+export const MIAMI_DADE_LOTS = "https://services.arcgis.com/8Pc9XBTAsYuxx9Ny/arcgis/rest/services/PaParcelView_gdb/FeatureServer/0/query";
 const COUNTY_LAYER = "https://services.arcgis.com/8Pc9XBTAsYuxx9Ny/arcgis/rest/services/PaGISView_gdb/FeatureServer/0/query";
 const STATE_FIELDS = "CO_NO,PARCEL_ID,DOR_UC,JV,ASMNT_YR,ACT_YR_BLT,TOT_LVG_AR,LND_SQFOOT,SALE_PRC1,SALE_YR1,SALE_MO1,PHY_ADDR1,PHY_ADDR2,TAX_AUTH_C";
 const COUNTY_FIELDS = "FOLIO,TRUE_SITE_ADDR_NO_UNIT,TRUE_SITE_UNIT,TRUE_SITE_CITY,ASSESSED_VAL_CUR,ASSESSMENT_YEAR_CUR,DOR_DESC,BEDROOM_COUNT,BATHROOM_COUNT,HALF_BATHROOM_COUNT,BUILDING_HEATED_AREA,LOT_SIZE,YEAR_BUILT,DOS_1,PRICE_1";
@@ -49,6 +51,14 @@ async function queryOnce(layer, params, fetchImpl) {
   const payload = await response.json();
   if (!Array.isArray(payload?.features)) throw new Error("Property records returned an unexpected response.");
   return payload.features;
+}
+
+/** The lot under the pin can be one piece of a larger parcel: the outline must show all of it. */
+async function wholeParcel(parcel, layer, where, fetchImpl) {
+  try {
+    const geometry = joinPieces(await queryOnce(layer, { where, outFields: "OBJECTID", returnGeometry: "true" }, fetchImpl));
+    return geometry?.coordinates.length > 1 ? { ...parcel, geometry } : parcel;
+  } catch { return parcel; }
 }
 
 /** Broward writes 2 baths and a half bath as 2.5, or as 2.1 in older rows. */
@@ -235,7 +245,11 @@ async function loadBrowardRecord({ latitude, longitude }, fetchImpl) {
       return { status: "units", outline, units: await addBrowardUnitDetails(units, prefix, fetchImpl), reason: UNITS_REASON };
     }
     const row = parcels[0].properties;
-    const [match] = await query(STATE_LAYER, { where: `CO_NO=${BROWARD} AND PARCEL_ID='${row.FOLIO}'`, outFields: STATE_FIELDS, returnGeometry: "false" }, fetchImpl);
+    const [whole, [match]] = await Promise.all([
+      wholeParcel(parcels[0], BROWARD_LAYER, `FOLIO='${row.FOLIO}'`, fetchImpl),
+      query(STATE_LAYER, { where: `CO_NO=${BROWARD} AND PARCEL_ID='${row.FOLIO}'`, outFields: STATE_FIELDS, returnGeometry: "false" }, fetchImpl)
+    ]);
+    outline.features = [whole];
     const state = match?.properties;
     // Co-ops and common areas follow the general path.
     if (!state || state.DOR_UC === CONDO_USE || state.DOR_UC === "009") return null;
@@ -283,7 +297,11 @@ async function loadPalmBeachRecord({ latitude, longitude }, fetchImpl) {
       return units.length ? { status: "units", outline, units, reason: UNITS_REASON } : null;
     }
     if (parcels.length > 1) return null;
-    const [match] = await query(STATE_LAYER, { where: `CO_NO=${PALM_BEACH} AND PARCEL_ID='${row.PARCEL_NUMBER}'`, outFields: STATE_FIELDS, returnGeometry: "false" }, fetchImpl);
+    const [whole, [match]] = await Promise.all([
+      wholeParcel(parcels[0], PALM_BEACH_LAYER, `PARCEL_NUMBER='${row.PARCEL_NUMBER}'`, fetchImpl),
+      query(STATE_LAYER, { where: `CO_NO=${PALM_BEACH} AND PARCEL_ID='${row.PARCEL_NUMBER}'`, outFields: STATE_FIELDS, returnGeometry: "false" }, fetchImpl)
+    ]);
+    outline.features = [whole];
     const state = match?.properties;
     // Co-ops and common areas follow the general path.
     if (!state || state.DOR_UC === CONDO_USE || state.DOR_UC === "009") return null;
@@ -381,7 +399,12 @@ export async function loadPropertyRecord({ latitude, longitude }, fetchImpl = fe
     const shared = { status: "ambiguous", outline, reason: "Several units share this location, so no single property record can be shown." };
     const state = parcels[0].properties || {};
     let county = null;
-    if (Number(state.CO_NO) === MIAMI_DADE && /^\d{13}$/.test(String(state.PARCEL_ID))) {
+    const inMiamiDade = Number(state.CO_NO) === MIAMI_DADE && /^\d{13}$/.test(String(state.PARCEL_ID));
+    const [lot] = outline.features;
+    const whole = parcels.length > 1 || state.DOR_UC === CONDO_USE || parcelSize(lot) < SYMBOL_METERS ? lot
+      : inMiamiDade ? wholeParcel(lot, MIAMI_DADE_LOTS, `FOLIO='${state.PARCEL_ID}'`, fetchImpl)
+        : wholeParcel(lot, STATE_LAYER, `CO_NO=${Number(state.CO_NO)} AND PARCEL_ID='${String(state.PARCEL_ID).replace(/'/g, "''")}'`, fetchImpl);
+    if (inMiamiDade) {
       try {
         const [match] = await query(COUNTY_LAYER, {
           where: `FOLIO='${state.PARCEL_ID}'`, outFields: COUNTY_FIELDS, returnGeometry: "false"
@@ -401,6 +424,7 @@ export async function loadPropertyRecord({ latitude, longitude }, fetchImpl = fe
       }
       return units.length ? { status: "units", outline, units, reason: UNITS_REASON } : shared;
     }
+    outline.features = [await whole];
     let record = normalizePropertyRecord(state, county);
     if (Number(state.CO_NO) === BROWARD && /^[A-Z0-9]{12}$/.test(String(state.PARCEL_ID))) {
       try {

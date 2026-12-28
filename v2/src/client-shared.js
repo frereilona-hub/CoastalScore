@@ -53,9 +53,10 @@ async function shrink(file, width, height, type) {
 
 /**
  * Connects the box at the top of a client page.
- * `texts` are the page's own words, `date` the day written under the title, `onRender(lang)` fills the sheet.
+ * `texts` are the page's own words, `date` the day written under the title, `onRender(lang)` fills the sheet,
+ * `beforePrint()` may wait for pictures.
  */
-export function createClientTools({ texts, date, ready, onRender }) {
+export function createClientTools({ texts, date, ready, onRender, beforePrint }) {
   const all = { ...COMMON_TEXTS, ...texts };
   let lang = read("coastalscore-language") || (navigator.language.startsWith("en") ? "en" : "fr");
   let fileMessage = "";
@@ -126,7 +127,7 @@ export function createClientTools({ texts, date, ready, onRender }) {
     renderIdentity();
   });
   for (const id of ["showCosts", "showRental"]) byId(id).addEventListener("change", render);
-  byId("details").addEventListener("submit", (event) => { event.preventDefault(); window.print(); });
+  byId("details").addEventListener("submit", async (event) => { event.preventDefault(); await beforePrint?.(); window.print(); });
   for (const [id, value] of [["langFR", "fr"], ["langEN", "en"]]) byId(id).addEventListener("click", () => {
     lang = value;
     LANGUAGE_KEYS.forEach((key) => write(key, value));

@@ -28,7 +28,7 @@ function floodCell(item) {
   const zone = make("strong", item.flood.zone);
   if (!item.flood.high) return [zone];
   zone.className = "high";
-  return [zone, make("small", "Risque particulier d’inondation")];
+  return [zone, make("small", item.flood.partOfParcel ? "Sur une partie de la parcelle" : "Risque particulier d’inondation")];
 }
 
 function seaCell({ seaLevel }) {

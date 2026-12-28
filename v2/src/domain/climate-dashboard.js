@@ -38,6 +38,8 @@ export function buildClimateDashboard(records = []) {
     floodDetail = floodValue?.floodZone
       ? "Mapped flood zone: " + floodValue.floodZone + (floodValue.sfha ? " · Special Flood Hazard Area flag: " + floodValue.sfha : "")
       : "No mapped feature intersected this point. This does not establish that the property has no flood risk.";
+    if (floodValue?.parcelZones?.length > 1) floodDetail += " · Zones found on the parcel: " + floodValue.parcelZones.join(", ");
+    if (floodValue?.parcelPoints === 0) floodDetail += " · Only the pin could be checked, not the rest of the parcel.";
   }
   const alertValue = alerts?.value || null;
   let alertDetail = reasonOf(alerts, "Confirm a property location to retrieve current official alerts for its forecast zone.");

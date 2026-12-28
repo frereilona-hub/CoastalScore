@@ -166,6 +166,7 @@ window.COASTAL_EN = {
   "Aucune zone cartographiée": "No mapped zone",
   "Ce n’est pas une absence de risque.": "This does not mean no risk.",
   "Risque particulier d’inondation": "Special flood hazard",
+  "Sur une partie de la parcelle": "On part of the parcel",
   "Carte incertaine ici": "Map inconclusive here",
   "Eau dès une hausse de": "Water from a rise of",
   "Pas d’eau jusqu’à une hausse de": "No water up to a rise of",

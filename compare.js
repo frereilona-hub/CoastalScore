@@ -54,6 +54,7 @@ const ROWS = [
 
 function render() {
   const items = readSavedAnalyses(localStorage);
+  document.getElementById("compareClient").hidden = items.length < 2;
   if (!items.length) {
     const empty = make("div", make("strong", "Aucun bien enregistré pour le moment"), "Analysez un bien, puis cliquez sur « Enregistrer pour comparer ».");
     empty.className = "empty-state";

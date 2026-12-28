@@ -180,6 +180,7 @@ window.COASTAL_EN = {
   "Entrez un code postal de Floride pour ouvrir les annonces en cours. Copiez ensuite le lien d’une annonce dans la barre de recherche en haut de cette page pour l’analyser.": "Enter a Florida ZIP code to open current listings. Then copy a listing link into the search bar at the top of this page to analyze it.",
   "Taxe foncière utilisée": "Property tax used",
   "Estimation": "Estimate",
+  "Page client": "Client page",
   "Prix utilisé": "Price used",
   "Loyer mensuel utilisé": "Monthly rent used",
   "Rendement net": "Net yield",

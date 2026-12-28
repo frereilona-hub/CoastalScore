@@ -8,7 +8,7 @@
 </head>
 <body>
 <div class="tools" id="tools">
-  <div class="tools-top"><a href="./" id="back"></a>
+  <div class="tools-top"><a href="./" id="back" data-t="back"></a>
     <div class="switch" role="group" aria-label="Language"><button type="button" id="langEN">EN</button><button type="button" id="langFR">FR</button></div></div>
   <form id="details">
     <label><span data-t="agent"></span><input id="agent" autocomplete="name" maxlength="80"></label>
@@ -23,7 +23,7 @@
       <label><input type="checkbox" id="showRental"><span data-t="showRental"></span></label></div>
     <button type="submit" class="btn" data-t="print"></button>
   </form>
-  <p id="toolsNote"></p>
+  <p id="toolsNote" data-t="toolsNote"></p>
 </div>
 <main class="sheet" id="sheet" hidden>
   <header><div><p class="kind" id="kind"></p><h1 id="address"></h1><p class="for" id="for"></p></div><div class="agent"><img id="logo" alt="" hidden><div id="agentCard"></div></div></header>

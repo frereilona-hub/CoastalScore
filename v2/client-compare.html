@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>CoastalScore</title>
+<link rel="stylesheet" href="./client.css">
+</head>
+<body>
+<div class="tools" id="tools">
+  <div class="tools-top"><a href="../#compare" id="back" data-t="back"></a>
+    <div class="switch" role="group" aria-label="Language"><button type="button" id="langEN">EN</button><button type="button" id="langFR">FR</button></div></div>
+  <form id="details">
+    <fieldset class="wide" id="choices"><legend data-t="choose"></legend><div id="choiceList"></div><p id="choiceNote" data-t="choiceNote"></p></fieldset>
+    <label><span data-t="agent"></span><input id="agent" autocomplete="name" maxlength="80"></label>
+    <label><span data-t="contact"></span><input id="contact" maxlength="120"></label>
+    <label><span data-t="client"></span><input id="client" autocomplete="off" maxlength="80"></label>
+    <label class="wide"><span data-t="note"></span><textarea id="note" rows="2" maxlength="400"></textarea></label>
+    <div class="files wide">
+      <div class="file"><label class="pick"><input type="file" id="logoFile" accept="image/*"><span data-t="logo"></span></label><button type="button" class="remove" id="removeLogo" data-t="removeLogo" hidden></button></div>
+      <p id="fileStatus" role="status"></p></div>
+    <div class="options"><label><input type="checkbox" id="showCosts" checked><span data-t="showCosts"></span></label>
+      <label><input type="checkbox" id="showRental"><span data-t="showRental"></span></label></div>
+    <button type="submit" class="btn" data-t="print"></button>
+  </form>
+  <p id="toolsNote" data-t="toolsNote"></p>
+</div>
+<main class="sheet" id="sheet" hidden>
+  <header><div><p class="kind">CoastalScore</p><h1 data-t="title"></h1><p class="for" id="for"></p></div><div class="agent"><img id="logo" alt="" hidden><div id="agentCard"></div></div></header>
+  <p class="message" id="message" hidden></p>
+  <div class="compare-wrap" tabindex="0"><table class="compare" id="compareTable"></table></div>
+  <section><h2 data-t="checks"></h2><ul id="checks"></ul></section>
+  <footer><p id="limits"></p><p id="sources"></p></footer>
+</main>
+<main class="empty" id="empty" hidden><p data-t="empty"></p><a class="btn" href="./" data-t="analyze"></a></main>
+<script type="module" src="./src/client-compare.js"></script>
+</body>
+</html>

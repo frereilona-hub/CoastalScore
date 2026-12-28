@@ -53,3 +53,28 @@ test("flood zones are explained, part of a parcel included", async () => {
   assert.match(low.text, /not zero/);
   assert.equal(low.high, false);
 });
+
+test("the comparison shows only what is known for each property", async () => {
+  const { comparisonContent } = await load("client-page.js");
+  const { buildSavedAnalysis } = await load("saved-property.js");
+  const { calculateOperatingScenario } = await load("financial.js");
+  const save = (address, changes = {}, more = {}) => {
+    const used = { ...inputs, ...changes };
+    return JSON.parse(JSON.stringify(buildSavedAnalysis({ address, record: { type: "Condo" }, inputs: used, scenario: calculateOperatingScenario(used), evidence: [], ...more })));
+  };
+  const old = save("1 A St, Miami, FL 33139", { insurance: "0" });
+  delete old.facts;
+  const full = save("2 B St, Miami, FL 33139", {}, { estimated: ["tax"], facts: { type: "Condo", beds: "2", area: "900", priceSource: "sale" },
+    evidence: flood({ floodZone: "X", sfha: "F", zoneSubtype: "0.2 PCT ANNUAL CHANCE FLOOD HAZARD" }) });
+  const page = comparisonContent([old, full], "fr", { costs: true, rental: true });
+  const row = (label) => page.groups.flatMap((group) => group.rows).find((item) => item.label === label);
+  const cells = (label) => row(label).cells;
+  assert.deepEqual(cells("Type").map((cell) => cell.value), ["Non obtenu", "Copropriété"]);
+  assert.equal(row("Zone inondable (FEMA)").note, "Risque modéré");
+  assert.equal(cells("Total par mois")[0].value, "À compléter");
+  assert.equal(cells("Rendement net")[0].value, "À compléter");
+  assert.match(cells("Total par mois")[1].value, /^\$3,5\d\d$/);
+  assert.deepEqual(cells("Taxe foncière").map((cell) => cell.note), ["", "estimation"]);
+  assert.match(row("Mensualité du prêt").note, /7 %/);
+  assert.equal(comparisonContent([old, full], "en", { costs: false }).groups.length, 2);
+});

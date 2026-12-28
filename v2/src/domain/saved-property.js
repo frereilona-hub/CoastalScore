@@ -28,7 +28,7 @@ export function missingFigures({ inputs, record, examples = [] }) {
   return missing;
 }
 
-export function buildSavedAnalysis({ address, record, evidence, scenario, inputs, examples = [], estimated = [], pending = 0, now = new Date() }) {
+export function buildSavedAnalysis({ address, record, evidence, scenario, inputs, examples = [], estimated = [], facts = null, pending = 0, now = new Date() }) {
   const find = (metric) => evidence.find((item) => item?.metric === metric && ["verified", "estimated"].includes(item.status))?.value || null;
   const flood = find("fema_nfhl_point_lookup");
   const coast = find("coastal_elevation_sea_level");
@@ -40,7 +40,8 @@ export function buildSavedAnalysis({ address, record, evidence, scenario, inputs
     savedAt: now.toISOString(),
     flood: flood ? {
       zone: (flood.higherOnParcel ? flood.parcelZones[0] : flood.floodZone) || null,
-      high: flood.sfha === "T" || Boolean(flood.higherOnParcel), partOfParcel: Boolean(flood.higherOnParcel)
+      high: flood.sfha === "T" || Boolean(flood.higherOnParcel), partOfParcel: Boolean(flood.higherOnParcel),
+      moderate: /0\.2|shaded/i.test(flood.zoneSubtype || "")
     } : null,
     stormLossPer100k: buildClimateDashboard(evidence).annualLossPer100k,
     elevationFt: coast?.elevationFt ?? null,
@@ -53,7 +54,7 @@ export function buildSavedAnalysis({ address, record, evidence, scenario, inputs
     stressCashFlow: shown ? scenario.stress.cashFlowAfterDebtService : null,
     missing: scenario.ok ? missing : ["inputs"],
     sources: { usable: evidence.filter((item) => ["verified", "estimated"].includes(item?.status)).length, total: evidence.length + pending },
-    inputs, examples, estimated
+    inputs, examples, estimated, facts
   };
 }
 

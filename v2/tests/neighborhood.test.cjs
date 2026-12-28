@@ -30,43 +30,64 @@ test("normalizes a valid census tract and refuses incomplete geography codes", a
   assert.equal(invalid.status, "unavailable");
 });
 
-test("builds an ACS 2024 five-year tract profile query", async () => {
-  const { buildAcsProfileUrl } = await loadModule();
-  const url = new URL(buildAcsProfileUrl({ state: "12", county: "086", tract: "009801" }));
-  assert.equal(url.hostname, "api.census.gov");
-  assert.equal(url.pathname, "/data/2024/acs/acs5/profile");
-  assert.match(url.searchParams.get("get"), /DP05_0001E/);
-  assert.equal(url.searchParams.get("for"), "tract:009801");
-  assert.equal(url.searchParams.get("in"), "state:12 county:086");
+const tract = { state: "12", county: "086", tract: "009801", geoid: "12086009801" };
+const line = (table, value, error) => ({ estimate: { [table + "001"]: value }, error: { [table + "001"]: error } });
+const acsPayload = () => ({
+  geography: { "14000US12086009801": { name: "Census Tract 98.01, Miami-Dade, FL" } },
+  data: { "14000US12086009801": {
+    B01003: line("B01003", 4200, 300), B01002: line("B01002", 39.2, 2.1), B19013: line("B19013", 85000, 12000),
+    B25077: line("B25077", 450000, 50000), B25064: line("B25064", 2200, 250),
+    B25003: { estimate: { B25003001: 1000, B25003002: 425, B25003003: 575 }, error: {} }
+  } }
+});
+const geographyPayload = { result: { geographies: { "Census Tracts": [{ STATE: "12", COUNTY: "086", TRACT: "009801", NAME: "Census Tract 98.01" }] } } };
+
+test("builds a keyless ACS 2024 five-year tract query", async () => {
+  const { buildAcsUrl } = await loadModule();
+  const url = new URL(buildAcsUrl(tract));
+  assert.equal(url.hostname, "api.censusreporter.org");
+  assert.match(url.pathname, /acs2024_5yr$/);
+  assert.equal(url.searchParams.get("geo_ids"), "14000US12086009801");
+  assert.throws(() => buildAcsUrl({}), /valid Census tract/);
 });
 
-test("normalizes ACS estimates and margins of error without treating sentinel values as zero", async () => {
-  const { normalizeAcsProfile } = await loadModule();
-  const headers = ["NAME","DP05_0001E","DP05_0001M","DP05_0018E","DP05_0018M","DP03_0062E","DP03_0062M","DP04_0089E","DP04_0089M","DP04_0134E","DP04_0134M","DP04_0046PE","DP04_0046PM","DP04_0047PE","DP04_0047PM"];
-  const values = ["Census Tract 98.01, Miami-Dade County, Florida","4200","300","39.2","2.1","85000","12000","450000","50000","2200","250","42.5","4.1","57.5","4.1"];
-  const result = normalizeAcsProfile([headers, values], { state: "12", county: "086", tract: "009801" });
+test("normalizes ACS estimates without treating missing values as zero", async () => {
+  const { normalizeAcsData } = await loadModule();
+  const result = normalizeAcsData(acsPayload(), tract);
   assert.equal(result.status, "estimated");
   assert.equal(result.metrics.population.value, 4200);
-  assert.equal(result.metrics.medianGrossRent.value, 2200);
-  assert.equal(result.metrics.ownerOccupiedPct.marginOfError, 4.1);
-  const missing = normalizeAcsProfile([headers, values.map((value, i) => i === 1 ? "-666666666" : value)], {});
+  assert.equal(result.metrics.medianGrossRent.marginOfError, 250);
+  assert.equal(result.metrics.ownerOccupiedPct.value, 42.5);
+  const gaps = acsPayload();
+  gaps.data["14000US12086009801"].B01003.estimate.B01003001 = null;
+  delete gaps.data["14000US12086009801"].B25003;
+  const missing = normalizeAcsData(gaps, tract);
   assert.equal(missing.metrics.population.value, null);
+  assert.equal(missing.metrics.ownerOccupiedPct.value, null);
+  assert.equal(normalizeAcsData({}, tract).status, "unavailable");
+});
+
+test("loads neighborhood data without a Worker through the Census lookup", async () => {
+  const { loadNeighborhoodSnapshot } = await loadModule();
+  const result = await loadNeighborhoodSnapshot({
+    coordinates: { latitude: 25.7617, longitude: -80.1918 },
+    censusLookup: async () => geographyPayload,
+    fetchImpl: async () => ({ ok: true, json: async () => acsPayload() })
+  });
+  assert.equal(result.status, "estimated");
+  assert.equal(result.metrics.medianHouseholdIncome.value, 85000);
 });
 
 test("loads tract and ACS data through the configured restricted Worker", async () => {
   const { loadNeighborhoodSnapshot } = await loadModule();
   const calls = [];
-  const headers = ["NAME","DP05_0001E","DP05_0001M","DP05_0018E","DP05_0018M","DP03_0062E","DP03_0062M","DP04_0089E","DP04_0089M","DP04_0134E","DP04_0134M","DP04_0046PE","DP04_0046PM","DP04_0047PE","DP04_0047PM"];
-  const values = ["Census Tract 98.01, Miami-Dade County, Florida","4200","300","39.2","2.1","85000","12000","450000","50000","2200","250","42.5","4.1","57.5","4.1"];
   const result = await loadNeighborhoodSnapshot({
     coordinates: { latitude: 25.7617, longitude: -80.1918 },
     censusWorkerUrl: "https://example.workers.dev/census",
     fetchImpl: async (url) => {
       calls.push(String(url));
-      if (String(url).includes("workers.dev")) return { ok: true, json: async () => ({
-        result: { geographies: { "Census Tracts": [{ STATE: "12", COUNTY: "086", TRACT: "009801", NAME: "Census Tract 98.01" }] } }
-      }) };
-      return { ok: true, json: async () => [headers, values] };
+      if (String(url).includes("workers.dev")) return { ok: true, json: async () => geographyPayload };
+      return { ok: true, json: async () => acsPayload() };
     }
   });
   assert.equal(result.status, "estimated");

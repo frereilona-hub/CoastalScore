@@ -1,15 +1,19 @@
 /**
  * U.S. Census Bureau address geocoder adapter.
  *
- * The Census API does not provide ordinary browser CORS access. Calls must go
- * through a controlled same-origin/server proxy that allowlists the Census host.
+ * The Census API does not provide ordinary browser CORS access. Calls go through
+ * its JSONP mode (census-jsonp.js) or a proxy that allowlists the Census host.
  * Census coordinates are address-range interpolations, not rooftop surveys.
  */
 const CENSUS_ROOT = "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress";
 const SOURCE = "U.S. Census Bureau Geocoding Services";
 const OSM_SOURCE = "OpenStreetMap";
 const PHOTON_SOURCE = "Photon / OpenStreetMap";
+const PUBLIC_GEOCODER_TIMEOUT_MS = 8000;
 let lastPublicGeocoderRequestAt = 0;
+
+// "123 Main St" must not be answered with the middle of a street or city.
+const hasHouseNumber = (address) => /^\s*\d/.test(String(address || ""));
 
 export function buildCensusGeocoderUrl(address) {
   const value = String(address || "").trim();
@@ -68,7 +72,7 @@ export function normalizeOpenStreetMapResponse(payload, requestedAddress) {
   if (!Array.isArray(payload)) {
     return unavailable(requestedAddress, "OpenStreetMap geocoder returned an unexpected response.");
   }
-  const match = payload[0];
+  const match = payload.find(item => !hasHouseNumber(requestedAddress) || !item?.address || item.address.house_number);
   if (!match) {
     return {
       status: "no_match",
@@ -78,7 +82,7 @@ export function normalizeOpenStreetMapResponse(payload, requestedAddress) {
       source: OSM_SOURCE,
       sourceUrl: "https://nominatim.openstreetmap.org/",
       matchType: "openstreetmap_address_match",
-      limitations: ["No OpenStreetMap address match was returned; no hazard lookup should run."]
+      limitations: ["Address not found. Check the street number, street, city and ZIP code."]
     };
   }
   const latitude = Number(match.lat);
@@ -108,6 +112,7 @@ export function normalizePhotonResponse(payload, requestedAddress) {
   const features = Array.isArray(payload?.features) ? payload.features : [];
   const match = features.find(feature => {
     const props = feature?.properties || {};
+    if (hasHouseNumber(requestedAddress) && !props.housenumber) return false;
     return String(props.countrycode || "").toLowerCase() === "us" ||
       String(props.country || "").toLowerCase() === "united states";
   });
@@ -148,7 +153,9 @@ async function geocodeWithPhoton(address, fetchImpl) {
   url.searchParams.set("limit", "5");
   url.searchParams.set("lang", "en");
   try {
-    const response = await fetchImpl(url.toString(), { headers: { Accept: "application/json" } });
+    const response = await fetchImpl(url.toString(), {
+      headers: { Accept: "application/json" }, signal: AbortSignal.timeout(PUBLIC_GEOCODER_TIMEOUT_MS)
+    });
     if (!response.ok) return unavailable(address, "Map search returned HTTP " + response.status + ".");
     return normalizePhotonResponse(await response.json(), address);
   } catch (error) {
@@ -169,7 +176,7 @@ async function geocodeWithOpenStreetMap(address, fetchImpl) {
   url.searchParams.set("q", String(address || "").trim());
   try {
     const response = await fetchImpl(url.toString(), {
-      headers: { Accept: "application/json" }
+      headers: { Accept: "application/json" }, signal: AbortSignal.timeout(PUBLIC_GEOCODER_TIMEOUT_MS)
     });
     if (!response.ok) return unavailable(address, `OpenStreetMap geocoder returned HTTP ${response.status}.`);
     return normalizeOpenStreetMapResponse(await response.json(), address);
@@ -178,21 +185,38 @@ async function geocodeWithOpenStreetMap(address, fetchImpl) {
   }
 }
 
-export async function geocodeUsAddress({ address, proxyUrl, fetchImpl = fetch }) {
+export async function geocodeUsAddress({ address, proxyUrl, censusLookup = null, refineLocation = null, fetchImpl = fetch }) {
   try {
     buildCensusGeocoderUrl(address);
   } catch (error) {
     return unavailable(String(address || ""), error.message);
   }
   const proxy = String(proxyUrl || "").trim();
-  // This fallback lets the public pilot geocode addresses before its dedicated
-  // Census Worker is deployed. It is intentionally not a production-scale service.
+  // Census coordinates are on the street, so prefer the county's property point,
+  // then an OpenStreetMap building, and keep the street position as a last resort.
   if (!proxy) {
-    const photon = await geocodeWithPhoton(address, fetchImpl);
-    if (photon.status === "matched") return photon;
+    let streetLevel = null;
+    if (censusLookup) {
+      try {
+        const census = normalizeCensusGeocoderResponse(await censusLookup(buildCensusGeocoderUrl(address)), address);
+        if (census.status === "matched") {
+          streetLevel = census;
+          const refined = refineLocation ? await refineLocation(census) : null;
+          if (refined) return refined;
+        }
+      } catch {
+        // Fall through to the public geocoders.
+      }
+    }
     const nominatim = await geocodeWithOpenStreetMap(address, fetchImpl);
     if (nominatim.status === "matched") return nominatim;
-    return photon.status === "unavailable" ? nominatim : photon;
+    if (streetLevel) return streetLevel;
+    const photon = await geocodeWithPhoton(address, fetchImpl);
+    if (photon.status === "matched") return photon;
+    if ([photon, nominatim].some(result => result.status === "no_match")) {
+      return photon.status === "no_match" ? photon : nominatim;
+    }
+    return unavailable(address, "The address services could not be reached. Check your connection and try again.");
   }
   let endpoint;
   try {

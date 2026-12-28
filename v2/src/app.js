@@ -4,6 +4,8 @@ import { createEvidenceRecord, EvidenceStatus } from "./domain/quality.js";
 import { preparePropertyLocation, assessConfirmedPropertyLocation } from "./domain/property-analysis.js";
 import { calculateFinancialRiskScore, assessFloodScreening } from "./domain/scores.js";
 import { loadNeighborhoodSnapshot } from "./domain/neighborhood.js";
+import { fetchCensusJsonp } from "./domain/census-jsonp.js";
+import { refineMiamiDadeLocation } from "./domain/miami-dade-address.js";
 import { buildClimateDashboard } from "./domain/climate-dashboard.js";
 
 const byId = (id) => document.getElementById(id);
@@ -152,6 +154,16 @@ function initializeMap() {
   });
 }
 
+// Public data services drop connections now and then: try once more before giving up.
+async function fetchWithRetry(url, options = {}) {
+  const attempt = () => fetch(url, { ...options, signal: AbortSignal.timeout(20000) });
+  let response = null;
+  try { response = await attempt(); } catch { /* retried below */ }
+  if (response && response.status < 500) return response;
+  await new Promise((resolve) => setTimeout(resolve, 800));
+  return attempt();
+}
+
 let parcelLayer = null;
 let parcelRequest = 0;
 
@@ -172,7 +184,7 @@ async function showParcel({ latitude, longitude }) {
     spatialRel: "esriSpatialRelIntersects", outFields: "FOLIO", outSR: "4326", f: "geojson"
   });
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    const response = await fetchWithRetry(url);
     const data = await response.json();
     if (request !== parcelRequest) return;
     if (!response.ok || !Array.isArray(data.features)) throw new Error();
@@ -253,7 +265,10 @@ async function createPropertyDraft() {
   renderNeighborhood({ status: "unavailable", reason: "Confirm the property pin to load Census neighborhood estimates." });
 
   try {
-    preparedLocation = await preparePropertyLocation({ address, censusProxyUrl: proxyUrl });
+    preparedLocation = await preparePropertyLocation({
+      address, censusProxyUrl: proxyUrl, censusLookup: fetchCensusJsonp,
+      refineLocation: (geocode) => refineMiamiDadeLocation(geocode, fetchWithRetry)
+    });
     if (preparedLocation.geocode.status !== "matched") {
       byId("propertyState").textContent = "Not geocoded";
       showLocationError(
@@ -263,9 +278,15 @@ async function createPropertyDraft() {
       return;
     }
     byId("propertyState").textContent = "Address matched";
-    byId("addressStatus").textContent =
-      `${preparedLocation.geocode.source} matched: ${preparedLocation.geocode.matchedAddress || address}. Confirm the pin before hazard checks.`;
+    const onProperty = preparedLocation.geocode.matchType === "county_property_point";
+    byId("addressStatus").textContent = onProperty
+      ? `Property found: ${preparedLocation.geocode.matchedAddress}`
+      : `Approximate position: ${preparedLocation.geocode.matchedAddress || address}`;
+    byId("parcelStatus").textContent = onProperty
+      ? "Check that the pin is on the property, then confirm."
+      : "Move the pin onto the building before confirming: the flood zone on the street can differ.";
     showMap(preparedLocation.geocode.coordinates);
+    byId("locationPanel").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (error) {
     byId("propertyState").textContent = "Not assessed";
     showLocationError(error?.message || "Address geocoding failed.");
@@ -443,14 +464,17 @@ async function confirmPropertyLocation() {
       preparedLocation: confirmedLocation,
       confirmed: true,
       femaWorkerUrl: byId("femaWorkerUrl").value.trim(),
-      nwsWorkerUrl: byId("nwsWorkerUrl").value.trim()
+      nwsWorkerUrl: byId("nwsWorkerUrl").value.trim(),
+      fetchImpl: fetchWithRetry
     });
     byId("evidencePanel").classList.remove("hidden");
     climateEvidenceRecords = result.climateEvidence;
     try {
       neighborhoodSnapshot = await loadNeighborhoodSnapshot({
         coordinates: selectedCoordinates,
-        censusWorkerUrl: byId("censusProxyUrl").value.trim()
+        censusWorkerUrl: byId("censusProxyUrl").value.trim(),
+        censusLookup: fetchCensusJsonp,
+        fetchImpl: fetchWithRetry
       });
     } catch (error) {
       neighborhoodSnapshot = { status: "unavailable", reason: error?.message || "Neighborhood data could not be retrieved." };
@@ -658,4 +682,11 @@ renderReport();
 });
 
 refreshFinancials();
+
+// Other CoastalScore pages open this one with ?address=…
+const requestedAddress = new URLSearchParams(location.search).get("address");
+if (requestedAddress) {
+  byId("address").value = requestedAddress.slice(0, 300);
+  createPropertyDraft();
+}
 console.info("CoastalScore V2 shell loaded", { evidenceIndicators: initialEvidence.length });

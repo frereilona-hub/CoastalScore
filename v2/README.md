@@ -9,7 +9,7 @@ Serve the repository root with any static HTTP server, then open `/v2/`. ES modu
 ## Current implementation
 
 - Responsive V2 workspace shell with interactive OpenStreetMap pin placement and explicit coordinate confirmation.
-- Address search through Photon/OpenStreetMap with a Nominatim fallback when no Census Worker is configured; the map is visible on load and downstream FEMA/NWS requests are blocked until the user confirms the pin. A dedicated Census Worker remains the preferred long-term production path.
+- Address search through the official Census geocoder (JSONP, no Worker needed), moved to the property point published by Miami-Dade when available, then Nominatim and Photon (OpenStreetMap) as fallbacks. FEMA/NWS requests are blocked until the user confirms the pin.
 - Deterministic financial operating scenario calculator.
 - Explicit evidence states and validation rules.
 - No fabricated climate or property scores.
@@ -54,10 +54,10 @@ Run the V2 domain tests from this folder with `node --test tests/*.test.cjs`. Th
 
 ## Neighborhood Intelligence (pilot)
 - Added a Census tract lookup from the confirmed map coordinates through the restricted Census Worker.
-- Added a live request to the U.S. Census Bureau 2024 ACS 5-year Data Profile API for population, median age, median household income, median home value, median gross rent, and owner/renter occupancy shares.
+- Added a live request for 2024 ACS 5-year tables (population, median age, household income, home value, gross rent, tenure). The Census data API now requires a key, so the same tables are read from Census Reporter.
 - The UI labels these as 2020–2024 tract-level estimates and includes margins of error when supplied. These are not property-level valuations, live comparable rents, crime scores, school ratings or insurance costs.
-- The existing `census-worker.js` must be redeployed after this update. It now allowlists both the address-geocoding endpoint and the Census reverse-geography endpoint. Keep `ALLOWED_ORIGIN` restricted to the exact GitHub Pages origin.
-- Until the Worker URL is configured in Data connections, the neighborhood panel explicitly reports that the data are unavailable; it does not fabricate or substitute zero values.
+- `census-worker.js` is optional: without a Worker URL the browser queries the Census geocoder through JSONP. If you deploy it, keep `ALLOWED_ORIGIN` restricted to the exact GitHub Pages origin.
+- When a source does not answer, the neighborhood panel reports that the data are unavailable; it does not fabricate or substitute zero values.
 
 
 ## Climate Intelligence dashboard

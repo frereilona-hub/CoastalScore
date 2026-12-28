@@ -3,21 +3,16 @@
  * These are area-level survey estimates, not property-level facts or real-time market data.
  */
 const GEOCODER_ROOT = "https://geocoding.geo.census.gov/geocoder/geographies/coordinates";
-const ACS_ROOT = "https://api.census.gov/data/2024/acs/acs5/profile";
-export const ACS_YEAR = 2024;
+// The Census data API now requires a key, which a public page cannot keep secret.
+// Census Reporter republishes the same ACS tables without one.
+const ACS_ROOT = "https://api.censusreporter.org/1.0/data/show/acs2024_5yr";
 export const ACS_PERIOD = "2020–2024";
-export const ACS_SOURCE = "U.S. Census Bureau · 2024 ACS 5-year Data Profile";
-const VARIABLES = [
-  "NAME",
-  "DP05_0001E", "DP05_0001M",
-  "DP05_0018E", "DP05_0018M",
-  "DP03_0062E", "DP03_0062M",
-  "DP04_0089E", "DP04_0089M",
-  "DP04_0134E", "DP04_0134M",
-  "DP04_0046PE", "DP04_0046PM",
-  "DP04_0047PE", "DP04_0047PM"
-];
-const SOURCE_URL = "https://www.census.gov/programs-surveys/acs/data/data-via-api.html";
+export const ACS_SOURCE = "U.S. Census Bureau · 2024 ACS 5-year, via Census Reporter";
+const TABLES = {
+  population: "B01003", medianAge: "B01002", medianHouseholdIncome: "B19013",
+  medianHomeValue: "B25077", medianGrossRent: "B25064"
+};
+const TENURE_TABLE = "B25003";
 
 export function buildCensusGeographyUrl(coordinates) {
   const latitude = Number(coordinates?.latitude);
@@ -53,56 +48,46 @@ export function normalizeCensusTract(payload) {
   };
 }
 
-export function buildAcsProfileUrl(tract, year = ACS_YEAR) {
-  if (!tract || !/^\d{2}$/.test(String(tract.state)) ||
-      !/^\d{3}$/.test(String(tract.county)) || !/^\d{6}$/.test(String(tract.tract))) {
-    throw new Error("A valid Census state, county and tract code is required.");
-  }
-  if (Number(year) !== ACS_YEAR) throw new Error("Unsupported ACS vintage.");
+export function buildAcsUrl(tract) {
+  if (!/^\d{11}$/.test(String(tract?.geoid || ""))) throw new Error("A valid Census tract code is required.");
   const url = new URL(ACS_ROOT);
-  url.searchParams.set("get", VARIABLES.join(","));
-  url.searchParams.set("for", "tract:" + tract.tract);
-  url.searchParams.set("in", "state:" + tract.state + " county:" + tract.county);
+  url.searchParams.set("table_ids", [...Object.values(TABLES), TENURE_TABLE].join(","));
+  url.searchParams.set("geo_ids", "14000US" + tract.geoid);
   return url.toString();
 }
 
 function estimate(value) {
-  if (value === null || value === undefined || value === "" || ["-666666666","-888888888","-999999999","-"].includes(String(value))) return null;
-  const number = Number(value);
-  return Number.isFinite(number) && number >= 0 ? number : null;
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
-export function normalizeAcsProfile(payload, tract) {
-  if (!Array.isArray(payload) || payload.length < 2 || !Array.isArray(payload[0]) || !Array.isArray(payload[1])) {
-    return { status: "unavailable", metrics: null, reason: "The ACS API returned an unexpected response." };
-  }
-  const [headers, values] = payload;
-  const record = Object.fromEntries(headers.map((key, index) => [key, values[index]]));
-  const fields = {
-    population: ["DP05_0001E", "DP05_0001M"],
-    medianAge: ["DP05_0018E", "DP05_0018M"],
-    medianHouseholdIncome: ["DP03_0062E", "DP03_0062M"],
-    medianHomeValue: ["DP04_0089E", "DP04_0089M"],
-    medianGrossRent: ["DP04_0134E", "DP04_0134M"],
-    ownerOccupiedPct: ["DP04_0046PE", "DP04_0046PM"],
-    renterOccupiedPct: ["DP04_0047PE", "DP04_0047PM"]
+export function normalizeAcsData(payload, tract) {
+  const geoId = "14000US" + tract?.geoid;
+  const tables = payload?.data?.[geoId];
+  if (!tables) return { status: "unavailable", metrics: null, reason: "The ACS service returned an unexpected response." };
+  const read = (table, line = "001") => ({
+    value: estimate(tables[table]?.estimate?.[table + line]),
+    marginOfError: estimate(tables[table]?.error?.[table + line])
+  });
+  const metrics = Object.fromEntries(Object.entries(TABLES).map(([name, table]) => [name, read(table)]));
+  const households = read(TENURE_TABLE).value;
+  const share = (line) => {
+    const count = read(TENURE_TABLE, line).value;
+    return { value: households && count !== null ? count / households * 100 : null, marginOfError: null };
   };
-  const metrics = {};
-  for (const [name, [estimateKey, marginKey]] of Object.entries(fields)) {
-    metrics[name] = { value: estimate(record[estimateKey]), marginOfError: estimate(record[marginKey]) };
-  }
+  metrics.ownerOccupiedPct = share("002");
+  metrics.renterOccupiedPct = share("003");
   if (Object.values(metrics).every(item => item.value === null)) {
     return { status: "unavailable", metrics: null, reason: "The ACS tract record contains no usable estimates." };
   }
   return {
     status: "estimated",
-    geographyName: record.NAME || tract?.name || "Census tract",
+    geographyName: payload.geography?.[geoId]?.name || tract?.name || "Census tract",
     tract,
     metrics,
     source: ACS_SOURCE,
-    sourceUrl: SOURCE_URL,
+    sourceUrl: "https://censusreporter.org/profiles/" + geoId + "/",
     dataPeriod: ACS_PERIOD,
-    dataset: "ACS 5-Year Data Profile",
+    dataset: "ACS 5-Year Detailed Tables",
     collectedAt: new Date().toISOString(),
     limitations: [
       "These are estimates for the entire Census tract, not for the individual property or its immediate block.",
@@ -114,30 +99,38 @@ export function normalizeAcsProfile(payload, tract) {
   };
 }
 
-export async function loadNeighborhoodSnapshot({ coordinates, censusWorkerUrl, fetchImpl = fetch }) {
+export async function loadNeighborhoodSnapshot({ coordinates, censusWorkerUrl, censusLookup = null, fetchImpl = fetch }) {
   const workerUrl = String(censusWorkerUrl || "").trim();
-  if (!workerUrl) {
+  if (!workerUrl && !censusLookup) {
     return {
       status: "unavailable", metrics: null,
       reason: "Neighborhood statistics need the Census Worker URL. Deploy the included census-worker.js and enter its URL under Advanced setup → Data connections."
     };
   }
-  let endpoint;
+  let endpoint = null;
   try {
-    endpoint = new URL(workerUrl);
-    if (!["https:", "http:"].includes(endpoint.protocol)) throw new Error();
-    endpoint.searchParams.set("target", buildCensusGeographyUrl(coordinates));
+    if (workerUrl) {
+      endpoint = new URL(workerUrl);
+      if (!["https:", "http:"].includes(endpoint.protocol)) throw new Error();
+      endpoint.searchParams.set("target", buildCensusGeographyUrl(coordinates));
+    }
   } catch {
     return { status: "unavailable", metrics: null, reason: "Enter a valid Census Worker URL to retrieve the neighborhood tract." };
   }
   try {
-    const geoResponse = await fetchImpl(endpoint.toString(), { headers: { Accept: "application/json" } });
-    if (!geoResponse.ok) throw new Error("Census geography lookup returned HTTP " + geoResponse.status + ".");
-    const tractResult = normalizeCensusTract(await geoResponse.json());
+    let geography;
+    if (endpoint) {
+      const geoResponse = await fetchImpl(endpoint.toString(), { headers: { Accept: "application/json" } });
+      if (!geoResponse.ok) throw new Error("Census geography lookup returned HTTP " + geoResponse.status + ".");
+      geography = await geoResponse.json();
+    } else {
+      geography = await censusLookup(buildCensusGeographyUrl(coordinates));
+    }
+    const tractResult = normalizeCensusTract(geography);
     if (tractResult.status !== "matched") return { status: "unavailable", metrics: null, reason: tractResult.reason };
-    const acsResponse = await fetchImpl(buildAcsProfileUrl(tractResult.tract), { headers: { Accept: "application/json" } });
-    if (!acsResponse.ok) throw new Error("Census ACS API returned HTTP " + acsResponse.status + ".");
-    return normalizeAcsProfile(await acsResponse.json(), tractResult.tract);
+    const acsResponse = await fetchImpl(buildAcsUrl(tractResult.tract), { headers: { Accept: "application/json" } });
+    if (!acsResponse.ok) throw new Error("ACS data service returned HTTP " + acsResponse.status + ".");
+    return normalizeAcsData(await acsResponse.json(), tractResult.tract);
   } catch (error) {
     return { status: "unavailable", metrics: null, reason: error?.message || "Neighborhood data could not be retrieved." };
   }

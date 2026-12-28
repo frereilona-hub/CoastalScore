@@ -154,14 +154,18 @@ function initializeMap() {
   });
 }
 
-// Public data services drop connections now and then: try once more before giving up.
+// Public data services drop connections now and then: retry before giving up.
 async function fetchWithRetry(url, options = {}) {
-  const attempt = () => fetch(url, { ...options, signal: AbortSignal.timeout(20000) });
-  let response = null;
-  try { response = await attempt(); } catch { /* retried below */ }
-  if (response && response.status < 500) return response;
-  await new Promise((resolve) => setTimeout(resolve, 800));
-  return attempt();
+  const attempts = 4;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await fetch(url, { ...options, signal: AbortSignal.timeout(15000) });
+      if (response.status < 500 || attempt === attempts) return response;
+    } catch (error) {
+      if (attempt === attempts || error?.name === "TimeoutError") throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 600 * attempt));
+  }
 }
 
 let parcelLayer = null;
@@ -262,6 +266,7 @@ async function createPropertyDraft() {
   neighborhoodSnapshot = null;
   climateEvidenceRecords = [];
   renderClimateDashboard([]);
+  refreshSummary();
   renderNeighborhood({ status: "unavailable", reason: "Confirm the property pin to load Census neighborhood estimates." });
 
   try {
@@ -445,6 +450,19 @@ function renderEvidence(records) {
   }
 }
 
+// Keeps the summary cards and the printable report in step with the latest lookup.
+function refreshSummary() {
+  const total = climateEvidenceRecords.length;
+  const usable = climateEvidenceRecords.filter((item) => item.status === "verified").length;
+  byId("climateState").textContent = !total ? "Not assessed"
+    : usable === total ? "Evidence retrieved" : usable ? "Partial evidence" : "No source answered";
+  byId("climateNote").textContent = usable ? "Flood zone and current alerts only" : "No verified hazard result";
+  byId("sourceCoverage").textContent = total ? `${usable} / ${total}` : "Not yet evaluated";
+  byId("geoPrecision").textContent = !total ? "Address not geocoded" : "Confirmed map pin";
+  byId("dataFreshness").textContent = usable ? new Date().toLocaleString() : "Not available";
+  renderReport();
+}
+
 async function confirmPropertyLocation() {
   if (!preparedLocation || !selectedCoordinates) return;
   byId("confirmLocation").disabled = true;
@@ -480,6 +498,7 @@ async function confirmPropertyLocation() {
       neighborhoodSnapshot = { status: "unavailable", reason: error?.message || "Neighborhood data could not be retrieved." };
     }
     renderNeighborhood(neighborhoodSnapshot);
+    refreshSummary();
     byId("evidenceState").textContent = result.status;
     renderEvidence(result.climateEvidence);
     const floodScreen = assessFloodScreening(result.climateEvidence.find(item => item.metric === "fema_nfhl_point_lookup"));
@@ -648,7 +667,7 @@ function renderReport(){
   ["FEMA flood evidence",buildClimateDashboard(climateEvidenceRecords).flood.detail],
   ["Current NWS alerts",buildClimateDashboard(climateEvidenceRecords).alerts.detail],
   ["Historical wind / heat / coastal", "Not assessed — validated historical datasets are not yet connected"],
-  ["Neighborhood context",neighborhoodSnapshot?.status === "estimated" ? `${neighborhoodSnapshot.geographyName} · ACS ${neighborhoodSnapshot.dataPeriod} · median rent ${neighborhoodSnapshot.metrics.medianGrossRent.value == null ? "not available" : money(neighborhoodSnapshot.metrics.medianGrossRent.value)}` : "Not available — confirm location and configure the Census Worker"],
+  ["Neighborhood context",neighborhoodSnapshot?.status === "estimated" ? `${neighborhoodSnapshot.geographyName} · ACS ${neighborhoodSnapshot.dataPeriod} · median rent ${neighborhoodSnapshot.metrics.medianGrossRent.value == null ? "not available" : money(neighborhoodSnapshot.metrics.medianGrossRent.value)}` : "Not available — confirm the property location"],
   ["Financial scenario",sc.ok?("NOI "+money(sc.netOperatingIncome)+" · annual cash flow "+money(sc.cashFlowAfterDebtService)+" · NOI yield "+sc.noiYieldPct.toFixed(2)+"%"):"Incomplete assumptions"],
   ["Downside case",sc.ok?("NOI "+money(sc.stress.netOperatingIncome)+" · cash flow "+money(sc.stress.cashFlowAfterDebtService)):"Not assessed"],
   ["Renovation estimate",money((Number(byId("renoBudget").value)||0)*(1+(Number(byId("renoContingency").value)||0)/100))]

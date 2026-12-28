@@ -124,7 +124,7 @@ function refreshFinancials() {
 
 function showLocationError(message) {
   byId("addressStatus").textContent = message;
-  byId("locationPanel").classList.add("hidden");
+  byId("locationPanel").classList.remove("hidden");
   byId("confirmLocation").disabled = true;
 }
 

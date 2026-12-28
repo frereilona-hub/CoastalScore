@@ -65,11 +65,25 @@ export function readSavedAnalyses(storage) {
   } catch { return []; }
 }
 
-/** Replaces the record of the same property. Throws when the browser refuses to store. */
+export const FOLLOW_UP_STATUSES = ["toVisit", "visited", "offer", "bought", "dropped"];
+export const NOTE_LENGTH = 1000;
+
+/** The user's own status and private remarks on a property. They must never reach a client page. */
+export function saveFollowUp(storage, id, changes, now = new Date()) {
+  const items = readSavedAnalyses(storage);
+  const item = items.find((saved) => saved.id === id);
+  if (!item) return;
+  const { status = "", note = "" } = { ...item.followUp, ...changes };
+  item.followUp = { status: FOLLOW_UP_STATUSES.includes(status) ? status : "", note: note.slice(0, NOTE_LENGTH), updatedAt: now.toISOString() };
+  storage.setItem(SAVED_ANALYSES_KEY, JSON.stringify(items));
+}
+
+/** Replaces the record of the same property, but keeps the user's remarks. Throws when the browser refuses to store. */
 export function saveAnalysis(storage, item) {
   const items = readSavedAnalyses(storage);
   const index = items.findIndex((saved) => saved.id === item.id);
-  if (index >= 0) items[index] = item; else items.push(item);
+  if (index < 0) items.push(item);
+  else items[index] = items[index].followUp ? { ...item, followUp: items[index].followUp } : item;
   storage.setItem(SAVED_ANALYSES_KEY, JSON.stringify(items));
 }
 

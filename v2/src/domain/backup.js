@@ -1,5 +1,5 @@
 // Saves the compared properties to a file and reads them back on another device.
-import { SAVED_ANALYSES_KEY, readSavedAnalyses } from "./saved-property.js";
+import { FOLLOW_UP_STATUSES, NOTE_LENGTH, SAVED_ANALYSES_KEY, readSavedAnalyses } from "./saved-property.js";
 
 const FORMAT = "coastalscore-properties";
 export const MAX_FILE_BYTES = 5_000_000;
@@ -21,6 +21,11 @@ const words = (value) => Array.isArray(value) ? value.filter((item) => typeof it
 const simple = (value) => Object.fromEntries(Object.entries(isObject(value) ? value : {}).slice(0, 40)
   .filter(([, item]) => item === null || ["string", "number", "boolean"].includes(typeof item)).map(([key, item]) => [key, typeof item === "string" ? item.slice(0, 120) : item]));
 
+function cleanFollowUp(value) {
+  if (!isObject(value) || !Number.isFinite(Date.parse(value.updatedAt))) return null;
+  return { status: FOLLOW_UP_STATUSES.includes(value.status) ? value.status : "", note: text(value.note, NOTE_LENGTH) || "", updatedAt: new Date(value.updatedAt).toISOString() };
+}
+
 /** Keeps only the expected fields, so that a damaged file can never break the pages that show them. */
 function cleanItem(item) {
   if (!isObject(item) || !text(item.id) || !text(item.address) || !isObject(item.inputs) || !Number.isFinite(Date.parse(item.savedAt))) return null;
@@ -30,6 +35,7 @@ function cleanItem(item) {
   } : null;
   const sea = isObject(item.seaLevel) && text(item.seaLevel.result, 20) ? { result: text(item.seaLevel.result, 20), feet: number(item.seaLevel.feet) } : null;
   const complete = Array.isArray(item.missing);
+  const followUp = cleanFollowUp(item.followUp);
   return {
     id: text(item.id, 300), address: text(item.address, 300), savedAt: new Date(item.savedAt).toISOString(), flood,
     // A result without its height would read as "null ft".
@@ -40,7 +46,8 @@ function cleanItem(item) {
     missing: complete ? words(item.missing) : ["inputs"],
     sources: { usable: number(item.sources?.usable) ?? 0, total: number(item.sources?.total) ?? 0 },
     inputs: simple(item.inputs), examples: words(item.examples), estimated: words(item.estimated),
-    ...(isObject(item.facts) ? { facts: simple(item.facts) } : {})
+    ...(isObject(item.facts) ? { facts: simple(item.facts) } : {}),
+    ...(followUp ? { followUp } : {})
   };
 }
 
@@ -53,15 +60,20 @@ export function readBackup(content) {
   return items;
 }
 
-/** Adds the properties to this browser. For the same property, the most recent record is kept. */
+/** Adds the properties to this browser. For the same property, the most recent figures and the most recent remarks are kept, each on its own. */
 export function mergeBackup(storage, incoming) {
   const items = readSavedAnalyses(storage);
   const result = { added: 0, updated: 0, kept: 0 };
   for (const item of incoming) {
     const index = items.findIndex((saved) => saved.id === item.id);
-    if (index < 0) { items.push(item); result.added += 1; }
-    else if (Date.parse(item.savedAt) > (Date.parse(items[index].savedAt) || 0)) { items[index] = item; result.updated += 1; }
-    else result.kept += 1;
+    if (index < 0) { items.push(item); result.added += 1; continue; }
+    const saved = items[index];
+    const newer = (date, than) => Date.parse(date) > (Date.parse(than) || 0);
+    const figures = newer(item.savedAt, saved.savedAt), remarks = newer(item.followUp?.updatedAt, saved.followUp?.updatedAt);
+    if (!figures && !remarks) { result.kept += 1; continue; }
+    const followUp = remarks ? item.followUp : saved.followUp;
+    items[index] = { ...(figures ? item : saved), ...(followUp ? { followUp } : {}) };
+    result.updated += 1;
   }
   storage.setItem(SAVED_ANALYSES_KEY, JSON.stringify(items));
   return result;

@@ -41,7 +41,9 @@ let climateEvidenceRecords = [];
 
 // The legacy CoastalScore workspace already used this FEMA relay. Keep it as a
 // prefilled pilot endpoint, but always show the real lookup result as authoritative.
-const DEFAULT_FEMA_WORKER_URL = "https://coastalscore-fema.frereilona.workers.dev/";
+// The first relay only answers GitHub Pages and local tests; on Cloudflare, the site has its own.
+const DEFAULT_FEMA_WORKER_URL = /(^localhost|^127\.0\.0\.1|\.github\.io)$/.test(location.hostname)
+  ? "https://coastalscore-fema.frereilona.workers.dev/" : new URL("/api/fema", location.origin).href;
 const CONNECTION_SETTINGS_KEY = "coastalscore-v2-data-connections";
 
 function initializeDataConnections() {

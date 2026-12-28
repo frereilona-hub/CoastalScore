@@ -1,0 +1,177 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { DatabaseSync } = require("node:sqlite");
+const { createHmac } = require("node:crypto");
+const { pathToFileURL } = require("node:url");
+const path = require("node:path");
+const { handleApi } = { handleApi: async (...args) => (await import(pathToFileURL(path.join(__dirname, "../server/worker.js")))).handleApi(...args) };
+
+const SITE = "https://coastalscore.test", NOW = Date.UTC(2027, 0, 5, 12);
+
+/** The part of Cloudflare D1 that the server uses, on a real SQLite database. */
+function database() {
+  const sqlite = new DatabaseSync(":memory:");
+  const prepare = (sql, values = []) => ({
+    bind: (...items) => prepare(sql, items),
+    first: async () => sqlite.prepare(sql).get(...values) ?? null,
+    run: async () => sqlite.prepare(sql).run(...values),
+    all: async () => ({ results: sqlite.prepare(sql).all(...values) })
+  });
+  return { sqlite, prepare, batch: async (list) => { for (const item of list) await item.run(); } };
+}
+
+function setup(more = {}) {
+  const sent = [], DB = database();
+  const env = {
+    DB, ACCOUNTS_OPEN: "yes", MAIL_FROM: "bonjour@coastalscore.test", EMAIL: { send: async (message) => { sent.push(message); } }, SALES_OPEN: "yes",
+    STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: "whsec_x", STRIPE_PRICE_DISCOVERY: "price_d", STRIPE_PRICE_INVESTOR: "price_i", STRIPE_PRICE_AGENT: "price_a", ...more
+  };
+  let jar = "";
+  const ask = async (route, body, { now = NOW, origin = SITE, headers = {}, raw } = {}) => {
+    const response = await handleApi(new Request(SITE + "/api/" + route, body === undefined && raw === undefined ? { headers: { Cookie: jar, ...headers } }
+      : { method: "POST", headers: { "Content-Type": "application/json", Origin: origin, Cookie: jar, "CF-Connecting-IP": "203.0.113.1", ...headers }, body: raw ?? JSON.stringify(body) }), env, now);
+    const cookie = response.headers.get("Set-Cookie");
+    if (cookie) jar = cookie.split(";")[0];
+    return { status: response.status, cookie, ...await response.json() };
+  };
+  const code = () => sent.at(-1).subject.slice(0, 6);
+  const signIn = async (email = "marie@exemple.com") => { await ask("login", { email }); return ask("verify", { email, code: code() }); };
+  return { env, sent, ask, code, signIn, sqlite: DB.sqlite, forget: () => { jar = ""; }, jar: () => jar, use: (value) => { jar = value; } };
+}
+
+/** A small Stripe that remembers customers and subscriptions. */
+function fakeStripe(t) {
+  const calls = [], subscriptions = [], open = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    const { pathname, searchParams } = new URL(url), route = options.method + " " + pathname.slice(4), body = new URLSearchParams(options.body || "");
+    calls.push({ route, body, search: searchParams, headers: options.headers });
+    const reply = (data, status = 200) => new Response(JSON.stringify(data), { status });
+    if (route === "POST customers") return reply({ id: "cus_1" });
+    if (route === "GET subscriptions") return reply({ data: subscriptions });
+    if (route === "POST checkout/sessions") { open.push({ id: "cs_" + calls.length }); return reply({ url: "https://checkout.stripe.test/1" }); }
+    if (route === "GET checkout/sessions") return reply({ data: [...open] });
+    if (/^POST checkout\/sessions\/cs_\d+\/expire$/.test(route)) { open.splice(open.findIndex(({ id }) => route.includes(id)), 1); return reply({}); }
+    if (route === "POST billing_portal/sessions") return reply({ url: "https://billing.stripe.test/1" });
+    if (route.startsWith("GET prices/")) return reply({ active: true, unit_amount: route.endsWith("_d") ? 1900 : 4950, currency: "usd", recurring: { interval: "month", interval_count: 1 } });
+    if (route.startsWith("DELETE subscriptions/")) { subscriptions.find(({ id }) => route.endsWith(id)).status = "canceled"; return reply({}); }
+    return reply({ error: { type: "unknown" } }, 404);
+  });
+  const add = (status, price = "price_i", more = {}) => subscriptions.unshift({ id: "sub_" + subscriptions.length, status, items: { data: [{ price: { id: price }, current_period_end: NOW / 1000 + 86400 }] }, ...more });
+  return { calls, subscriptions, open, add, count: (route) => calls.filter((call) => call.route === route).length };
+}
+
+test("signs in with the emailed code, once, and keeps no secret in clear", async () => {
+  const { ask, code, sent, sqlite, jar } = setup();
+  assert.equal((await ask("login", { email: " Marie@Exemple.com ", language: "en" })).status, 200);
+  assert.equal(sent[0].to, "marie@exemple.com");
+  assert.match(sent[0].subject, /^\d{6}: your CoastalScore code$/);
+  const answer = await ask("verify", { email: "marie@exemple.com", code: code() });
+  assert.deepEqual([answer.status, answer.user.email, answer.user.plan], [200, "marie@exemple.com", null]);
+  assert.match(answer.cookie, /^__Host-coastalscore=[0-9a-f]{64}; Path=\/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax$/);
+  assert.equal((await ask("me")).user.email, "marie@exemple.com");
+  const kept = JSON.stringify(["users", "codes", "sessions", "tries"].map((table) => sqlite.prepare("SELECT * FROM " + table).all()));
+  assert.ok(!kept.includes(jar().split("=")[1]) && !kept.includes(code()) && !kept.includes("203.0.113.1"));
+  assert.equal((await ask("verify", { email: "marie@exemple.com", code: code() })).error, "bad_code");
+});
+
+test("refuses wrong, old and too many codes", async () => {
+  const { ask, code } = setup(), email = "a@b.co";
+  await ask("login", { email });
+  const wrong = code() === "000000" ? "111111" : "000000";
+  assert.equal((await ask("verify", { email, code: code() }, { now: NOW + 11 * 60_000 })).error, "bad_code");
+  assert.equal((await ask("verify", { email: "x@b.co", code: code() })).error, "bad_code");
+  for (let i = 0; i < 5; i++) assert.equal((await ask("verify", { email, code: wrong })).error, "bad_code");
+  assert.equal((await ask("verify", { email, code: code() })).error, "bad_code", "the right code comes too late");
+  await ask("login", { email });
+  await ask("login", { email });
+  assert.equal((await ask("login", { email })).error, "too_many");
+  assert.equal((await ask("login", { email }, { now: NOW + 16 * 60_000 })).status, 200);
+  for (const bad of ["", "a", "a@b", "a@b.co, c@d.co", "<a@b.co>", null]) assert.equal((await ask("login", { email: bad })).error, "bad_email");
+});
+
+test("ends sessions on sign-out and after 30 days, and refuses other sites", async () => {
+  const { ask, signIn, jar, use } = setup();
+  await signIn();
+  const old = jar();
+  assert.equal((await ask("me", undefined, { now: NOW + 31 * 86_400_000 })).user, null);
+  assert.equal((await ask("logout", {}, { origin: "https://other.test" })).error, "other_site");
+  assert.equal((await ask("checkout", { plan: "agent", accepted: true }, { origin: "null" })).error, "other_site");
+  await ask("logout", {});
+  use(old);
+  assert.equal((await ask("me")).user, null);
+  assert.equal((await ask("portal", {})).error, "signed_out");
+});
+
+test("stays closed until everything is set", async () => {
+  for (const missing of [{ ACCOUNTS_OPEN: "no" }, { EMAIL: undefined }, { MAIL_FROM: "" }]) {
+    const { ask, sent } = setup(missing);
+    assert.deepEqual([(await ask("me")).accounts, (await ask("login", { email: "a@b.co" })).error, sent.length], [false, "accounts_closed", 0]);
+  }
+  for (const missing of [{ SALES_OPEN: undefined }, { STRIPE_SECRET_KEY: undefined }, { STRIPE_WEBHOOK_SECRET: undefined }]) {
+    const { ask, signIn } = setup(missing);
+    assert.equal((await signIn()).sales, false);
+    assert.equal((await ask("checkout", { plan: "agent", accepted: true })).error, "sales_closed");
+  }
+});
+
+test("sends to Stripe only with a known plan and accepted terms, never twice", async (t) => {
+  const { ask, signIn, sqlite } = setup(), stripe = fakeStripe(t);
+  await signIn();
+  assert.equal((await ask("checkout", { plan: "agent" })).error, "terms_not_accepted");
+  assert.equal((await ask("checkout", { plan: "price_a", accepted: true })).error, "unknown_plan");
+  assert.equal((await ask("checkout", { plan: "agent", accepted: true })).url, "https://checkout.stripe.test/1");
+  const { body, headers } = stripe.calls.at(-1);
+  assert.deepEqual([body.get("mode"), body.get("line_items[0][price]"), body.get("customer"), headers.Authorization], ["subscription", "price_a", "cus_1", "Bearer sk_test_x"]);
+  assert.match(body.get("success_url"), /^https:\/\/coastalscore\.test\//);
+  assert.equal(sqlite.prepare("SELECT terms_at FROM users").get().terms_at, NOW);
+  await ask("checkout", { plan: "investor", accepted: true });
+  assert.equal(stripe.open.length, 1, "the first payment page is closed");
+  stripe.add("active");
+  assert.equal((await ask("checkout", { plan: "agent", accepted: true })).error, "already_subscribed");
+  assert.deepEqual([stripe.count("POST customers"), stripe.count("POST checkout/sessions")], [1, 2]);
+  assert.equal((await ask("portal", {})).url, "https://billing.stripe.test/1");
+});
+
+test("believes only signed messages, and reads the present state from Stripe", async (t) => {
+  const { ask, signIn, sqlite } = setup(), stripe = fakeStripe(t);
+  await signIn();
+  await ask("checkout", { plan: "investor", accepted: true });
+  stripe.add("active");
+  const raw = JSON.stringify({ type: "customer.subscription.deleted", data: { object: { customer: "cus_1", status: "canceled" } } });
+  const sign = (secret, time = NOW / 1000) => ({ "Stripe-Signature": `t=${time},v1=${"0".repeat(64)},v1=${createHmac("sha256", secret).update(time + "." + raw).digest("hex")}` });
+  assert.equal((await ask("stripe-webhook", undefined, { raw, headers: sign("wrong") })).error, "bad_signature");
+  assert.equal((await ask("stripe-webhook", undefined, { raw, headers: sign("whsec_x", NOW / 1000 - 600) })).error, "bad_signature");
+  assert.equal((await ask("stripe-webhook", undefined, { raw })).error, "bad_signature");
+  const plan = () => ({ ...sqlite.prepare("SELECT plan, status, ending FROM users").get() });
+  assert.deepEqual(plan().plan, null);
+  assert.equal((await ask("stripe-webhook", undefined, { raw, origin: "https://stripe.com", headers: sign("whsec_x") })).received, true);
+  assert.deepEqual(plan(), { plan: "investor", status: "active", ending: 0 }, "an old message does not undo a newer state");
+  stripe.subscriptions[0].cancel_at_period_end = true;
+  const { user } = await ask("refresh", {});
+  assert.deepEqual([user.plan, user.ending, user.periodEnd], ["investor", true, NOW + 86_400_000]);
+  stripe.subscriptions[0].status = "canceled";
+  assert.equal((await ask("refresh", {})).user.plan, null);
+});
+
+test("deletes an account only after the payments are stopped", async (t) => {
+  const { ask, signIn, sqlite } = setup(), stripe = fakeStripe(t);
+  await signIn();
+  await ask("checkout", { plan: "agent", accepted: true });
+  stripe.add("past_due");
+  assert.equal((await ask("delete-account", {})).error, "not_confirmed");
+  t.mock.method(console, "error", () => {});
+  const works = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ error: { type: "api_error" } }), { status: 500 });
+  assert.equal((await ask("delete-account", { confirm: true })).status, 500);
+  assert.equal(sqlite.prepare("SELECT count(*) AS n FROM users").get().n, 1);
+  globalThis.fetch = works;
+  assert.equal((await ask("delete-account", { confirm: true })).removed, true);
+  assert.deepEqual([stripe.subscriptions[0].status, stripe.open.length], ["canceled", 0]);
+  assert.deepEqual(["users", "sessions", "codes"].map((table) => sqlite.prepare(`SELECT count(*) AS n FROM ${table}`).get().n), [0, 0, 0]);
+});
+
+test("shows the prices that Stripe charges", async (t) => {
+  const { ask } = setup({ STRIPE_SECRET_KEY: "sk_test_prices", STRIPE_PRICE_AGENT: undefined });
+  fakeStripe(t);
+  assert.deepEqual((await ask("offer")).plans, { discovery: { amount: 19, currency: "USD", interval: "month" }, investor: { amount: 49.5, currency: "USD", interval: "month" } });
+});

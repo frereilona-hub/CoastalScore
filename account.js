@@ -1,5 +1,6 @@
-// "My account" without a server: shows and edits what this browser keeps. There is no sign-in yet, so none is imitated.
+// "My account": shows and edits what this browser keeps. Sign-in and subscriptions are in session.js.
 import { startLanguage, t } from "./page-language.js";
+import { render as renderSession, startSession } from "./session.js";
 import { AGENT_KEY, LOGO_KEY, LOGO_SIZE, make, parse, read, shrink } from "./v2/src/client-shared.js";
 import { backupFileName, buildBackup } from "./v2/src/domain/backup.js";
 import { readSavedAnalyses } from "./v2/src/domain/saved-property.js";
@@ -103,7 +104,8 @@ byId("erase").addEventListener("click", () => {
 });
 
 showProfile();
-startLanguage(render);
+startLanguage(() => { render(); renderSession(); });
+startSession();
 if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 window.addEventListener("pageshow", ({ persisted }) => { if (persisted) { showProfile(); render(); } });
 window.addEventListener("storage", render);

@@ -241,22 +241,28 @@ function renderNeighborhood(snapshot) {
     ? "Not available"
     : new Intl.NumberFormat("en-US", { style, ...(style === "currency" ? { currency: "USD", maximumFractionDigits: 0 } : { maximumFractionDigits: 1 }) }).format(value);
   const rows = [
-    ["Census tract", snapshot.geographyName],
-    ["Population", number(snapshot.metrics.population.value)],
-    ["Median age", number(snapshot.metrics.medianAge.value) + (snapshot.metrics.medianAge.value === null ? "" : " years")],
-    ["Median household income", number(snapshot.metrics.medianHouseholdIncome.value, "currency")],
-    ["Median owner-occupied home value", number(snapshot.metrics.medianHomeValue.value, "currency")],
-    ["Median gross rent", number(snapshot.metrics.medianGrossRent.value, "currency") + (snapshot.metrics.medianGrossRent.value === null ? "" : " / month")],
-    ["Owner-occupied households", number(snapshot.metrics.ownerOccupiedPct.value) + (snapshot.metrics.ownerOccupiedPct.value === null ? "" : "%")],
-    ["Renter-occupied households", number(snapshot.metrics.renterOccupiedPct.value) + (snapshot.metrics.renterOccupiedPct.value === null ? "" : "%")]
+    ["Census tract", null, snapshot.geographyName, "decimal"],
+    ["Population", "population", null, "decimal"],
+    ["Median age", "medianAge", " years", "decimal"],
+    ["Median household income", "medianHouseholdIncome", null, "currency"],
+    ["Median owner-occupied home value", "medianHomeValue", null, "currency"],
+    ["Median gross rent", "medianGrossRent", " / month", "currency"],
+    ["Owner-occupied households", "ownerOccupiedPct", "%", "decimal"],
+    ["Renter-occupied households", "renterOccupiedPct", "%", "decimal"]
   ];
-  for (const [label, value] of rows) {
+  for (const [label, key, suffix, style] of rows) {
     const item = document.createElement("article");
     item.className = "evidence-item";
     const strong = document.createElement("strong");
     strong.textContent = label;
     const detail = document.createElement("small");
-    detail.textContent = value;
+    if (!key) detail.textContent = suffix;
+    else {
+      const metric = snapshot.metrics[key];
+      const value = number(metric.value, style);
+      const margin = metric.marginOfError === null ? "" : " · Margin of error: ±" + number(metric.marginOfError, style);
+      detail.textContent = value + (metric.value === null ? "" : (suffix || "")) + margin;
+    }
     item.append(strong, detail);
     host.append(item);
   }

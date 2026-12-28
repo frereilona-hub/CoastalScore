@@ -19,6 +19,13 @@ form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-i
 form label{display:grid;gap:5px;color:#d6e8ee;font-size:14px}
 form .wide{grid-column:1/-1}
 input:not([type=checkbox]),textarea{width:100%;min-height:44px;padding:9px 12px;border:0;border-radius:9px;background:#fff;color:var(--ink);font:inherit;font-size:16px;resize:vertical}
+.files{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.file{display:flex;align-items:center;gap:8px}
+form .pick{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:9px;box-shadow:inset 0 0 0 1px #ffffff80;color:#fff;font-weight:600;cursor:pointer}
+.pick:hover{background:#ffffff1f}.pick:focus-within{outline:3px solid var(--sun);outline-offset:2px}
+form .pick input{position:absolute;inset:0;min-height:0;padding:0;opacity:0;cursor:pointer}
+.remove{min-height:44px;padding:0 6px;border:0;background:none;color:#d6e8ee;font:inherit;font-size:14px;text-decoration:underline;cursor:pointer}
+#fileStatus{flex-basis:100%;color:var(--sun);font-size:14px}#fileStatus:empty{display:none}
 .options{grid-column:1/3;display:flex;flex-wrap:wrap;gap:4px 22px}
 .options label{display:flex;align-items:center;gap:9px;min-height:44px;color:#fff;cursor:pointer}
 .options input{width:20px;height:20px;accent-color:var(--sun)}
@@ -30,9 +37,12 @@ header{display:flex;justify-content:space-between;gap:28px;padding-bottom:16px;b
 h1{margin:2px 0 4px;font-size:29px;line-height:1.12;letter-spacing:-.6px;text-wrap:balance}
 .for{color:var(--muted)}
 .agent{flex:0 1 230px;text-align:right;overflow-wrap:anywhere;white-space:pre-line}.agent strong{display:block;font-size:17px}
+#logo{display:block;max-width:190px;max-height:68px;margin:0 0 8px auto}
 .message{margin-top:16px;padding:12px 16px;border-radius:10px;background:var(--foam);white-space:pre-line;overflow-wrap:anywhere}
 .intro{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-top:18px}
 #map{height:270px;border-radius:12px;background:var(--soft);z-index:0}
+#photo{width:100%;height:270px;border-radius:12px;background:var(--soft);object-fit:cover}#photo.tall{object-fit:contain}
+.with-photo #facts{grid-column:1/-1;columns:2;column-gap:26px}.with-photo #facts>div{break-inside:avoid}
 #facts>div{display:flex;justify-content:space-between;gap:14px;padding:6px 0;border-bottom:1px solid var(--line)}
 dt{color:var(--muted)}dd{font-weight:600;text-align:right;overflow-wrap:anywhere}
 section{margin-top:22px;break-inside:avoid}
@@ -57,7 +67,7 @@ ul{padding-left:18px}li{margin:3px 0}
 footer{margin-top:20px;padding-top:12px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
 .empty{padding:40px;border-radius:14px;background:#fff;text-align:center}.empty p{margin-bottom:18px}
 
-@media(max-width:700px){form{grid-template-columns:1fr}.options{grid-column:auto}.sheet{padding:22px 18px}header{flex-direction:column;gap:12px}.agent{flex:none;text-align:left}.intro,.bottom{grid-template-columns:1fr}.risks{grid-template-columns:1fr 1fr}h1{font-size:25px}}
+@media(max-width:700px){form{grid-template-columns:1fr}.options{grid-column:auto}.sheet{padding:22px 18px}header{flex-direction:column;gap:12px}.agent{flex:none;text-align:left}#logo{margin-left:0}.with-photo #facts{columns:1}#photo{height:auto;max-height:340px}.intro,.bottom{grid-template-columns:1fr}.risks{grid-template-columns:1fr 1fr}h1{font-size:25px}}
 @page{size:letter;margin:11mm 12mm}
 @media print{
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -68,7 +78,8 @@ footer{margin-top:20px;padding-top:12px;border-top:1px solid var(--line);color:v
   h1{font-size:22px}h2{font-size:15px;margin-bottom:5px}section{margin-top:14px}
   .intro,.bottom{grid-template-columns:1fr 1fr}.bottom.single{grid-template-columns:1fr}
   .intro{margin-top:12px}.message{margin-top:10px;padding:8px 12px}
-  #map{width:88mm;height:62mm}#facts>div{padding:3.5px 0}
+  #logo{max-height:14mm;max-width:46mm;margin:0 0 4px auto}
+  #map{width:88mm;height:62mm}#photo,.with-photo #map{height:50mm;max-height:none}.with-photo{gap:10px 26px}.with-photo #facts{columns:2}#facts>div{padding:3.5px 0}
   .risks{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.risk{padding:9px 10px}.risk h3{font-size:11.5px}.risk strong{font-size:19px}.risk strong.none{font-size:13px}.risk p{font-size:10.5px}.risk small,th small,footer{font-size:9.5px}
   th,td{padding:3.5px 0}tr.total th,tr.total td{font-size:13px}footer{margin-top:12px;padding-top:8px}
 }

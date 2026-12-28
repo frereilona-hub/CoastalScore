@@ -8,6 +8,19 @@ const geometry = { type: "Polygon", coordinates: [[[0, 0], [10, 0], [10, 10], [0
 const outline = { features: [{ geometry }] };
 const zone = (floodZone, sfha) => ({ metric: "fema_nfhl_point_lookup", status: "verified", value: { floodZone, sfha, zoneSubtype: "" } });
 
+test("a parcel drawn in several pieces is taken as a whole", async () => {
+  const { samplePoints } = await load("parcel-flood.js");
+  const { joinPieces, pointInside } = await load("parcel-pin.js");
+  const square = (x, side) => ({ geometry: { type: "Polygon", coordinates: [[[x, 0], [x + side, 0], [x + side, side], [x, side], [x, 0]]] } });
+  const lot = joinPieces([square(0, 1), square(50, 10), square(50, 10)]);
+  assert.equal(lot.coordinates.length, 2, "the same piece is not counted twice");
+  assert.equal(pointInside(lot).longitude, 55, "the pin goes to the largest piece");
+  const points = samplePoints(lot);
+  assert.equal(points.length, 8);
+  assert.equal(points.filter(({ longitude }) => longitude < 2).length, 1, "the small piece is checked too");
+  assert.equal(joinPieces([]), null);
+});
+
 test("points are inside the parcel and limited in number", async () => {
   const { samplePoints } = await load("parcel-flood.js");
   const points = samplePoints(geometry);

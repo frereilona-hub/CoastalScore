@@ -7,9 +7,17 @@ import { toCountyAddress } from "./miami-dade-address.js";
 const LAYER = "https://services9.arcgis.com/Gh9awoU677aKree0/arcgis/rest/services/Florida_Statewide_Cadastral/FeatureServer/0/query";
 const REACH_METERS = 120;
 
+const polygonsOf = (geometry) => geometry?.type === "MultiPolygon" ? geometry.coordinates : geometry?.type === "Polygon" ? [geometry.coordinates] : [];
+
+/** Counties draw some parcels in several separate pieces: all of them make the lot. */
+export function joinPieces(features) {
+  const pieces = [...new Map(features.flatMap((feature) => polygonsOf(feature?.geometry)).map((rings) => [JSON.stringify(rings), rings])).values()];
+  return pieces.length ? { type: "MultiPolygon", coordinates: pieces } : null;
+}
+
 /** A point certain to be inside the polygon: the middle of its widest part at mid-height. */
 export function pointInside(geometry) {
-  const polygons = geometry?.type === "MultiPolygon" ? geometry.coordinates : geometry?.type === "Polygon" ? [geometry.coordinates] : [];
+  const polygons = polygonsOf(geometry);
   let best = null;
   for (const rings of polygons) {
     const heights = (rings[0] || []).map((point) => point[1]);
@@ -49,11 +57,11 @@ export async function findParcelPin(geocode, fetchImpl = fetch) {
   // A condo's common area can be a driveway, so prefer a unit when there is one.
   const row = rows.find((item) => item.DOR_UC === "004") || rows[0];
   if (!row) return null;
-  const [parcel] = await search({
+  const pieces = await search({
     where: `CO_NO=${Number(row.CO_NO)} AND PARCEL_ID='${String(row.PARCEL_ID).replace(/'/g, "''")}'`,
     outFields: "PARCEL_ID", returnGeometry: "true"
   });
-  const coordinates = pointInside(parcel?.geometry);
+  const coordinates = pointInside(joinPieces(pieces));
   return coordinates && {
     ...geocode,
     coordinates,

@@ -1,6 +1,6 @@
 /** Puts the pin inside the county parcel that carries the address, instead of on the street. */
 import { toCountyAddress } from "./miami-dade-address.js";
-import { pointInside } from "./parcel-pin.js";
+import { joinPieces, pointInside } from "./parcel-pin.js";
 
 const REACH_METERS = 250; // Census places a number by estimating along the street
 
@@ -27,8 +27,8 @@ export async function refineParcelAddress(geocode, { near, layers, id, pattern, 
       const row = nearby.map((feature) => feature.properties || {}).find((item) => pattern.test(item[id] || "")
         && toCountyAddress(fields.map((name) => String(item[name] || "").trim()).filter(Boolean).join(" ")) === address);
       if (!row) continue;
-      const [parcel] = await search(layer, { where: `${id}='${row[id]}'`, outFields: id, returnGeometry: "true" });
-      const coordinates = pointInside(parcel?.geometry);
+      const pieces = await search(layer, { where: `${id}='${row[id]}'`, outFields: id, returnGeometry: "true" });
+      const coordinates = pointInside(joinPieces(pieces));
       if (coordinates) return {
         ...geocode, coordinates, source, sourceUrl, matchType: "county_property_point",
         limitations: ["The pin is inside the parcel recorded for this address, not surveyed. Confirm it on the map."]

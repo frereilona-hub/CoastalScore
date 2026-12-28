@@ -19,9 +19,11 @@
       <div class="file"><label class="pick"><input type="file" id="logoFile" accept="image/*"><span data-t="logo"></span></label><button type="button" class="remove" id="removeLogo" data-t="removeLogo" hidden></button></div>
       <div class="file"><label class="pick"><input type="file" id="photoFile" accept="image/*"><span data-t="photo"></span></label><button type="button" class="remove" id="removePhoto" data-t="removePhoto" hidden></button></div>
       <p id="fileStatus" role="status"></p></div>
-    <div class="options"><label><input type="checkbox" id="showCosts" checked><span data-t="showCosts"></span></label>
+    <div class="options"><label><input type="checkbox" id="showAerial" disabled><span data-t="showAerial"></span></label>
+      <label><input type="checkbox" id="showCosts" checked><span data-t="showCosts"></span></label>
       <label><input type="checkbox" id="showRental"><span data-t="showRental"></span></label></div>
     <button type="submit" class="btn" data-t="print"></button>
+    <p class="wide" id="aerialNote" data-t="aerialNote" hidden></p>
   </form>
   <p id="toolsNote" data-t="toolsNote"></p>
 </div>

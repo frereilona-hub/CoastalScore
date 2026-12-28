@@ -6,13 +6,14 @@
 import fema from "../fema-worker.js";
 import { createDatabase } from "./database.js";
 import { codeMessage } from "./messages.js";
-import { levelNeeded, levelOf, planFor } from "./access.js";
+import { levelNeeded, levelOf, planFor, trialDays, trialEnd } from "./access.js";
 import { PLANS, isPaying, planPrices, priceOnSale, readEvent, stripe, stopCheckouts, syncCustomer } from "./billing.js";
 
 const MINUTE = 60_000, DAY = 24 * 60 * MINUTE;
 const CODE_LIFE = 10 * MINUTE, CODE_TRIES = 5, SESSION_LIFE = 30 * DAY;
 const COOKIE = "__Host-coastalscore";
 const MAX_BODY = 10_000;
+const TERMS_VERSION = "2026-12"; // to change when the terms of use change
 
 const HEADERS = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { ...HEADERS, ...headers } });
@@ -69,8 +70,15 @@ async function verify(request, env, db, now) {
   if (!/^\d{6}$/.test(code)) throw new Refusal(400, "bad_code");
   const caller = await hash("ip:" + (request.headers.get("CF-Connecting-IP") || "unknown"));
   await limit(db, "verify-ip:" + caller, 40, 60 * MINUTE, now);
-  if (!await db.useCode(email, await hash(email + ":" + code), CODE_TRIES, now)) throw new Refusal(400, "bad_code");
-  const user = await db.findOrCreateUser(email, now);
+  const kept = await hash(email + ":" + code);
+  if (!await db.checkCode(email, kept, CODE_TRIES, now)) throw new Refusal(400, "bad_code");
+  const known = await db.userByEmail(email);
+  // Only someone who has the code learns that the account does not exist. The code still works after the box is ticked.
+  if (!known && body.accepted !== true) throw new Refusal(400, "terms_needed");
+  if (!await db.useCode(email, kept)) throw new Refusal(400, "bad_code");
+  const id = known?.id || await db.createUser(email, TERMS_VERSION, now);
+  if (body.newsletter === true) await db.saveNewsletter(id, true, now);
+  const user = await withTrial(await db.user(id), env, db, now);
   const token = hex(crypto.getRandomValues(new Uint8Array(32)));
   await db.saveSession(await hash(token), user.id, now + SESSION_LIFE);
   await db.clean(now);
@@ -86,16 +94,19 @@ async function currentUser(request, db, now) {
 
 /** The signed-in user, checked again at Stripe when the paid period is over: its message may have been lost. */
 async function freshUser(request, env, db, now) {
-  const user = await currentUser(request, db, now);
+  const user = await withTrial(await currentUser(request, db, now), env, db, now);
   if (!user?.customer || !isPaying(user.status) || !user.period_end || user.period_end + 60 * MINUTE > now) return user;
   if (await db.countTry("renewal:" + user.id, now, 60 * MINUTE) > 1) return user;
   try { await syncCustomer(env, db, user.customer); return await db.user(user.id); }
   catch (error) { console.error("renewal not checked", error?.code || error?.name); return user; }
 }
 
-/** What the visitor may open, from 0 (no plan) to 3 (everything). Everything is open while nothing is on sale. */
-async function accessLevel(request, env, now) {
-  return salesOpen(env) ? levelOf(await freshUser(request, env, await createDatabase(env.DB), now), Boolean(priceOnSale(env, "discovery"))) : 3;
+/** What the visitor may open, from 0 (nothing) to 3 (everything). Trying needs an account; until sales open, an account opens everything. */
+async function accessOf(request, env, now) {
+  if (!accountsOpen(env)) return { level: 3, guest: false };
+  const user = await freshUser(request, env, await createDatabase(env.DB), now);
+  if (!user) return { level: 0, guest: true };
+  return { level: salesOpen(env) ? levelOf(user, { discoveryIsPaid: Boolean(priceOnSale(env, "discovery")), trialUntil: trialEnd(user, env), now }) : 3, guest: false };
 }
 
 async function signedIn(request, db, now) {
@@ -104,12 +115,22 @@ async function signedIn(request, db, now) {
   return user;
 }
 
+/** Starts the free trial at the first visit once sales are open, so that people who came before have one too. */
+async function withTrial(user, env, db, now) {
+  if (!user || user.trial_at || !salesOpen(env) || !trialDays(env) || isPaying(user.status)) return user;
+  await db.startTrial(user.id, now);
+  return db.user(user.id);
+}
+
+const isOwner = (user, env) => Boolean(env.OWNER_EMAIL) && user.email === String(env.OWNER_EMAIL).trim().toLowerCase();
+
 /** What the page may know about the account. */
 const view = (user, env) => ({
   accounts: accountsOpen(env), sales: salesOpen(env),
   user: user ? {
     email: user.email, plan: isPaying(user.status) ? user.plan : null, status: user.status || null,
-    periodEnd: user.period_end || null, ending: Boolean(user.ending), customer: Boolean(user.customer)
+    periodEnd: user.period_end || null, ending: Boolean(user.ending), customer: Boolean(user.customer),
+    newsletter: Boolean(user.newsletter), trialEnd: salesOpen(env) ? trialEnd(user, env) : null, owner: isOwner(user, env)
   } : null
 });
 
@@ -166,6 +187,20 @@ async function removeAccount(request, env, db, now) {
   return json({ removed: true }, 200, { "Set-Cookie": cookie("", 0) });
 }
 
+async function newsletter(request, db, now) {
+  const user = await signedIn(request, db, now), body = await readBody(request);
+  if (typeof body.on !== "boolean") throw new Refusal(400, "bad_choice");
+  await db.saveNewsletter(user.id, body.on, now);
+  return json({ newsletter: body.on });
+}
+
+/** For the owner of the site: how many accounts, and the emails of those who asked for the newsletter. No other email is given. */
+async function subscribers(request, env, db, now) {
+  const user = await signedIn(request, db, now);
+  if (!isOwner(user, env)) throw new Refusal(403, "owner_only");
+  return json({ total: await db.countUsers(), newsletter: await db.newsletter() });
+}
+
 async function logout(request, db) {
   const token = readToken(request);
   if (token) await db.removeSession(await hash(token));
@@ -185,9 +220,9 @@ async function webhook(request, env, db, now) {
 export async function handleApi(request, env, now = Date.now()) {
   const { pathname, origin } = new URL(request.url), route = request.method + " " + pathname.slice(5);
   try {
-    if (route === "GET access") return json({ level: await accessLevel(request, env, now) });
+    if (route === "GET access") return json(await accessOf(request, env, now));
     if (route === "GET fema") return await fema.fetch(request);
-    if (route === "GET offer") return json({ accounts: accountsOpen(env), sales: salesOpen(env), plans: salesOpen(env) ? await planPrices(env, now) : {} });
+    if (route === "GET offer") return json({ accounts: accountsOpen(env), sales: salesOpen(env), trialDays: salesOpen(env) ? trialDays(env) : null, plans: salesOpen(env) ? await planPrices(env, now) : {} });
     if (!env.DB) throw new Refusal(503, "not_ready");
     const db = await createDatabase(env.DB);
     if (route === "POST stripe-webhook") return await webhook(request, env, db, now);
@@ -199,6 +234,8 @@ export async function handleApi(request, env, now = Date.now()) {
     switch (route) {
       case "POST login": return await login(request, env, db, now);
       case "POST verify": return await verify(request, env, db, now);
+      case "POST newsletter": return await newsletter(request, db, now);
+      case "GET subscribers": return await subscribers(request, env, db, now);
       case "POST refresh": return await refresh(request, env, db, now);
       case "POST checkout": return await checkout(request, env, db, now, origin);
       case "POST portal": return await portal(request, env, db, now, origin);
@@ -214,17 +251,17 @@ export async function handleApi(request, env, now = Date.now()) {
 
 /** The files of the site. Those of a tool are given only to visitors whose plan includes it. */
 export async function handleFile(request, env, now = Date.now()) {
-  if (!salesOpen(env)) return env.ASSETS.fetch(request);
-  const { pathname, origin } = new URL(request.url), refuse = (status) => new Response(null, { status, headers: { "Cache-Control": "no-store" } });
+  if (!accountsOpen(env)) return env.ASSETS.fetch(request);
+  const { pathname, search, origin } = new URL(request.url), refuse = (status) => new Response(null, { status, headers: { "Cache-Control": "no-store" } });
   // No file of the site has such a path: it could only serve to go around the check below.
   if (/%|\\|\/\//.test(pathname)) return refuse(404);
   const needed = levelNeeded(pathname);
   if (!needed) return env.ASSETS.fetch(request);
-  let level;
-  try { level = await accessLevel(request, env, now); }
+  let access;
+  try { access = await accessOf(request, env, now); }
   catch (error) { console.error("access not checked", error?.name); return refuse(503); }
-  if (level < needed) return /\.js$/i.test(pathname) ? refuse(403)
-    : new Response(null, { status: 302, headers: { Location: `${origin}/account.html?need=${planFor(needed)}#subscription`, "Cache-Control": "no-store" } });
+  if (access.level < needed) return /\.js$/i.test(pathname) ? refuse(403)
+    : new Response(null, { status: 302, headers: { Location: `${origin}/account.html?${access.guest ? "next=" + encodeURIComponent(pathname + search) + "#sign" : `need=${planFor(needed)}#subscription`}`, "Cache-Control": "no-store" } });
   const file = await env.ASSETS.fetch(request), headers = new Headers(file.headers);
   headers.set("Cache-Control", "private, no-cache");
   return new Response(file.body, { status: file.status, headers });

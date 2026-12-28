@@ -374,3 +374,12 @@ test("gives the official address of the lot under a point", async () => {
   assert.deepEqual(await miami(""), ["1340 LINCOLN RD, Miami, FL 33145", 2]);
   for (const url of urls) assert.doesNotMatch(url, /OWN|NAME_LINE|PADDR|MAILING/i);
 });
+
+test("asks Palm Beach photos by the corners of each map square", async () => {
+  const { palmBeachPhotoUrl, hasSharpPhotos } = await load("satellite.js");
+  const box = (coords) => new URL(palmBeachPhotoUrl(coords)).searchParams.get("bbox").split(",").map(Math.round);
+  assert.deepEqual(box({ x: 0, y: 0, z: 0 }), [-20037508, -20037508, 20037508, 20037508]);
+  assert.deepEqual(box({ x: 1, y: 0, z: 1 }), [0, 0, 20037508, 20037508]);
+  assert.equal(hasSharpPhotos({ latitude: 25.75, longitude: -80.24 }), true);
+  assert.equal(hasSharpPhotos({ latitude: 27.93, longitude: -82.48 }), false);
+});

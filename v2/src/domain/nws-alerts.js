@@ -1,7 +1,7 @@
 /**
  * NOAA/National Weather Service active-alert adapter.
- * Browser requests go through the restricted CoastalScore Worker so the NWS
- * User-Agent contact can be supplied server-side. Alerts are operational,
+ * Requests go through the CoastalScore Worker when its URL is configured;
+ * otherwise the browser queries the NWS directly. Alerts are operational,
  * not historical climate-risk evidence.
  */
 import { createEvidenceRecord, EvidenceStatus } from "./quality.js";
@@ -22,10 +22,12 @@ export async function lookupActiveNwsAlerts({
       !Number.isFinite(lon) || lon < -180 || lon > 180) {
     return unavailable("Valid decimal latitude and longitude are required.");
   }
-  if (!String(workerUrl || "").trim()) {
+  const direct = !String(workerUrl || "").trim();
+  if (direct && typeof document === "undefined") {
     return unavailable("NWS Worker URL is not configured.");
   }
   try {
+    if (direct) return toRecord(await fetchDirect(lat, lon, fetchImpl), lat, lon, "NWS point metadata followed by active alerts query from the browser");
     const url = new URL(String(workerUrl).trim());
     if (url.protocol !== "https:") return unavailable("NWS Worker URL must use HTTPS.");
     url.searchParams.set("lat", String(lat));
@@ -41,6 +43,36 @@ export async function lookupActiveNwsAlerts({
         !Array.isArray(payload.alerts)) {
       return unavailable("NWS Worker response did not match the expected data contract.");
     }
+    return toRecord(payload, lat, lon, "NWS point metadata followed by active alerts query through a restricted server-side relay");
+  } catch (error) {
+    return unavailable(error?.message || "NWS alert lookup failed.");
+  }
+}
+
+// api.weather.gov allows browser requests, so no relay is required.
+// It redirects coordinates with trailing zeros, hence Number().
+async function fetchDirect(lat, lon, fetchImpl) {
+  const get = async (target) => {
+    const response = await fetchImpl(target, { headers: { Accept: "application/geo+json" } });
+    if (!response.ok) throw new Error("NWS returned HTTP " + response.status + ".");
+    return response.json();
+  };
+  const point = await get(`https://api.weather.gov/points/${Number(lat.toFixed(4))},${Number(lon.toFixed(4))}`);
+  const zone = String(point?.properties?.forecastZone || "").split("/").pop();
+  if (!/^[A-Z]{2}Z\d{3}$/.test(zone)) throw new Error("NWS did not return a forecast zone.");
+  const data = await get(`https://api.weather.gov/alerts/active?zone=${zone}`);
+  if (!Array.isArray(data?.features)) throw new Error("NWS alert data unavailable.");
+  return {
+    forecastZone: zone,
+    queriedAt: new Date().toISOString(),
+    alerts: data.features.map(({ properties: p = {} }) => ({
+      event: p.event, severity: p.severity, urgency: p.urgency,
+      headline: p.headline, effective: p.effective, expires: p.expires
+    }))
+  };
+}
+
+function toRecord(payload, lat, lon, method) {
     const alertsUrl = new URL("https://api.weather.gov/alerts/active");
     alertsUrl.searchParams.set("zone", payload.forecastZone);
     return createEvidenceRecord({
@@ -61,7 +93,7 @@ export async function lookupActiveNwsAlerts({
         longitude: Number(payload.coordinates?.lon ?? lon),
         forecastZone: payload.forecastZone
       },
-      method: "NWS point metadata followed by active alerts query through a restricted server-side relay",
+      method,
       limitations: [
         "Operational alerts are time-sensitive and are not a historical climate-risk measure.",
         "Alerts apply to the NWS forecast zone, not necessarily to the exact parcel or building.",
@@ -69,7 +101,4 @@ export async function lookupActiveNwsAlerts({
         "This feed does not replace FEMA flood maps, NOAA historical datasets or local emergency guidance."
       ]
     });
-  } catch (error) {
-    return unavailable(error?.message || "NWS alert lookup failed.");
-  }
 }

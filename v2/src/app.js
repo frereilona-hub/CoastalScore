@@ -1,3 +1,4 @@
+import { addressFromListingUrl } from "./domain/listing-link.js";
 import { calculateOperatingScenario } from "./domain/financial.js";
 import { createEvidenceRecord, EvidenceStatus } from "./domain/quality.js";
 import { preparePropertyLocation, assessConfirmedPropertyLocation } from "./domain/property-analysis.js";
@@ -151,6 +152,42 @@ function initializeMap() {
   });
 }
 
+let parcelLayer = null;
+let parcelRequest = 0;
+
+// Also invalidates any request still in flight, so a late reply cannot redraw an old outline.
+function clearParcel() {
+  parcelRequest += 1;
+  if (parcelLayer) { parcelLayer.remove(); parcelLayer = null; }
+  byId("parcelStatus").textContent = "";
+}
+
+// Parcel outline from the Miami-Dade Property Appraiser (Miami-Dade County only).
+async function showParcel({ latitude, longitude }) {
+  clearParcel();
+  const request = parcelRequest;
+  const url = new URL("https://gisfs.miamidade.gov/mdarcgis/rest/services/MD_PA_PropertySearch/MapServer/1/query");
+  url.search = new URLSearchParams({
+    geometry: `${longitude},${latitude}`, geometryType: "esriGeometryPoint", inSR: "4326",
+    spatialRel: "esriSpatialRelIntersects", outFields: "FOLIO", outSR: "4326", f: "geojson"
+  });
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    const data = await response.json();
+    if (request !== parcelRequest) return;
+    if (!response.ok || !Array.isArray(data.features)) throw new Error();
+    if (!data.features.length) {
+      byId("parcelStatus").textContent = "No parcel found under this pin. Outlines cover Miami-Dade County only; if the property is there, move the pin onto the building and confirm again.";
+      return;
+    }
+    parcelLayer = window.L.geoJSON(data, { interactive: false }).addTo(map);
+    const folios = data.features.map((f) => f.properties?.FOLIO).filter(Boolean).join(", ");
+    byId("parcelStatus").textContent = `Parcel outline shown. Folio: ${folios || "data unavailable"}`;
+  } catch {
+    if (request === parcelRequest) byId("parcelStatus").textContent = "Parcel data unavailable.";
+  }
+}
+
 function showMap(coordinates) {
   if (!window.L) {
     showLocationError("The map library did not load. Check the network connection and reload the page.");
@@ -187,7 +224,16 @@ function moveMarker(latitude, longitude) {
 }
 
 async function createPropertyDraft() {
-  const address = byId("address").value.trim();
+  let address = byId("address").value.trim();
+  if (/^https?:\/\//i.test(address)) {
+    const found = addressFromListingUrl(address);
+    if (!found) {
+      byId("addressStatus").textContent = "This listing link does not contain a street address. Type the address instead.";
+      return;
+    }
+    address = found;
+    byId("address").value = found;
+  }
   if (!address) {
     byId("addressStatus").textContent = "Enter an address to start.";
     byId("address").focus();
@@ -200,6 +246,7 @@ async function createPropertyDraft() {
   byId("analyze").disabled = true;
   byId("locationPanel").classList.add("hidden");
   byId("evidencePanel").classList.add("hidden");
+  clearParcel();
   neighborhoodSnapshot = null;
   climateEvidenceRecords = [];
   renderClimateDashboard([]);
@@ -432,6 +479,7 @@ async function confirmPropertyLocation() {
 function cancelLocation() {
   preparedLocation = null;
   selectedCoordinates = null;
+  clearParcel();
   byId("locationPanel").classList.add("hidden");
   byId("addressStatus").textContent = "Location confirmation cancelled. No hazard lookup was run.";
 }
@@ -596,7 +644,10 @@ byId("analyze").addEventListener("click", createPropertyDraft);
 byId("address").addEventListener("keydown", (event) => {
   if (event.key === "Enter") createPropertyDraft();
 });
-byId("confirmLocation").addEventListener("click", confirmPropertyLocation);
+byId("confirmLocation").addEventListener("click", async () => {
+  await confirmPropertyLocation();
+  if (selectedCoordinates && map) await showParcel(selectedCoordinates);
+});
 byId("cancelLocation").addEventListener("click", cancelLocation);
 byId("saveScenario").addEventListener("click", saveFinancialScenario);
 renderSavedScenarios();

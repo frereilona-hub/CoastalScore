@@ -10,6 +10,7 @@ import { createEvidenceRecord, EvidenceStatus } from "./quality.js";
 
 const RISK_INDEX = "https://services.arcgis.com/XG15cJAlne2vxtgt/arcgis/rest/services/National_Risk_Index_Census_Tracts/FeatureServer/0/query";
 const ELEVATION = "https://epqs.nationalmap.gov/v1/json";
+const ELEVATION_IMAGE = "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/identify";
 const SEA_LEVEL = "https://coast.noaa.gov/arcgis/rest/services/dc_slr/";
 export const SEA_LEVEL_STEPS_FT = [1, 2, 3, 4, 5, 6];
 
@@ -95,28 +96,42 @@ export function interpretSeaLevel(elevationFt, readings) {
   return { result: "inconclusive", feet: null };
 }
 
-/** The USGS service is often slow on one request and quick on the next: ask again after a while and keep the first answer. */
-async function readElevation(coordinates, fetchImpl, askAgainAfterMs) {
-  const url = new URL(ELEVATION);
-  url.search = new URLSearchParams({ x: coordinates.longitude, y: coordinates.latitude, units: "Feet", wkid: "4326", includeDate: "false" });
-  const ask = async () => {
-    const response = await fetchImpl(url.toString());
+const FEET_PER_METER = 3.28084;
+
+/**
+ * Two USGS servers give the same ground elevation, and each is slow at times. The next one is asked
+ * after a while, or at once when the last one fails. The first valid answer is kept.
+ */
+function readElevation({ latitude, longitude }, fetchImpl, askNextAfterMs) {
+  const ask = async (address, parameters, feetPerUnit) => {
+    const response = await fetchImpl(`${address}?${new URLSearchParams(parameters)}`);
     const raw = response.ok ? (await response.json())?.value : null;
-    const feet = raw === null || raw === undefined || raw === "" ? NaN : Number(raw);
-    if (!Number.isFinite(feet) || feet <= -1000) throw new Error("No elevation");
-    return feet;
+    const value = raw === null || raw === undefined || raw === "" ? NaN : Number(raw);
+    if (!Number.isFinite(value) || value <= -1000) throw new Error("No elevation");
+    return value * feetPerUnit;
   };
-  const first = ask();
-  let timer, settled = false;
-  first.then(() => { settled = true; clearTimeout(timer); }, () => clearTimeout(timer));
-  // Starts after the delay, or at once when the first request fails.
-  const second = Promise.race([new Promise((resolve) => { timer = setTimeout(resolve, askAgainAfterMs); }), first.catch(() => {})])
-    .then(() => settled ? Promise.reject(new Error("Not needed")) : ask());
-  try { return await Promise.any([first, second]); } catch { return null; }
+  const point = () => ask(ELEVATION, { x: longitude, y: latitude, units: "Feet", wkid: "4326", includeDate: "false" }, 1);
+  const image = () => ask(ELEVATION_IMAGE, {
+    geometry: JSON.stringify({ x: longitude, y: latitude, spatialReference: { wkid: 4326 } }), geometryType: "esriGeometryPoint",
+    returnGeometry: "false", returnCatalogItems: "false", f: "json"
+  }, FEET_PER_METER);
+  const requests = [point, image, point];
+
+  return new Promise((resolve) => {
+    let next = 0, failed = 0, timer;
+    const finish = (feet) => { clearTimeout(timer); next = requests.length; resolve(feet); };
+    const askNext = () => {
+      clearTimeout(timer);
+      if (next >= requests.length) return;
+      requests[next++]().then(finish, () => { if (++failed === requests.length) finish(null); else askNext(); });
+      timer = setTimeout(askNext, askNextAfterMs);
+    };
+    askNext();
+  });
 }
 
-export async function loadCoastalEvidence(coordinates, { fetchImpl = fetch, readWater = isUnderWater, askAgainAfterMs = 5000 } = {}) {
-  const elevation = readElevation(coordinates, fetchImpl, askAgainAfterMs);
+export async function loadCoastalEvidence(coordinates, { fetchImpl = fetch, readWater = isUnderWater, askNextAfterMs = 4000 } = {}) {
+  const elevation = readElevation(coordinates, fetchImpl, askNextAfterMs);
   const readings = Promise.all(SEA_LEVEL_STEPS_FT.map(async (feet) => ({ feet, water: await readWater(coordinates, feet, fetchImpl) })));
   const elevationFt = await elevation;
   const seaLevel = interpretSeaLevel(elevationFt, await readings);

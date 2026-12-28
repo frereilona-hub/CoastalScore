@@ -13,7 +13,7 @@ const { toFrench, translations } = vm.runInNewContext(
 
 test("every fixed text of the V2 page has a French version", () => {
   const body = html.slice(html.indexOf("<body"), html.indexOf('<script src="./fr.js"')).replace(/<script[\s\S]*?<\/script>/g, "");
-  const names = /^(Coastal|Score|MIAMI · FLORIDA|FR|EN|Condo)$/;
+  const names = /^(Coastal|Score|CoastalScore|MIAMI · FLORIDA|FR|EN|Condo)$/;
   const missing = [...body.matchAll(/>([^<>]+)</g), ...body.matchAll(/(?:placeholder|title|aria-label)="([^"]+)"/g)]
     .map((match) => match[1].replace(/&amp;/g, "&").trim())
     .filter((text) => /[A-Za-z]{3}/.test(text) && !/^https?:/.test(text) && !names.test(text))
@@ -28,4 +28,10 @@ test("translates texts that contain numbers", () => {
   assert.equal(toFrench("Mapped flood zone: AE · SFHA flag: T"), "Zone inondable : AE · zone à risque particulier (SFHA) : oui");
   assert.equal(toFrench("Landing Rd"), "Landing Rd");
   assert.equal(toFrench("1 Main St, Miami, FL"), "1 Main St, Miami, FL");
+});
+
+test("every tab opens a section that exists", () => {
+  const tabs = [...html.matchAll(/id="(tab-\w+)" aria-controls="(panel-\w+)"/g)];
+  assert.equal(tabs.length, 6);
+  for (const [, tab, panel] of tabs) assert.ok(html.includes(`id="${panel}" aria-labelledby="${tab}"`));
 });

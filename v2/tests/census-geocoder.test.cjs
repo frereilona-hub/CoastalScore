@@ -43,14 +43,58 @@ test("no match is distinct from unavailable and has no coordinates", async () =>
   assert.equal(result.coordinates, null);
 });
 
-test("uses a public pilot geocoder when the Census Worker is not configured", async () => {
+test("uses Photon map search as the primary pilot geocoder", async () => {
   const { geocodeUsAddress } = await loadAdapter();
   let called = false;
   const result = await geocodeUsAddress({
-    address: "1200 Brickell Ave, Miami, FL",
+    address: "1200 Brickell Ave, Miami, FL 33131",
     fetchImpl: async (url) => {
       called = true;
       const parsed = new URL(String(url));
+      assert.equal(parsed.hostname, "photon.komoot.io");
+      assert.equal(parsed.pathname, "/api/");
+      return { ok: true, json: async () => ({
+        features: [{
+          geometry: { type: "Point", coordinates: [-80.1918, 25.7617] },
+          properties: {
+            countrycode: "us", housenumber: "1200", street: "Brickell Ave",
+            city: "Miami", state: "Florida", postcode: "33131", country: "United States"
+          }
+        }]
+      }) };
+    }
+  });
+  assert.equal(called, true);
+  assert.equal(result.status, "matched");
+  assert.equal(result.source, "Photon / OpenStreetMap");
+  assert.equal(result.coordinates.latitude, 25.7617);
+  assert.equal(result.coordinates.longitude, -80.1918);
+  assert.match(result.matchedAddress, /Miami/);
+});
+
+test("rejects map search results outside the United States", async () => {
+  const { normalizePhotonResponse } = await loadAdapter();
+  const result = normalizePhotonResponse({
+    features: [{
+      geometry: { coordinates: [2.35, 48.86] },
+      properties: { countrycode: "fr", city: "Paris", country: "France" }
+    }]
+  }, "Paris");
+  assert.equal(result.status, "no_match");
+  assert.equal(result.coordinates, null);
+});
+
+test("falls back to Nominatim if Photon cannot find a U.S. address", async () => {
+  const { geocodeUsAddress } = await loadAdapter();
+  let count = 0;
+  const result = await geocodeUsAddress({
+    address: "1200 Brickell Ave, Miami, FL",
+    fetchImpl: async (url) => {
+      count++;
+      const parsed = new URL(String(url));
+      if (parsed.hostname === "photon.komoot.io") {
+        return { ok: true, json: async () => ({ features: [] }) };
+      }
       assert.equal(parsed.hostname, "nominatim.openstreetmap.org");
       return { ok: true, json: async () => [{
         lat: "25.7617", lon: "-80.1918",
@@ -58,13 +102,9 @@ test("uses a public pilot geocoder when the Census Worker is not configured", as
       }] };
     }
   });
-  assert.equal(called, true);
+  assert.equal(count, 2);
   assert.equal(result.status, "matched");
-  assert.equal(result.source, "OpenStreetMap Nominatim");
-  assert.equal(result.coordinates.latitude, 25.7617);
-  assert.equal(result.coordinates.longitude, -80.1918);
-  assert.match(result.limitations.join(" "), /not suitable for high-volume commercial production/);
-
+  assert.equal(result.source, "OpenStreetMap");
 });
 
 test("Census Worker remains the preferred geocoder when configured", async () => {

@@ -148,7 +148,7 @@ window.COASTAL_EN = {
   "Supprimer": "Delete",
   "ce résultat vaut pour un point de la carte. Il ne confirme pas que le bâtiment ou la parcelle se trouve dans la même zone. Un prêteur ou un assureur peut exiger une détermination propre au bien.": "this is a point-level map lookup, not confirmation that the building or parcel lies in the same zone. A lender or insurer may require a separate property-level determination.",
   "Les biens enregistrés depuis l’analyse, côte à côte, avec les mêmes sources.": "Properties saved from the analysis, side by side, with the same sources.",
-  "Les fiches restent dans ce navigateur. La zone, l’altitude et la montée des eaux valent pour le repère ; les dégâts de tempête sont une moyenne du secteur. Les rendements reposent sur vos hypothèses.": "Records stay in this browser. Zone, elevation and sea level apply to the map pin; storm damage is an area average. Returns rely on your assumptions.",
+  "Les fiches restent dans ce navigateur. L’altitude et la montée des eaux valent pour le repère ; la zone inondable tient compte de plusieurs points de la parcelle ; les dégâts de tempête sont une moyenne du secteur. Les rendements reposent sur vos hypothèses.": "Records stay in this browser. Elevation and sea level apply to the map pin; the flood zone takes several points of the parcel into account; storm damage is an area average. Returns rely on your assumptions.",
   "Fiches rapides FEMA": "Quick FEMA records",
   "Nouvelle fiche rapide": "New quick record",
   "Analysez un bien, puis cliquez sur « Enregistrer pour comparer ».": "Analyze a property, then click “Save for comparison”.",

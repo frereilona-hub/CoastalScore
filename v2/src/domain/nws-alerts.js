@@ -45,7 +45,7 @@ export async function lookupActiveNwsAlerts({
     }
     return toRecord(payload, lat, lon, "NWS point metadata followed by active alerts query through a restricted server-side relay");
   } catch (error) {
-    return unavailable(error?.message || "NWS alert lookup failed.");
+    return unavailable("The National Weather Service did not answer. Try again later: this does not mean there is no alert.");
   }
 }
 

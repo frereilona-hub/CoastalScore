@@ -1,5 +1,6 @@
 // Compare page: the analyses saved from v2/, side by side.
 import { readSavedAnalyses, removeAnalysis } from "./v2/src/domain/saved-property.js";
+import { MAX_FILE_BYTES, backupFileName, buildBackup, mergeBackup, readBackup } from "./v2/src/domain/backup.js";
 
 const host = document.getElementById("savedAnalyses");
 const money = (value) => (value < 0 ? "−$" : "$") + Math.round(Math.abs(value)).toLocaleString("en-US");
@@ -55,6 +56,7 @@ const ROWS = [
 function render() {
   const items = readSavedAnalyses(localStorage);
   document.getElementById("compareClient").hidden = items.length < 2;
+  document.getElementById("backupSave").disabled = !items.length;
   if (!items.length) {
     const empty = make("div", make("strong", "Aucun bien enregistré pour le moment"), "Analysez un bien, puis cliquez sur « Enregistrer pour comparer ».");
     empty.className = "empty-state";
@@ -92,6 +94,35 @@ function render() {
   wrap.tabIndex = 0;
   host.replaceChildren(wrap);
 }
+
+const status = (...parts) => document.getElementById("backupStatus").replaceChildren(...parts);
+
+document.getElementById("backupSave").addEventListener("click", () => {
+  const url = URL.createObjectURL(new Blob([buildBackup(readSavedAnalyses(localStorage))], { type: "application/json" }));
+  const link = make("a");
+  link.href = url;
+  link.download = backupFileName();
+  document.body.append(link);
+  link.click();
+  link.remove();
+  // Some phones read the file after the click.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  status(text("Fichier prêt. Envoyez-le-vous, puis ouvrez-le ici sur l’autre appareil."));
+});
+
+document.getElementById("backupFile").addEventListener("change", async ({ target }) => {
+  const [file] = target.files;
+  if (!file) return;
+  let items = null;
+  try { if (file.size <= MAX_FILE_BYTES) items = readBackup(await file.text()); } catch { /* the message below says so */ }
+  target.value = ""; // the same file can be chosen again
+  if (!items) { status(text("Ce fichier n’est pas une sauvegarde CoastalScore. Rien n’a été changé.")); return; }
+  try {
+    const { added, updated, kept } = mergeBackup(localStorage, items);
+    render();
+    status(text("Biens ajoutés :"), ` ${added} · `, text("mis à jour :"), ` ${updated} · `, text("déjà à jour :"), ` ${kept}`);
+  } catch { status(text("Le navigateur n’a pas pu garder ces biens. Rien n’a été changé.")); }
+});
 
 render();
 window.addEventListener("storage", render);

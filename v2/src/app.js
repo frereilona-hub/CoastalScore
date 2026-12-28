@@ -3,6 +3,7 @@ import { createEvidenceRecord, EvidenceStatus } from "./domain/quality.js";
 import { preparePropertyLocation, assessConfirmedPropertyLocation } from "./domain/property-analysis.js";
 import { calculateFinancialRiskScore, assessFloodScreening } from "./domain/scores.js";
 import { loadNeighborhoodSnapshot } from "./domain/neighborhood.js";
+import { buildClimateDashboard } from "./domain/climate-dashboard.js";
 
 const byId = (id) => document.getElementById(id);
 const money = (value) => new Intl.NumberFormat("en-US", {
@@ -21,6 +22,7 @@ let map = null;
 let marker = null;
 let selectedCoordinates = null;
 let neighborhoodSnapshot = null;
+let climateEvidenceRecords = [];
 
 // The legacy CoastalScore workspace already used this FEMA relay. Keep it as a
 // prefilled pilot endpoint, but always show the real lookup result as authoritative.
@@ -199,6 +201,8 @@ async function createPropertyDraft() {
   byId("locationPanel").classList.add("hidden");
   byId("evidencePanel").classList.add("hidden");
   neighborhoodSnapshot = null;
+  climateEvidenceRecords = [];
+  renderClimateDashboard([]);
   renderNeighborhood({ status: "unavailable", reason: "Confirm the property pin to load Census neighborhood estimates." });
 
   try {
@@ -278,9 +282,62 @@ function renderNeighborhood(snapshot) {
   host.append(note);
 }
 
+
+function renderClimateDashboard(records = []) {
+  const dashboard = buildClimateDashboard(records);
+  const items = [
+    ["flood", "Flood"], ["alerts", "Alerts"], ["wind", "Wind"],
+    ["heat", "Heat"], ["coastal", "Coastal"]
+  ];
+  for (const [key, prefix] of items) {
+    const item = dashboard[key];
+    const state = byId("climate" + prefix + "State");
+    const detail = byId("climate" + prefix + "Detail");
+    if (state) state.textContent = item.status === "verified" ? "Verified source" :
+      item.status === "estimated" ? "Estimated source" :
+      item.status === "unavailable" ? "Unavailable" : key === "coastal" ? "Manual screening" : "Not assessed";
+    if (detail) detail.textContent = item.detail;
+  }
+  const notice = byId("climateScoreNotice");
+  if (notice) notice.textContent = dashboard.explanation + " Climate Risk Score: not calculated.";
+  const alertsHost = byId("climateAlertList");
+  if (alertsHost) {
+    alertsHost.replaceChildren();
+    for (const alert of dashboard.alerts.items) {
+      const card = document.createElement("article");
+      card.className = "evidence-item";
+      const title = document.createElement("strong");
+      title.textContent = alert.event || "NWS alert";
+      const severity = document.createElement("div");
+      severity.textContent = "Severity: " + (alert.severity || "Not specified") +
+        " · Certainty: " + (alert.certainty || "Not specified") +
+        " · Urgency: " + (alert.urgency || "Not specified");
+      const headline = document.createElement("small");
+      headline.textContent = alert.headline || alert.description || "Open the official NWS alert feed for full details.";
+      card.append(title, severity, headline);
+      if (alert.effective || alert.expires) {
+        const dates = document.createElement("small");
+        dates.textContent = "Effective: " + (alert.effective || "not supplied") + " · Expires: " + (alert.expires || "not supplied");
+        card.append(dates);
+      }
+      if (alert.id) {
+        const link = document.createElement("a");
+        link.href = "https://api.weather.gov/alerts/" + encodeURIComponent(alert.id.split("/").pop());
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "Open official NWS alert";
+        card.append(link);
+      }
+      alertsHost.append(card);
+    }
+  }
+  return dashboard;
+}
+
 function renderEvidence(records) {
   const list = byId("evidenceList");
   list.replaceChildren();
+  renderClimateDashboard(records);
   for (const record of records) {
     const item = document.createElement("article");
     item.className = "evidence-item";
@@ -293,9 +350,15 @@ function renderEvidence(records) {
     const status = document.createElement("div");
     status.textContent = `Status: ${record.status}`;
     const detail = document.createElement("small");
-    detail.textContent = record.value
-      ? JSON.stringify(record.value)
-      : (record.limitations || []).join(" ");
+    if (record.metric === "fema_nfhl_point_lookup" && record.value) {
+      detail.textContent = record.value.floodZone
+        ? "Mapped flood zone: " + record.value.floodZone + (record.value.sfha ? " · SFHA flag: " + record.value.sfha : "")
+        : "No mapped feature intersected this point. This is not proof of no flood risk.";
+    } else if (record.metric === "nws_active_hazard_alerts" && record.value) {
+      detail.textContent = record.value.count + " active alert(s) in forecast zone " + record.value.zoneId + ".";
+    } else {
+      detail.textContent = (record.limitations || []).join(" ");
+    }
     item.append(title, status, detail);
     if (record.sourceUrl) {
       const link = document.createElement("a");
@@ -336,6 +399,7 @@ async function confirmPropertyLocation() {
       nwsWorkerUrl: byId("nwsWorkerUrl").value.trim()
     });
     byId("evidencePanel").classList.remove("hidden");
+    climateEvidenceRecords = result.climateEvidence;
     try {
       neighborhoodSnapshot = await loadNeighborhoodSnapshot({
         coordinates: selectedCoordinates,
@@ -508,7 +572,10 @@ function renderReport(){
  const rows=[
   ["Property",address],["Property type",p.profileType||"Not supplied"],["Bedrooms / bathrooms",(p.profileBeds||"—")+" / "+(p.profileBaths||"—")],
   ["Living area",p.profileArea?p.profileArea+" sq ft":"Not supplied"],["Year built",p.profileYear||"Not supplied"],
-  ["Climate risk","Not scored — verified datasets and methodology incomplete"],
+  ["Climate risk",buildClimateDashboard(climateEvidenceRecords).explanation],
+  ["FEMA flood evidence",buildClimateDashboard(climateEvidenceRecords).flood.detail],
+  ["Current NWS alerts",buildClimateDashboard(climateEvidenceRecords).alerts.detail],
+  ["Historical wind / heat / coastal", "Not assessed — validated historical datasets are not yet connected"],
   ["Neighborhood context",neighborhoodSnapshot?.status === "estimated" ? `${neighborhoodSnapshot.geographyName} · ACS ${neighborhoodSnapshot.dataPeriod} · median rent ${neighborhoodSnapshot.metrics.medianGrossRent.value == null ? "not available" : money(neighborhoodSnapshot.metrics.medianGrossRent.value)}` : "Not available — confirm location and configure the Census Worker"],
   ["Financial scenario",sc.ok?("NOI "+money(sc.netOperatingIncome)+" · annual cash flow "+money(sc.cashFlowAfterDebtService)+" · NOI yield "+sc.noiYieldPct.toFixed(2)+"%"):"Incomplete assumptions"],
   ["Downside case",sc.ok?("NOI "+money(sc.stress.netOperatingIncome)+" · cash flow "+money(sc.stress.cashFlowAfterDebtService)):"Not assessed"],

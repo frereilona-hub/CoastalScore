@@ -1,7 +1,8 @@
 // Shared by the client pages: language, agent's name and logo, message, printing. Nothing is sent anywhere.
 export const byId = (id) => document.getElementById(id);
-const AGENT_KEY = "coastalscore.agent.v1";
-const LOGO_KEY = "coastalscore.agentLogo.v1";
+export const AGENT_KEY = "coastalscore.agent.v1";
+export const LOGO_KEY = "coastalscore.agentLogo.v1";
+export const LOGO_SIZE = { width: 600, height: 240, type: "image/png" };
 const LANGUAGE_KEYS = ["coastalscore-language", "coastalscore-finder-language", "coastalscore-v2-language"];
 const COMMON_TEXTS = {
   agent: ["Votre nom", "Your name"], contact: ["Téléphone ou e-mail", "Phone or email"], client: ["Nom du client (facultatif)", "Client’s name (optional)"],
@@ -33,7 +34,7 @@ export function tableRow({ label, value, note, missing }, total = false) {
 }
 
 /** Redraws the picture smaller, which also drops hidden data such as the place where a photo was taken. */
-async function shrink(file, width, height, type) {
+export async function shrink(file, width, height, type) {
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();
@@ -111,7 +112,7 @@ export function createClientTools({ texts, date, ready, onRender, beforePrint })
     return display;
   }
 
-  const showLogo = pictureField("logo", { width: 600, height: 240, type: "image/png", keep: (picture) => {
+  const showLogo = pictureField("logo", { ...LOGO_SIZE, keep: (picture) => {
     if (picture) return write(LOGO_KEY, picture.src);
     try { localStorage.removeItem(LOGO_KEY); } catch { /* nothing was kept */ }
     return true;

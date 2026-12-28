@@ -60,6 +60,13 @@ for (const file of [
   "v2/src/domain/parcel-address.js",
   "v2/src/domain/parcel-map.js",
   "v2/src/domain/satellite.js",
+  "legal.html",
+  "legal.js",
+  "account.html",
+  "account.js",
+  "page-language.js",
+  "footer.js",
+  "offer.js",
   "parcels.html",
   "parcels.js"
 ]) {

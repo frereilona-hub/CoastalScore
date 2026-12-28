@@ -61,6 +61,7 @@ window.COASTAL_FR = {
     "Compare my properties": "Comparer mes biens",
     "Saved. Sea-level data is still loading: stay on this page a moment.": "Enregistré. La montée des eaux charge encore : restez un instant sur cette page.",
     "The county does not count it as an ordinary market sale.": "Le comté ne la compte pas comme une vente ordinaire.",
+    "My account": "Mon compte",
     "Map": "Plan",
     "Satellite": "Satellite",
     "Map background": "Fond de carte",

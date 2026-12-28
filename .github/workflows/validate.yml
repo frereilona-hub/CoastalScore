@@ -17,9 +17,13 @@ jobs:
           node-version: 22
       - name: Validate HTML and inline JavaScript
         run: node scripts/validate-site.mjs
+      - name: Run V2 domain tests
+        run: cd v2 && npm test
       - name: Check Cloudflare Worker JavaScript syntax
         run: |
+          node --check census-worker.js
           node --check fema-worker.js
+          node --check v2/census-geocoder-worker.js
           node --check api/property-finder/worker.js
           node --check v2/nws-alerts-worker.js
       - name: Validate Property Finder HTML and inline JavaScript

@@ -19,8 +19,9 @@ Serve the repository root with any static HTTP server, then open `/v2/`. ES modu
 - `src/domain/financial.js`: pure financial calculations from user-entered assumptions.
 - `src/domain/quality.js`: evidence status, provenance requirements and coverage.
 - `src/domain/fema.js`: FEMA NFHL point-lookup adapter; direct FEMA results, county fallback and unavailable results remain distinct.
-- `src/domain/nws-alerts.js`: browser adapter for the restricted NWS Worker; operational alerts are kept separate from long-term climate risk.
-- `nws-alerts-worker.js`: server-side NOAA/NWS relay. Deploy as a Cloudflare Worker and set the `CONTACT_EMAIL` environment variable to a real monitored project email; the Worker sends the required NWS User-Agent server-side.
+- `src/domain/nws-alerts.js`: queries the NWS directly from the browser, or through the NWS Worker when its URL is configured; operational alerts are kept separate from long-term climate risk.
+- `src/domain/listing-link.js`: reads the street address contained in a Zillow, Realtor or Redfin URL; the listing page is never fetched.
+- `nws-alerts-worker.js`: optional server-side NOAA/NWS relay. To use it, deploy as a Cloudflare Worker and set the `CONTACT_EMAIL` environment variable to a real monitored project email; the Worker sends the required NWS User-Agent server-side.
 - `src/domain/climate-catalog.js`: source and methodology registry for flood, active alerts, historical wind, heat and coastal indicators. Planned sources are explicitly marked as not connected.
 - `src/domain/climate-assessment.js`: evidence coverage aggregator (`assessed`, `partial`, `not_assessed`); it never creates a composite hazard score.
 - `src/domain/census-geocoder.js`: U.S. Census address geocoder adapter. Requires a controlled proxy because the Census API does not provide ordinary browser CORS access; returned coordinates are address-range interpolations, not rooftop coordinates.
@@ -33,7 +34,7 @@ Serve the repository root with any static HTTP server, then open `/v2/`. ES modu
 
 1. Connect the FEMA adapter to a deployed Worker URL after confirming the Worker is deployed and reachable.
 2. Deploy `census-worker.js` as a separate Cloudflare Worker. Set its `ALLOWED_ORIGIN` variable to the exact V2 application origin (currently `https://frereilona-hub.github.io`) and enter that Worker URL in the V2 Data connections panel. The Worker only permits the official Census address-geocoder endpoint; it is not an open proxy. The V2 UI now supports map-pin adjustment and confirmation before FEMA/NWS lookups.
-3. Deploy `nws-alerts-worker.js` as a separate Cloudflare Worker. Set `CONTACT_EMAIL` to a real monitored project email, then enter the deployed Worker URL in the V2 Data connections panel. The browser does not attempt to set the restricted `User-Agent` header itself.
+3. Optionally deploy `nws-alerts-worker.js` as a separate Cloudflare Worker. Set `CONTACT_EMAIL` to a real monitored project email, then enter the deployed Worker URL in the V2 Data connections panel. The browser does not attempt to set the restricted `User-Agent` header itself.
 4. Add long-term NOAA wind, heat and coastal datasets; keep them separate from live NWS alerts.
 5. Implement NOAA coastal and historical climate data adapters only after validating dataset coverage, licensing, spatial precision and update cadence.
 6. Add parcel-aware geospatial processing and report modules after source quality is established.
@@ -65,4 +66,4 @@ Run the V2 domain tests from this folder with `node --test tests/*.test.cjs`. Th
 - Historical wind, extreme heat and automated coastal inundation remain visibly not assessed until appropriate datasets, geographic coverage and methodology are integrated and validated.
 - NOAA's Sea Level Rise Viewer is linked as a manual screening resource. NOAA explicitly cautions that its maps show the scale of potential flooding, not exact locations, and omit some local factors.
 - The printable property report now includes the FEMA and NWS evidence summaries when available.
-- Deploy `v2/nws-alerts-worker.js` as a separate Cloudflare Worker and set a monitored `CONTACT_EMAIL` secret/variable before configuring its URL in Data connections. Do not query the NWS alerts service more frequently than its published guidance.
+- NWS alerts work without a relay. To use the optional one, deploy `v2/nws-alerts-worker.js` as a separate Cloudflare Worker and set a monitored `CONTACT_EMAIL` secret/variable before configuring its URL in Data connections. Do not query the NWS alerts service more frequently than its published guidance.

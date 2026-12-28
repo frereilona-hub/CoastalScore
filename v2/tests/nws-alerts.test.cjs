@@ -58,3 +58,27 @@ test("rejects invalid coordinates and non-HTTPS relay URLs", async () => {
   assert.equal(invalidUrl.status, "unavailable");
   assert.equal(called, false);
 });
+
+test("queries the NWS directly in a browser when no Worker is configured", async (t) => {
+  globalThis.document = {};
+  t.after(() => { delete globalThis.document; });
+  const { lookupActiveNwsAlerts } = await loadAdapter();
+  const urls = [];
+  const lookup = (zoneUrl) => lookupActiveNwsAlerts({
+    latitude: 25.76, longitude: -80.19,
+    fetchImpl: async (url) => {
+      urls.push(String(url));
+      return { ok: true, json: async () => String(url).includes("/points/")
+        ? { properties: { forecastZone: zoneUrl } }
+        : { features: [{ properties: { event: "Flood Warning", severity: "Severe" } }] } };
+    }
+  });
+  const record = await lookup("https://api.weather.gov/zones/forecast/FLZ172");
+  assert.equal(record.status, "verified");
+  assert.equal(record.value.count, 1);
+  assert.deepEqual(urls, [
+    "https://api.weather.gov/points/25.76,-80.19",
+    "https://api.weather.gov/alerts/active?zone=FLZ172"
+  ]);
+  assert.equal((await lookup("")).status, "unavailable");
+});

@@ -1,4 +1,5 @@
 import { readFileSync, existsSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 function validateHtml(path) {
   const html = readFileSync(path, "utf8");
@@ -10,6 +11,12 @@ function validateHtml(path) {
   for (const [index, source] of inlineScripts.entries()) {
     try { new Function(source); }
     catch (error) { throw new Error(path + " inline script " + (index + 1) + " has a syntax error: " + error.message); }
+  }
+
+  for (const [, src] of html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi)) {
+    if (!/^(https?:)?\/\//.test(src) && !existsSync(join(dirname(path), src))) {
+      throw new Error(path + " loads a missing local script: " + src);
+    }
   }
 
   const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map((match) => match[1]);

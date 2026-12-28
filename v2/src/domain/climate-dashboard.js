@@ -23,7 +23,7 @@ export function buildClimateDashboard(records = []) {
       : "No mapped feature intersected this point. This does not establish that the property has no flood risk.";
   }
   const alertValue = alerts?.value || null;
-  let alertDetail = reasonOf(alerts, "Configure the NWS Worker to retrieve current official alerts for this forecast zone.");
+  let alertDetail = reasonOf(alerts, "Confirm a property location to retrieve current official alerts for its forecast zone.");
   if (alerts && ["verified", "estimated"].includes(alerts.status)) {
     alertDetail = alertValue.count === 0
       ? "No active NWS alerts were returned for forecast zone " + alertValue.zoneId + " at the time checked. No alert does not mean no climate risk."

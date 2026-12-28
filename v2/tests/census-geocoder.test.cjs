@@ -43,12 +43,33 @@ test("no match is distinct from unavailable and has no coordinates", async () =>
   assert.equal(result.coordinates, null);
 });
 
-test("requires a controlled proxy and never returns fabricated coordinates", async () => {
+test("uses a public pilot geocoder when the Census Worker is not configured", async () => {
   const { geocodeUsAddress } = await loadAdapter();
   let called = false;
-  const missing = await geocodeUsAddress({ address: "1200 Brickell Ave, Miami, FL" });
-  assert.equal(missing.status, "unavailable");
-  assert.equal(missing.coordinates, null);
+  const result = await geocodeUsAddress({
+    address: "1200 Brickell Ave, Miami, FL",
+    fetchImpl: async (url) => {
+      called = true;
+      const parsed = new URL(String(url));
+      assert.equal(parsed.hostname, "nominatim.openstreetmap.org");
+      return { ok: true, json: async () => [{
+        lat: "25.7617", lon: "-80.1918",
+        display_name: "1200 Brickell Ave, Miami, Florida, USA"
+      }] };
+    }
+  });
+  assert.equal(called, true);
+  assert.equal(result.status, "matched");
+  assert.equal(result.source, "OpenStreetMap Nominatim");
+  assert.equal(result.coordinates.latitude, 25.7617);
+  assert.equal(result.coordinates.longitude, -80.1918);
+  assert.match(result.limitations.join(" "), /not suitable for high-volume commercial production/);
+
+});
+
+test("Census Worker remains the preferred geocoder when configured", async () => {
+  const { geocodeUsAddress } = await loadAdapter();
+  let called = false;
   const result = await geocodeUsAddress({
     address: "1200 Brickell Ave, Miami, FL",
     proxyUrl: "https://example.workers.dev/census",

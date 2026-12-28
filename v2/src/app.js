@@ -189,7 +189,7 @@ async function createPropertyDraft() {
   const proxyUrl = byId("censusProxyUrl").value.trim();
   byId("propertyTitle").textContent = address;
   byId("propertyState").textContent = "Geocoding…";
-  byId("addressStatus").textContent = "Checking the address with the U.S. Census Bureau…";
+  byId("addressStatus").textContent = "Looking up the address…";
   byId("analyze").disabled = true;
   byId("locationPanel").classList.add("hidden");
   byId("evidencePanel").classList.add("hidden");
@@ -206,7 +206,7 @@ async function createPropertyDraft() {
     }
     byId("propertyState").textContent = "Address matched";
     byId("addressStatus").textContent =
-      `Census matched: ${preparedLocation.geocode.matchedAddress || address}. Confirm the pin before hazard checks.`;
+      `${preparedLocation.geocode.source} matched: ${preparedLocation.geocode.matchedAddress || address}. Confirm the pin before hazard checks.`;
     showMap(preparedLocation.geocode.coordinates);
   } catch (error) {
     byId("propertyState").textContent = "Not assessed";

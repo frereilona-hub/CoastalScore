@@ -7,6 +7,8 @@
  */
 const CENSUS_ROOT = "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress";
 const SOURCE = "U.S. Census Bureau Geocoding Services";
+const OSM_SOURCE = "OpenStreetMap Nominatim";
+let lastPublicGeocoderRequestAt = 0;
 
 export function buildCensusGeocoderUrl(address) {
   const value = String(address || "").trim();
@@ -61,20 +63,82 @@ export function normalizeCensusGeocoderResponse(payload, requestedAddress) {
   };
 }
 
-export async function geocodeUsAddress({ address, proxyUrl, fetchImpl = fetch }) {
-  let targetUrl;
+export function normalizeOpenStreetMapResponse(payload, requestedAddress) {
+  if (!Array.isArray(payload)) {
+    return unavailable(requestedAddress, "OpenStreetMap geocoder returned an unexpected response.");
+  }
+  const match = payload[0];
+  if (!match) {
+    return {
+      status: "no_match",
+      requestedAddress,
+      matchedAddress: null,
+      coordinates: null,
+      source: OSM_SOURCE,
+      sourceUrl: "https://nominatim.openstreetmap.org/",
+      matchType: "openstreetmap_address_match",
+      limitations: ["No OpenStreetMap address match was returned; no hazard lookup should run."]
+    };
+  }
+  const latitude = Number(match.lat);
+  const longitude = Number(match.lon);
+  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+      !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+    return unavailable(requestedAddress, "OpenStreetMap match did not contain valid coordinates.");
+  }
+  return {
+    status: "matched",
+    requestedAddress,
+    matchedAddress: match.display_name || requestedAddress,
+    coordinates: { latitude, longitude },
+    source: OSM_SOURCE,
+    sourceUrl: "https://nominatim.openstreetmap.org/",
+    matchType: "openstreetmap_address_match",
+    limitations: [
+      "Pilot geocoding fallback based on OpenStreetMap data; address coverage and rooftop precision vary.",
+      "Coordinates are not a parcel boundary or building survey. Confirm the pin on the map.",
+      "The public Nominatim service has a strict usage policy and no availability guarantee; it is not suitable for high-volume commercial production."
+    ]
+  };
+}
+
+async function geocodeWithOpenStreetMap(address, fetchImpl) {
+  // Nominatim's public service policy requires no more than one request per second.
+  const waitMs = Math.max(0, 1000 - (Date.now() - lastPublicGeocoderRequestAt));
+  if (waitMs) await new Promise(resolve => setTimeout(resolve, waitMs));
+  lastPublicGeocoderRequestAt = Date.now();
+  const url = new URL("https://nominatim.openstreetmap.org/search");
+  url.searchParams.set("format", "jsonv2");
+  url.searchParams.set("limit", "1");
+  url.searchParams.set("addressdetails", "1");
+  url.searchParams.set("countrycodes", "us");
+  url.searchParams.set("q", String(address || "").trim());
   try {
-    targetUrl = buildCensusGeocoderUrl(address);
+    const response = await fetchImpl(url.toString(), {
+      headers: { Accept: "application/json" }
+    });
+    if (!response.ok) return unavailable(address, `OpenStreetMap geocoder returned HTTP ${response.status}.`);
+    return normalizeOpenStreetMapResponse(await response.json(), address);
+  } catch (error) {
+    return unavailable(address, error?.message || "OpenStreetMap geocoding request failed.");
+  }
+}
+
+export async function geocodeUsAddress({ address, proxyUrl, fetchImpl = fetch }) {
+  try {
+    buildCensusGeocoderUrl(address);
   } catch (error) {
     return unavailable(String(address || ""), error.message);
   }
   const proxy = String(proxyUrl || "").trim();
-  if (!proxy) return unavailable(address, "A controlled Census proxy URL is not configured.");
+  // This fallback lets the public pilot geocode addresses before its dedicated
+  // Census Worker is deployed. It is intentionally not a production-scale service.
+  if (!proxy) return geocodeWithOpenStreetMap(address, fetchImpl);
   let endpoint;
   try {
     endpoint = new URL(proxy);
     if (!["https:", "http:"].includes(endpoint.protocol)) throw new Error();
-    endpoint.searchParams.set("target", targetUrl);
+    endpoint.searchParams.set("target", buildCensusGeocoderUrl(address));
   } catch {
     return unavailable(address, "Census proxy URL must be a valid HTTP(S) URL.");
   }

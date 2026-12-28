@@ -110,9 +110,12 @@ export default {
           502, origin, allowedOrigin);
       }
       const payload = await upstream.json();
-      if (!payload || typeof payload !== "object" || !payload.result ||
-          !Array.isArray(payload.result.addressMatches)) {
-        return json({ error: "Census geocoder returned an unexpected response." },
+      const validAddressResponse = target.pathname === CENSUS_PATH &&
+        Array.isArray(payload?.result?.addressMatches);
+      const validGeographyResponse = target.pathname === CENSUS_GEOGRAPHY_PATH &&
+        payload?.result?.geographies && typeof payload.result.geographies === "object";
+      if (!payload || typeof payload !== "object" || (!validAddressResponse && !validGeographyResponse)) {
+        return json({ error: "Census Geocoder returned an unexpected response." },
           502, origin, allowedOrigin);
       }
       return json(payload, 200, origin, allowedOrigin);

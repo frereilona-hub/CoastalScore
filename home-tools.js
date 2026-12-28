@@ -1,6 +1,8 @@
 // Opens or closes the tools of the home page that belong to a plan.
+import { showHomeReviews } from "./home-reviews.js";
 import { INVESTOR, loadAccess, lock } from "./access.js";
 
+showHomeReviews();
 const level = await loadAccess();
 const open = level >= INVESTOR && await import("./compare.js").then(() => true, () => false);
 if (!open) {

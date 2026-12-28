@@ -60,3 +60,10 @@ Dès que `ACCOUNTS_OPEN` vaut `yes`, il faut un compte pour essayer les outils :
 ## Essayer sur un ordinateur
 
 `npx wrangler dev --var ACCOUNTS_OPEN:yes --var MAIL_FROM:test@example.com` : l'e-mail s'affiche dans le terminal, il n'est pas envoyé.
+
+## Avis des clients
+
+- Une personne connectée écrit son avis dans « Mon compte » (un seul par compte, modifiable, supprimable).
+- Rien n’est public avant votre accord : dans votre propre compte (`OWNER_EMAIL`), la partie « Avis à vérifier » permet de publier ou de refuser.
+- Refusez seulement les insultes, les données personnelles, la publicité, les faux avis et le hors sujet. Cacher un avis parce qu’il est négatif, écrire de faux avis ou en acheter est interdit (États-Unis : règle de la FTC, 16 CFR 465 ; France : Code de la consommation).
+- L’accueil montre la note moyenne et les avis seulement quand au moins un vrai avis est publié.

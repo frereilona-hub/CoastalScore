@@ -46,3 +46,13 @@ test("the terms say the same things in both languages, and nothing is on sale wi
   assert.equal([...html.matchAll(/data-price="/g)].length, 3);
   assert.match(html, /ne sont pas encore en vente/);
 });
+
+test("the video exists in both languages, with captions and an image, small enough for the web", () => {
+  for (const language of ["fr", "en"]) {
+    for (const type of ["mp4", "webp", "vtt"]) {
+      const { size } = fs.statSync(path.join(__dirname, `../videos/coastalscore-${language}.${type}`));
+      assert.ok(size > 500 && size < 15e6, `${language}.${type}: ${size}`);
+    }
+    assert.equal(read(`videos/coastalscore-${language}.vtt`).split(" --> ").length, 9);
+  }
+});

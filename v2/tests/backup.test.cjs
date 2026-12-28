@@ -64,3 +64,12 @@ test("a backup keeps the latest figures and the latest remarks separately", asyn
   assert.deepEqual(JSON.parse(storage.getItem()).map((saved) => [saved.price, saved.followUp.note, saved.followUp.status]), [[5, "nouvelle", ""], [2, "à garder", "visited"]]);
   assert.deepEqual(mergeBackup(storage, readBackup(file)), { added: 0, updated: 0, kept: 2 });
 });
+
+test("a property saved too early is marked, also after a backup", async () => {
+  const { buildSavedAnalysis } = await load("saved-property.js");
+  const { buildBackup, readBackup } = await load("backup.js");
+  const save = (pending) => buildSavedAnalysis({ address: "1 A St", record: null, evidence: [], scenario: { ok: false }, inputs: {}, pending });
+  assert.equal(save(1).incomplete, true);
+  assert.equal("incomplete" in save(0), false);
+  assert.deepEqual(readBackup(buildBackup([save(1), save(0)])).map((saved) => saved.incomplete), [true, undefined]);
+});

@@ -54,7 +54,9 @@ export function buildSavedAnalysis({ address, record, evidence, scenario, inputs
     stressCashFlow: shown ? scenario.stress.cashFlowAfterDebtService : null,
     missing: scenario.ok ? missing : ["inputs"],
     sources: { usable: evidence.filter((item) => ["verified", "estimated"].includes(item?.status)).length, total: evidence.length + pending },
-    inputs, examples, estimated, facts
+    inputs, examples, estimated, facts,
+    // Saved while a source was still loading: a figure may be absent only for that reason.
+    ...(pending ? { incomplete: true } : {})
   };
 }
 

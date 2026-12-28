@@ -196,7 +196,7 @@ function isSameBuilding(result, reference, address) {
   return Math.hypot(north, east) < 300;
 }
 
-export async function geocodeUsAddress({ address, proxyUrl, censusLookup = null, refineLocation = null, fetchImpl = fetch }) {
+export async function geocodeUsAddress({ address, proxyUrl, censusLookup = null, refineLocation = null, parcelLookup = null, fetchImpl = fetch }) {
   try {
     buildCensusGeocoderUrl(address);
   } catch (error) {
@@ -222,7 +222,10 @@ export async function geocodeUsAddress({ address, proxyUrl, censusLookup = null,
     const nominatim = await geocodeWithOpenStreetMap(address, fetchImpl);
     if (nominatim.status === "matched") return nominatim;
     const photon = await geocodeWithPhoton(address, fetchImpl);
-    if (streetLevel) return isSameBuilding(photon, streetLevel, address) ? photon : streetLevel;
+    if (streetLevel) {
+      if (isSameBuilding(photon, streetLevel, address)) return photon;
+      return (parcelLookup && await parcelLookup(streetLevel).catch(() => null)) || streetLevel;
+    }
     if (photon.status === "matched") return photon;
     if ([photon, nominatim].some(result => result.status === "no_match")) {
       return photon.status === "no_match" ? photon : nominatim;

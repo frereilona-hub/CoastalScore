@@ -4,8 +4,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const read = (name) => fs.readFileSync(path.join(__dirname, "../src/domain", name), "utf8");
-const dataUrl = (source) => "data:text/javascript;base64," + Buffer.from(source).toString("base64");
-const load = (name) => import(dataUrl(read(name).replace('"./quality.js"', JSON.stringify(dataUrl(read("quality.js"))))));
+// Data URLs cannot resolve relative imports, so those are inlined too.
+const dataUrl = (name) => "data:text/javascript;base64," + Buffer.from(
+  read(name).replace(/"\.\/([\w-]+\.js)"/g, (_, imported) => JSON.stringify(dataUrl(imported)))
+).toString("base64");
+const load = (name) => import(dataUrl(name));
 const pin = { latitude: 25.75, longitude: -80.26 };
 const json = (body) => ({ ok: true, json: async () => body });
 const state = { CO_NO: 23, PARCEL_ID: "0341170130020", DOR_UC: "001", JV: 500000, ASMNT_YR: 2026, ACT_YR_BLT: 1950, TOT_LVG_AR: 1500, LND_SQFOOT: 7000, SALE_PRC1: 100, SALE_YR1: 2020, SALE_MO1: 5 };
@@ -152,4 +155,22 @@ test("uses the second map only for the same building when the first one is down"
   assert.equal((await locate("3801", -80.118)).coordinates.longitude, -80.118);
   assert.equal((await locate("3901", -80.118)).coordinates.longitude, -80.119);
   assert.equal((await locate("3801", -80.3)).coordinates.longitude, -80.119);
+});
+
+test("puts the pin on the parcel that carries the address", async () => {
+  const { findParcelPin, pointInside } = await load("parcel-pin.js");
+  // A U shape whose centre is outside: the point must fall in one of the arms.
+  const shape = { type: "Polygon", coordinates: [[[0, 0], [9, 0], [9, 9], [6, 9], [6, 1], [2, 1], [2, 9], [0, 9], [0, 0]]] };
+  assert.deepEqual(pointInside(shape), { latitude: 4.5, longitude: 7.5 });
+  assert.equal(pointInside(null), null);
+  const geocode = { status: "matched", matchedAddress: "345 BAYSHORE BLVD, TAMPA, FL, 33606", coordinates: { latitude: 27.9, longitude: -82.4 } };
+  const row = (PARCEL_ID, PHY_ADDR1, DOR_UC) => ({ properties: { CO_NO: 39, PARCEL_ID, PHY_ADDR1, DOR_UC } });
+  const run = (rows) => findParcelPin(geocode, async (url) => {
+    const where = new URL(url).searchParams.get("where");
+    if (where) assert.match(where, /PARCEL_ID='U'/);
+    return json({ features: where ? [{ geometry: shape }] : rows });
+  });
+  const found = await run([row("X", "3450 BAYSHORE BLVD", "001"), row("C", "345 BAYSHORE BLVD", "009"), row("U", "345 BAYSHORE BLVD 301", "004")]);
+  assert.equal(found.matchType, "state_parcel_point");
+  assert.equal(await run([row("X", "3450 BAYSHORE BLVD", "001"), row("Y", "345 S HYDE PARK AVE", "001")]), null);
 });

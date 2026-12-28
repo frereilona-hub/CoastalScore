@@ -9,10 +9,10 @@ import { lookupActiveNwsAlerts } from "./nws-alerts.js";
 import { assessClimateEvidence } from "./climate-assessment.js";
 
 export async function preparePropertyLocation({
-  address, censusProxyUrl, censusLookup = null, refineLocation = null, fetchImpl = fetch
+  address, censusProxyUrl, censusLookup = null, refineLocation = null, parcelLookup = null, fetchImpl = fetch
 }) {
   const geocode = await geocodeUsAddress({
-    address, proxyUrl: censusProxyUrl, censusLookup, refineLocation, fetchImpl
+    address, proxyUrl: censusProxyUrl, censusLookup, refineLocation, parcelLookup, fetchImpl
   });
   return {
     status: geocode.status === "matched" ? "awaiting_coordinate_confirmation" : geocode.status,

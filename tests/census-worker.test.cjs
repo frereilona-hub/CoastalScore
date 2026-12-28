@@ -72,3 +72,34 @@ test("preflight succeeds only for the configured application origin", async () =
   assert.equal(response.status, 204);
   assert.equal(response.headers.get("Access-Control-Allow-Origin"), origin);
 });
+
+const makeGeographyTarget = (overrides = {}) => {
+  const url = new URL("https://geocoding.geo.census.gov/geocoder/geographies/coordinates");
+  url.searchParams.set("x", "-80.1918");
+  url.searchParams.set("y", "25.7617");
+  url.searchParams.set("benchmark", "Public_AR_Current");
+  url.searchParams.set("vintage", "Current_Current");
+  url.searchParams.set("format", "json");
+  for (const [key, value] of Object.entries(overrides)) url.searchParams.set(key, value);
+  return url.toString();
+};
+
+test("proxies only the official Census reverse-geography endpoint", async () => {
+  const originalFetch = global.fetch;
+  global.fetch = async (url) => {
+    const parsed = new URL(url);
+    assert.equal(parsed.pathname, "/geocoder/geographies/coordinates");
+    return new Response(JSON.stringify({ result: { geographies: { "Census Tracts": [{ STATE: "12", COUNTY: "086", TRACT: "009801" }] } } }), { status: 200 });
+  };
+  try {
+    const response = await worker.fetch(request(makeGeographyTarget()), env);
+    assert.equal(response.status, 200);
+    const payload = await response.json();
+    assert.equal(payload.result.geographies["Census Tracts"][0].TRACT, "009801");
+  } finally { global.fetch = originalFetch; }
+});
+
+test("rejects malformed or unexpected reverse-geography parameters", async () => {
+  assert.equal((await worker.fetch(request(makeGeographyTarget({ vintage: "Census2010_Current" })), env)).status, 400);
+  assert.equal((await worker.fetch(request(makeGeographyTarget({ url: "https://attacker.example" })), env)).status, 400);
+});

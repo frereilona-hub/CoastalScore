@@ -375,7 +375,8 @@ async function createPropertyDraft() {
   byId("propertyState").textContent = "Geocoding…";
   byId("addressStatus").textContent = "Looking up the address…";
   byId("analyze").disabled = true;
-  byId("locationPanel").classList.add("hidden");
+  document.body.classList.remove("located");
+  byId("confirmLocation").disabled = true;
   byId("evidencePanel").classList.add("hidden");
   clearParcel();
   editedByUser.clear();
@@ -513,7 +514,9 @@ function renderClimateDashboard(records = []) {
       card.append(title, severity, headline);
       if (alert.effective || alert.expires) {
         const dates = document.createElement("small");
-        dates.textContent = "Effective: " + (alert.effective || "not supplied") + " · Expires: " + (alert.expires || "not supplied");
+        // Local time at the property, as NWS writes it.
+        const local = (value) => value ? String(value).slice(0, 16).replace("T", " ") : "not supplied";
+        dates.textContent = "Effective: " + local(alert.effective) + " · Expires: " + local(alert.expires);
         card.append(dates);
       }
       if (alert.id) {
@@ -644,6 +647,9 @@ async function confirmPropertyLocation() {
     byId("floodScreenScore").textContent = floodScreen.score === null ? "—" : String(floodScreen.score);
     byId("floodScreenLabel").textContent = floodScreen.label;
     byId("floodScreenDetail").textContent = floodScreen.explanation;
+    byId("floodFigure").dataset.level = floodScreen.score >= 70 ? "high" : "";
+    document.body.classList.add("located");
+    byId(window.matchMedia("(max-width:900px)").matches ? "keyFigures" : "locationPanel").scrollIntoView({ block: "start" });
     byId("locationState").textContent = "Location confirmed";
     byId("addressStatus").textContent =
       "Location confirmed. Results are below, each with its source.";
@@ -663,7 +669,9 @@ function cancelLocation() {
   preparedLocation = null;
   selectedCoordinates = null;
   clearParcel();
-  byId("locationPanel").classList.add("hidden");
+  document.body.classList.remove("located");
+  byId("confirmLocation").disabled = true;
+  byId("locationState").textContent = "Miami map · awaiting address";
   byId("addressStatus").textContent = "Location confirmation cancelled. No hazard lookup was run.";
 }
 
@@ -792,7 +800,7 @@ function renderComparison(){
  const table=document.createElement("table");table.style.width="100%";table.style.borderCollapse="collapse";
  const head=document.createElement("tr");
  ["Property / scenario","NOI","Annual cash flow","Cash-on-cash","Downside NOI"].forEach(t=>{const th=document.createElement("th");th.textContent=t;th.style.textAlign="left";th.style.padding="9px";head.append(th);});table.append(head);
- for(const x of items){const tr=document.createElement("tr");[x.title,money(x.noi),money(x.cashFlow??x.noi),x.cashOnCashPct==null?"n/a":x.cashOnCashPct.toFixed(2)+"%",money(x.stressNoi)].forEach(v=>{const td=document.createElement("td");td.textContent=v;td.style.padding="9px";td.style.borderTop="1px solid #dce6ee";tr.append(td);});table.append(tr);}
+ for(const x of items){const tr=document.createElement("tr");[x.title,money(x.noi),money(x.cashFlow??x.noi),x.cashOnCashPct==null?"n/a":x.cashOnCashPct.toFixed(2)+"%",money(x.stressNoi)].forEach(v=>{const td=document.createElement("td");td.textContent=v;td.style.padding="9px";td.style.borderTop="1px solid #d9e2e8";tr.append(td);});table.append(tr);}
  host.append(table);
 }
 function renderReport(){

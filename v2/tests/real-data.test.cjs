@@ -73,20 +73,23 @@ test("treats a blank NOAA map as dry only when the elevation agrees", async () =
   assert.equal(down.status, "unavailable");
 });
 
-test("asks for the elevation again when the first request is slow or fails", async () => {
+test("asks the second elevation server when the first is slow or fails", async () => {
   const { loadCoastalEvidence } = await load("climate-hazards.js");
-  const answer = (value) => ({ ok: true, json: async () => ({ value }) });
+  const answer = (value) => async () => ({ ok: true, json: async () => ({ value }) });
   const run = async (...replies) => {
-    let calls = 0;
-    const result = await loadCoastalEvidence({ latitude: 25.79, longitude: -80.13 }, { askAgainAfterMs: 20, readWater: async () => false, fetchImpl: () => replies[calls++]() });
-    await new Promise((resolve) => setTimeout(resolve, 40));
-    return [result.value?.elevationFt, calls];
+    const hosts = [];
+    const result = await loadCoastalEvidence({ latitude: 25.79, longitude: -80.13 }, { askNextAfterMs: 20, readWater: async () => false,
+      fetchImpl: (url) => { hosts.push(new URL(url).hostname.split(".")[0]); return replies[hosts.length - 1](); } });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    const feet = result.value?.elevationFt;
+    return [typeof feet === "number" ? Number(feet.toFixed(2)) : feet, hosts.join()];
   };
   const never = () => new Promise(() => {}), fails = async () => { throw new Error("down"); };
-  assert.deepEqual(await run(async () => answer("4.8")), [4.8, 1]);
-  assert.deepEqual(await run(never, async () => answer("4.8")), [4.8, 2]);
-  assert.deepEqual(await run(fails, async () => answer("0")), [0, 2]);
-  assert.deepEqual(await run(async () => answer("-1000000"), fails), [undefined, 2]);
+  assert.deepEqual(await run(answer("4.8")), [4.8, "epqs"]);
+  assert.deepEqual(await run(never, answer("2.6034")), [8.54, "epqs,elevation"]);
+  assert.deepEqual(await run(fails, answer("0")), [0, "epqs,elevation"]);
+  assert.deepEqual(await run(answer("-1000000"), answer("NoData"), answer("4.8")), [4.8, "epqs,elevation,epqs"]);
+  assert.deepEqual(await run(fails, fails, fails), [undefined, "epqs,elevation,epqs"]);
 });
 
 test("reads NOAA map tiles: blue is water, green and errors are no answer", async () => {

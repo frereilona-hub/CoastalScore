@@ -21,7 +21,7 @@ Le serveur (`server/worker.js`) tourne chez Cloudflare, avec le site. Tant que l
 ## 3. Paiement, d'abord en mode test
 
 1. Dans Stripe (mode test), créez trois produits avec un prix par mois ou par an.
-2. Activez le portail client : changer de carte, voir les factures, arrêter l'abonnement.
+2. Activez le portail client : changer de carte, voir les factures, arrêter l'abonnement et passer d'un abonnement à l'autre.
 3. Créez un webhook vers `https://votre-domaine.com/api/stripe-webhook`, version d'API `2025-06-30.basil`, avec : `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`.
 4. Ajoutez au Worker :
    - secrets : `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`
@@ -30,9 +30,22 @@ Le serveur (`server/worker.js`) tourne chez Cloudflare, avec le site. Tant que l
 5. Faites un essai complet : payer, voir l'abonnement, l'arrêter, supprimer le compte.
 6. Avant de passer aux vraies clés, supprimez les comptes d'essai : les clients du mode test n'existent pas en mode réel.
 
+## Ce que chaque abonnement ouvre
+
+| | Sans abonnement | Découverte | Investisseur | Agent |
+|---|---|---|---|---|
+| Analyse, annonces, parcellaire | non | oui | oui | oui |
+| Rentabilité, taxe, comparaison, remarques | non | non | oui | oui |
+| Page client et comparaison pour un client | non | non | non | oui |
+
+- La règle est dans `server/access.js`. Le serveur refuse les fichiers des outils fermés. Le simulateur de l'accueil et les fiches rapides FEMA sont seulement cachés, car ils font partie de la page d'accueil.
+- Rien n'est bloqué tant que `SALES_OPEN` ne vaut pas `yes`.
+- Pour laisser Découverte gratuit pour tous, ne créez pas `STRIPE_PRICE_DISCOVERY`.
+- Pour changer un prix, mettez le nouveau devant l'ancien, séparés par une virgule : `price_nouveau,price_ancien`. Les abonnés à l'ancien prix gardent leur accès.
+
 ## Avant la vraie ouverture
 
-- Bloquer les fonctions selon l'abonnement : aujourd'hui, payer ou non donne les mêmes outils.
+- Rendre le dépôt GitHub privé, une fois le site chez Cloudflare : le code des outils y est public.
 - Remplir l'entreprise dans `offer.js` et faire relire `legal.html` par un avocat.
 - Changer les textes « pas encore en vente », « sans compte » et « version d'essai » (`index.html`, `en.js`, `account.html`, `legal.html`).
 - Régler les taxes de vente (Stripe Tax ou comptable).

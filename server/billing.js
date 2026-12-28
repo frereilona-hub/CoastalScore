@@ -30,7 +30,10 @@ export async function stripe(env, method, path, values, idempotencyKey) {
   return data;
 }
 
-const planOf = (env, price) => PLANS.find((plan) => price && env["STRIPE_PRICE_" + plan.toUpperCase()] === price) || null;
+/** Prices of a plan: the first is on sale, any others are older ones that subscribers still pay. */
+const pricesOf = (env, plan) => String(env["STRIPE_PRICE_" + plan.toUpperCase()] || "").split(",").map((id) => id.trim()).filter(Boolean);
+export const priceOnSale = (env, plan) => pricesOf(env, plan)[0] || null;
+const planOf = (env, price) => PLANS.find((plan) => pricesOf(env, plan).includes(price)) || null;
 
 /** Copies the present subscription of a customer from Stripe. */
 export async function syncCustomer(env, db, customer) {
@@ -58,7 +61,7 @@ export async function planPrices(env, now) {
   if (prices && prices.key === env.STRIPE_SECRET_KEY && now - prices.at < PRICE_LIFE) return prices.plans;
   const plans = {};
   await Promise.all(PLANS.map(async (plan) => {
-    const id = env["STRIPE_PRICE_" + plan.toUpperCase()];
+    const id = priceOnSale(env, plan);
     if (!id) return;
     const price = await stripe(env, "GET", "prices/" + encodeURIComponent(id));
     if (price.active && Number.isInteger(price.unit_amount) && price.recurring?.interval_count === 1 && ["month", "year"].includes(price.recurring.interval)) {

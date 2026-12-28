@@ -67,7 +67,7 @@ export function clientContent(data, lang = "fr") {
     [t("Année de construction", "Year built"), profile.year],
     [t("Valeur marchande officielle", "Official market value"), record?.marketValue ? dollars(record.marketValue) + (record.marketValueYear ? ` (${record.marketValueYear})` : "") : null],
     [t("Valeur fiscale", "Assessed value"), record?.assessedValue ? dollars(record.assessedValue) + (record.assessedValueYear ? ` (${record.assessedValueYear})` : "") : null],
-    [t("Dernière vente", "Last sale"), sale ? dollars(sale.price) + (sale.date ? ` (${sale.date})` : "") + (sale.severalUnits ? t(", prix pour plusieurs lots", ", price for several units") : "") : null],
+    [t("Dernière vente", "Last sale"), sale ? dollars(sale.price) + (sale.date ? ` (${sale.date})` : "") + (sale.severalUnits ? t(", prix pour plusieurs lots", ", price for several units") : "") + (sale.unusual ? t(", hors marché ordinaire selon le comté", ", not an ordinary market sale for the county") : "") : null],
     [t("Numéro de parcelle", "Parcel number"), record?.parcelId]
   ].filter(([, value]) => value).map(([label, value]) => ({ label, value: String(value) }));
 
@@ -211,6 +211,6 @@ export function comparisonContent(items, lang = "fr", { costs = true, rental = f
       t("L’état du bâtiment et, en copropriété, les comptes, les réserves et les travaux votés.", "The building’s condition and, for a condo, its accounts, reserves and approved works.")
     ],
     limits: limits(t),
-    sources: t("Sources : ", "Sources: ") + "Florida Department of Revenue · Miami-Dade Property Appraiser · FEMA · NOAA · USGS · U.S. Census"
+    sources: t("Sources : ", "Sources: ") + "Florida Department of Revenue · Miami-Dade Property Appraiser · Broward County · FEMA · NOAA · USGS · U.S. Census"
   };
 }

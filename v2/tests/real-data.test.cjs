@@ -193,3 +193,79 @@ test("puts the pin on the parcel that carries the address", async () => {
   assert.equal(found.matchType, "state_parcel_point");
   assert.equal(await run([row("X", "3450 BAYSHORE BLVD", "001"), row("Y", "345 S HYDE PARK AVE", "001")]), null);
 });
+
+test("adds Broward bedrooms, half baths and sales, without owners", async () => {
+  const { loadPropertyRecord } = await load("property-record.js");
+  const home = { ...state, CO_NO: 16, PARCEL_ID: "504211510016", SALE_PRC1: 0 };
+  const urls = [];
+  const run = (row) => loadPropertyRecord(pin, async (url) => {
+    urls.push(String(url));
+    if (String(url).includes("Cadastral")) return json({ features: [{ properties: home }] });
+    return row ? json({ features: [{ properties: row }] }) : json({ error: { code: 500 } });
+  });
+  const april = Date.UTC(2022, 3, 21);
+  const record = await run({ BEDS: 3, BATHS: 2.1, STAMP_AMOUNT_1: 0.7, SALE_DATE_1: Date.UTC(2024, 1, 1), STAMP_AMOUNT_2: 8470, SALE_DATE_2: april, SALE_VER2: "Q", SALE2_QUAL_CODE: "01" });
+  assert.deepEqual([record.beds, record.baths, record.marketValue, record.livingArea], [3, 2.5, 500000, 1500]);
+  assert.deepEqual(record.lastSale, { price: 1210000, date: "2022-04" });
+  assert.match(record.source, /Broward/);
+  assert.equal((await run({ BEDS: 0, BATHS: null, STAMP_AMOUNT_1: 700, SALE_DATE_1: april, SALE_VER1: "D" })).lastSale.unusual, true);
+  assert.equal((await run({ BEDS: 0, BATHS: 2, STAMP_AMOUNT_1: 7000, SALE_DATE_1: april, SALE_VER1: "E", SALE1_QUAL_CODE: "05" })).lastSale.severalUnits, true);
+  assert.equal((await run({ BEDS: 0, BATHS: 2 })).beds, null);
+  const without = await run(null);
+  assert.deepEqual([without.status, without.beds, without.source], ["found", null, "Florida Department of Revenue"]);
+  for (const url of urls) assert.doesNotMatch(url, /NAME_LINE|ADDRESS_LINE|OWN|MAIL/i);
+});
+
+test("matches Broward condo units by parcel number", async () => {
+  const { loadPropertyRecord, findUnit } = await load("property-record.js");
+  const unit = (PARCEL_ID, PHY_ADDR2) => ({ properties: { ...state, CO_NO: 16, PARCEL_ID, DOR_UC: "004", PHY_ADDR1: "4280 GALT OCEAN DR", PHY_ADDR2 } });
+  const stack = [unit("494319AM2630", "#22J"), unit("494319AM0820", "#7M")];
+  const run = (rows, works = true) => loadPropertyRecord(pin, async (url) => {
+    if (String(url).includes("QAlert")) return works ? json({ features: [{ properties: { FOLIO: "494319AM2630", BEDS: 2, BATHS: 2 } }] }) : json({ error: {} });
+    return json({ features: new URL(url).searchParams.get("where") ? stack : rows });
+  });
+  for (const result of [await run(stack), await run([stack[0]])]) {
+    assert.equal(findUnit(result.units, "22J").record.beds, 2);
+    assert.equal(findUnit(result.units, "7M").record.beds, null);
+  }
+  assert.equal((await run(stack, false)).units.length, 2);
+});
+
+test("finds a Broward parcel through the county map first, else through the state map", async () => {
+  const { loadPropertyRecord } = await load("property-record.js");
+  const place = { latitude: 26.18, longitude: -80.0968 };
+  const row = (PARCEL_ID, more) => ({ properties: { ...state, CO_NO: 16, PARCEL_ID, ...more } });
+  const run = async (folio, rows) => {
+    const asked = [];
+    const result = await loadPropertyRecord(place, async (url) => {
+      const parameters = new URL(url).searchParams, county = String(url).includes("BCPA");
+      asked.push((county ? "county" : "state") + (parameters.get("geometry") ? " map" : ""));
+      if (county) return json(folio ? { features: [{ properties: { FOLIO: folio, BEDS: 2, BATHS: 1 } }] } : { error: {} });
+      return json({ features: rows });
+    });
+    return [result, asked.join()];
+  };
+  const [home, homeAsked] = await run("504211510016", [row("504211510016")]);
+  assert.deepEqual([home.beds, home.marketValue, homeAsked], [2, 500000, "county map,state"]);
+  const villas = [row("494319AM0010", { DOR_UC: "004", PHY_ADDR1: "10 PALM DR" }), row("494319AM0020", { DOR_UC: "004", PHY_ADDR1: "12 PALM DR" })];
+  const [condo, condoAsked] = await run("494319AM0000", villas);
+  assert.deepEqual([condo.units.map((unit) => unit.label), condoAsked], [["10 PALM DR", "12 PALM DR"], "county map,state,county"]);
+  const [fallback, fallbackAsked] = await run(null, [row("504211510016")]);
+  assert.equal(fallback.status, "found");
+  assert.match(fallbackAsked, /^county map,county map,state map/);
+});
+
+test("puts the pin on the Broward parcel with exactly this address", async () => {
+  const { refineBrowardLocation } = await load("broward-address.js");
+  const square = { type: "Polygon", coordinates: [[[0, 0], [2, 0], [2, 2], [0, 2], [0, 0]]] };
+  const row = (FOLIO, SITUS_STREET_DIRECTION, SITUS_STREET_NAME, SITUS_STREET_TYPE) => ({ properties: { FOLIO, SITUS_STREET_NUMBER: "2100", SITUS_STREET_DIRECTION, SITUS_STREET_NAME, SITUS_STREET_TYPE } });
+  const run = (first, second = [], latitude = 26.21) => refineBrowardLocation({ status: "matched", matchedAddress: "2100 NE 68TH ST, FORT LAUDERDALE, FL, 33308", coordinates: { latitude, longitude: -80.117 } }, async (url) => {
+    if (/FOLIO=/.test(decodeURIComponent(url))) { assert.match(decodeURIComponent(url), /494212131820/); return json({ features: [{ geometry: square }] }); }
+    return json({ features: String(url).includes("QAlert") ? second : first });
+  });
+  const right = row("494212131820", "NE", "68", "ST"), wrong = row("494212139999", "NE", "68", "CT");
+  assert.deepEqual((await run([wrong, right])).coordinates, { latitude: 1, longitude: 1 });
+  assert.equal((await run([wrong], [right])).matchType, "county_property_point");
+  assert.equal(await run([wrong], [wrong]), null);
+  assert.equal(await run([right], [], 27.9), null);
+});

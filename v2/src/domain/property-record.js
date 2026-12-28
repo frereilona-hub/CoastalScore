@@ -3,15 +3,27 @@
  * addresses exist in these datasets and are deliberately never requested.
  *  - Florida Department of Revenue statewide cadastre: value, sale, year, area.
  *  - Miami-Dade Property Appraiser: also bedrooms and bathrooms.
+ *  - Broward County tax roll, published by the county: also bedrooms and bathrooms.
  */
 const STATE_LAYER = "https://services9.arcgis.com/Gh9awoU677aKree0/arcgis/rest/services/Florida_Statewide_Cadastral/FeatureServer/0/query";
 const COUNTY_LAYER = "https://services.arcgis.com/8Pc9XBTAsYuxx9Ny/arcgis/rest/services/PaGISView_gdb/FeatureServer/0/query";
 const STATE_FIELDS = "CO_NO,PARCEL_ID,DOR_UC,JV,ASMNT_YR,ACT_YR_BLT,TOT_LVG_AR,LND_SQFOOT,SALE_PRC1,SALE_YR1,SALE_MO1,PHY_ADDR1,PHY_ADDR2,TAX_AUTH_C";
 const COUNTY_FIELDS = "FOLIO,TRUE_SITE_ADDR_NO_UNIT,TRUE_SITE_UNIT,TRUE_SITE_CITY,ASSESSED_VAL_CUR,ASSESSMENT_YEAR_CUR,DOR_DESC,BEDROOM_COUNT,BATHROOM_COUNT,HALF_BATHROOM_COUNT,BUILDING_HEATED_AREA,LOT_SIZE,YEAR_BUILT,DOS_1,PRICE_1";
 const MIAMI_DADE = 23;
+const BROWARD = 16;
+const BROWARD_SERVICES = "https://services.arcgis.com/JMAJrTsHNLrSsWf5/arcgis/rest/services/";
+// The first layer is recent but has few condo units. The second has them all, with older sales and values that are not used.
+export const BROWARD_LAYER = BROWARD_SERVICES + "PARCEL_POLY_BCPA_TAXROLL/FeatureServer/0/query";
+export const BROWARD_UNITS_LAYER = BROWARD_SERVICES + "QAlertBCPA_Parcel_TaxRoll/FeatureServer/3/query";
+const BROWARD_FIELDS = ["FOLIO", "BEDS", "BATHS", ...[1, 2, 3, 4, 5].flatMap((n) => [`SALE_DATE_${n}`, `STAMP_AMOUNT_${n}`, `SALE_VER${n}`, `SALE${n}_QUAL_CODE`])].join();
+/** A box around the county: its edges also hold a few places next to it. */
+export const nearBroward = ({ latitude, longitude }) => latitude > 25.95 && latitude < 26.34 && longitude > -80.89 && longitude < -80.06;
+const BROWARD_CONDO = /^\d{6}[A-Z]{2}/; // other numbers are shared by a whole subdivision
+const DEED_TAX_RATE = 0.007; // $0.70 per $100 of price, s. 201.02, F.S.
 // Leading characters of a parcel number shared by every unit of one condo.
-const CONDO_PREFIX = { 23: 9, 39: 10, 58: 10 }; // Miami-Dade, Hillsborough, Orange
+const CONDO_PREFIX = { 16: 8, 23: 9, 39: 10, 58: 10 }; // Broward, Miami-Dade, Hillsborough, Orange
 const CONDO_USE = "004";
+const UNITS_REASON = "This building has several units. Choose one below.";
 const PAGE = 2000; // both services stop at 2,000 rows per answer
 const MINIMUM_MARKET_SALE = 1000; // $0 to $100 deeds are transfers, not market sales
 
@@ -33,6 +45,39 @@ async function queryOnce(layer, params, fetchImpl) {
   const payload = await response.json();
   if (!Array.isArray(payload?.features)) throw new Error("Property records returned an unexpected response.");
   return payload.features;
+}
+
+/** Broward writes 2 baths and a half bath as 2.5, or as 2.1 in older rows. */
+function browardBaths(value) {
+  const number = positive(value);
+  return number && Math.floor(number) + (number % 1 > 0.05 ? 0.5 : 0);
+}
+
+/** Broward gives the tax paid on each deed, not the price. */
+function browardSale(row) {
+  for (let n = 1; n <= 5; n++) {
+    const price = Math.round((positive(row[`STAMP_AMOUNT_${n}`]) || 0) / DEED_TAX_RATE / 100) * 100;
+    if (price < MINIMUM_MARKET_SALE) continue;
+    const time = row[`SALE_DATE_${n}`];
+    const date = typeof time === "number" ? new Date(time).toISOString().slice(0, 7) : null;
+    return {
+      price, date,
+      ...(row[`SALE${n}_QUAL_CODE`] === "05" ? { severalUnits: true } : {}),
+      // "D" and "T": the county sets these aside, such as sales between relatives or by a bank.
+      ...(/^[DT]$/.test(row[`SALE_VER${n}`] || "") ? { unusual: true } : {})
+    };
+  }
+  return null;
+}
+
+/** Adds what only the county knows. The state keeps the value, the area and the year. */
+export function addBrowardDetails(record, row, { withSale = true } = {}) {
+  if (!row) return record;
+  return {
+    ...record, beds: positive(row.BEDS), baths: browardBaths(row.BATHS),
+    lastSale: (withSale && browardSale(row)) || record.lastSale,
+    source: "Broward County tax roll · Florida Department of Revenue"
+  };
 }
 
 export function normalizePropertyRecord(state, county) {
@@ -118,10 +163,12 @@ export function normalizeUnits(stateRows, countyRows = []) {
   const sales = count(saleKey);
   const names = count((record) => record.unit);
   const places = count((record) => record.unit + "|" + record.address);
+  // Condo villas have no unit number, but each has its own address.
+  const villas = records.every((record) => !record.unit && /^\d/.test(record.address)) && new Set(records.map((record) => record.address)).size === records.length;
   return records.map((record) => {
     // One deed for several units repeats its total price on each of them.
     if (record.lastSale) record.lastSale.severalUnits = sales.get(saleKey(record)) > 1;
-    const label = !record.unit ? "№ " + record.parcelId
+    const label = !record.unit ? (villas ? record.address : "№ " + record.parcelId)
       : names.get(record.unit) > 1 ? `${record.unit} · ${record.address}` + (places.get(record.unit + "|" + record.address) > 1 ? " · " + record.parcelId : "") : record.unit;
     return { label, record };
   }).sort((a, b) => a.label.localeCompare(b.label, "en", { numeric: true }));
@@ -150,11 +197,58 @@ async function loadCountyUnits(building, prefix, fetchImpl) {
   return queryAll(COUNTY_LAYER, { where: `FOLIO LIKE '${prefix}%'`, outFields: COUNTY_FIELDS }, fetchImpl);
 }
 
+const loadBrowardCondo = (prefix, fetchImpl) =>
+  queryAll(STATE_LAYER, { where: `CO_NO=${BROWARD} AND PARCEL_ID LIKE '${prefix}%'`, outFields: STATE_FIELDS }, fetchImpl);
+
+/**
+ * The state map takes 5 to 30 seconds to find a pin, but answers quickly to a parcel number,
+ * and the county map gives that number at once. Null: use the state map, as for any other county.
+ */
+async function loadBrowardRecord({ latitude, longitude }, fetchImpl) {
+  if (!nearBroward({ latitude, longitude })) return null;
+  try {
+    const found = await query(BROWARD_LAYER, {
+      geometry: `${longitude},${latitude}`, geometryType: "esriGeometryPoint", inSR: "4326",
+      spatialRel: "esriSpatialRelIntersects", outFields: BROWARD_FIELDS, returnGeometry: "true"
+    }, fetchImpl);
+    const parcels = found.filter((parcel) => /^[A-Z0-9]{12}$/.test(parcel.properties?.FOLIO || ""));
+    const condo = BROWARD_CONDO.test(parcels[0]?.properties.FOLIO || "");
+    const prefix = parcels[0]?.properties.FOLIO.slice(0, CONDO_PREFIX[BROWARD]);
+    if (!parcels.length || (condo ? parcels.some((parcel) => !parcel.properties.FOLIO.startsWith(prefix)) : parcels.length > 1)) return null;
+    const outline = { type: "FeatureCollection", features: [parcels[0]] };
+    if (condo) {
+      const units = normalizeUnits(await loadBrowardCondo(prefix, fetchImpl));
+      if (!units.length) return null;
+      return { status: "units", outline, units: await addBrowardUnitDetails(units, prefix, fetchImpl), reason: UNITS_REASON };
+    }
+    const row = parcels[0].properties;
+    const [match] = await query(STATE_LAYER, { where: `CO_NO=${BROWARD} AND PARCEL_ID='${row.FOLIO}'`, outFields: STATE_FIELDS, returnGeometry: "false" }, fetchImpl);
+    const state = match?.properties;
+    // Co-ops and common areas follow the general path.
+    if (!state || state.DOR_UC === CONDO_USE || state.DOR_UC === "009") return null;
+    return { ...addBrowardDetails(normalizePropertyRecord(state, null), row), outline };
+  } catch { return null; }
+}
+
+/** Bedrooms and bathrooms of every unit; the list stays useful without them. */
+async function addBrowardUnitDetails(units, prefix, fetchImpl) {
+  try {
+    const rows = await queryAll(BROWARD_UNITS_LAYER, { where: `FOLIO LIKE '${prefix}%'`, outFields: "FOLIO,BEDS,BATHS" }, fetchImpl);
+    const byFolio = new Map(rows.map((row) => [row.FOLIO, row]));
+    return units.map((unit) => ({ ...unit, record: addBrowardDetails(unit.record, byFolio.get(unit.record.parcelId), { withSale: false }) }));
+  } catch { return units; }
+}
+
 async function loadUnits(state, building, stacked, fetchImpl) {
   const county = Number(state.CO_NO);
   const length = CONDO_PREFIX[county];
   const prefix = String(state.PARCEL_ID || "").slice(0, length);
   if (!length || !/^[A-Z0-9]+$/i.test(prefix) || prefix.length < length) return normalizeUnits(stacked);
+  if (county === BROWARD) {
+    if (!BROWARD_CONDO.test(prefix)) return normalizeUnits(stacked);
+    const rows = stacked.length > 1 ? stacked : await loadBrowardCondo(prefix, fetchImpl);
+    return addBrowardUnitDetails(normalizeUnits(rows), prefix, fetchImpl);
+  }
   // The state file only holds the building itself for Miami-Dade condos.
   if (county === MIAMI_DADE) {
     const units = normalizeUnits([], await loadCountyUnits(building, prefix, fetchImpl));
@@ -204,6 +298,8 @@ async function buildingParcel(unit, { latitude, longitude }, fetchImpl) {
 }
 
 export async function loadPropertyRecord({ latitude, longitude }, fetchImpl = fetch) {
+  const broward = await loadBrowardRecord({ latitude, longitude }, fetchImpl);
+  if (broward) return broward;
   try {
     // No resultRecordCount: it makes this service take about a minute.
     const found = await query(STATE_LAYER, {
@@ -235,9 +331,16 @@ export async function loadPropertyRecord({ latitude, longitude }, fetchImpl = fe
       } catch {
         return { status: "unavailable", outline, reason: "The list of units could not be loaded. Confirm the location again." };
       }
-      return units.length ? { status: "units", outline, units, reason: "This building has several units. Choose one below." } : shared;
+      return units.length ? { status: "units", outline, units, reason: UNITS_REASON } : shared;
     }
-    return { ...normalizePropertyRecord(state, county), outline };
+    let record = normalizePropertyRecord(state, county);
+    if (Number(state.CO_NO) === BROWARD && /^[A-Z0-9]{12}$/.test(String(state.PARCEL_ID))) {
+      try {
+        const [match] = await query(BROWARD_LAYER, { where: `FOLIO='${state.PARCEL_ID}'`, outFields: BROWARD_FIELDS, returnGeometry: "false" }, fetchImpl);
+        record = addBrowardDetails(record, match?.properties);
+      } catch { /* the statewide record is enough */ }
+    }
+    return { ...record, outline };
   } catch {
     return { status: "unavailable", reason: "Property records could not be reached. Try again in a moment." };
   }

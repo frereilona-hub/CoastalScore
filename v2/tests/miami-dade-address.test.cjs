@@ -6,14 +6,15 @@ const path = require("node:path");
 const source = fs.readFileSync(path.join(__dirname, "../src/domain/miami-dade-address.js"), "utf8");
 const load = () => import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
 const geocode = { matchedAddress: "111 NW 1ST ST, MIAMI, FL, 33128", coordinates: { latitude: 25.77508, longitude: -80.19633 } };
-const reply = (...sites) => async () => ({ ok: true, json: async () => ({
-  features: sites.map((TRUE_SITE_ADDR, i) => ({ attributes: { TRUE_SITE_ADDR }, geometry: { x: -80.19 - i, y: 25.77 } }))
+const reply = (...sites) => async (url) => ({ ok: true, json: async () => ({
+  features: sites.map((site, i) => ({ site, geometry: { x: -80.19 - i, y: 25.77 } }))
+    .filter(({ site }) => new URL(url).searchParams.get("where") === `TRUE_SITE_ADDR_NO_UNIT='${site}'`)
 }) });
 
 test("moves the pin from the street to the county's property point", async () => {
   const { refineMiamiDadeLocation, toCountyAddress } = await load();
   assert.equal(toCountyAddress(geocode.matchedAddress), "111 NW 1 ST");
-  const refined = await refineMiamiDadeLocation(geocode, reply("111 NW 1 ST 200", "111 NW 1 ST"));
+  const refined = await refineMiamiDadeLocation(geocode, reply("111 NW 1 ST RD", "111 NW 1 ST"));
   assert.equal(refined.coordinates.longitude, -81.19);
   assert.equal(refined.matchType, "county_property_point");
 });

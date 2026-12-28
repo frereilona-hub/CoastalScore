@@ -440,6 +440,10 @@ async function createPropertyDraft() {
   byId("confirmLocation").disabled = true;
   byId("evidencePanel").classList.add("hidden");
   clearParcel();
+  // Until this address is placed, nothing can be confirmed with the previous one's position.
+  const lookup = lookupNumber;
+  preparedLocation = null;
+  selectedCoordinates = null;
   setSaveState(false);
   if (analyzedAddress && propertyKey(analyzedAddress) !== propertyKey(address)) resetPropertyCosts();
   analyzedAddress = address;
@@ -453,11 +457,13 @@ async function createPropertyDraft() {
   try {
     const parts = splitUnit(address);
     requestedUnit = parts.unit;
-    preparedLocation = await preparePropertyLocation({
+    const located = await preparePropertyLocation({
       address: parts.address, censusProxyUrl: proxyUrl, censusLookup: fetchCensusJsonp,
       refineLocation: (geocode) => refineMiamiDadeLocation(geocode, fetchWithRetry),
       parcelLookup: (geocode) => findParcelPin(geocode, fetchWithRetry)
     });
+    if (lookup !== lookupNumber) return;
+    preparedLocation = located;
     if (preparedLocation.geocode.status !== "matched") {
       byId("propertyState").textContent = "Not geocoded";
       showLocationError(
@@ -477,10 +483,11 @@ async function createPropertyDraft() {
     showMap(preparedLocation.geocode.coordinates);
     byId("locationPanel").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (error) {
+    if (lookup !== lookupNumber) return;
     byId("propertyState").textContent = "Not assessed";
     showLocationError(error?.message || "Address geocoding failed.");
   } finally {
-    byId("analyze").disabled = false;
+    if (lookup === lookupNumber || !preparedLocation) byId("analyze").disabled = false;
   }
 }
 
@@ -735,10 +742,12 @@ async function confirmPropertyLocation() {
     // Completes a record saved early, unless the user has changed the figures since.
     if (savedLookup === lookup && !figuresChanged) saveForComparison();
   } catch (error) {
+    if (lookup !== lookupNumber) return;
     byId("locationState").textContent = "Lookup incomplete";
     byId("addressStatus").textContent = error?.message || "Hazard lookup could not be completed.";
   } finally {
-    byId("confirmLocation").disabled = false;
+    // A late reply must not unlock the button while another address is being placed.
+    if (lookup === lookupNumber) byId("confirmLocation").disabled = false;
   }
 }
 
@@ -912,7 +921,7 @@ initializeDataConnections();
 initializeMap();
 byId("analyze").addEventListener("click", createPropertyDraft);
 byId("address").addEventListener("keydown", (event) => {
-  if (event.key === "Enter") createPropertyDraft();
+  if (event.key === "Enter" && !byId("analyze").disabled) createPropertyDraft();
 });
 byId("confirmLocation").addEventListener("click", confirmPropertyLocation);
 byId("unitSelect").addEventListener("change", chooseUnit);

@@ -205,6 +205,8 @@ window.COASTAL_EN = {
   "Analyser un premier bien": "Analyze a first property",
   "Analysez un bien, puis cliquez sur « Enregistrer pour comparer ». Vous le retrouverez ici, avec une case pour vos remarques et un menu de suivi : à visiter, visité, offre faite.": "Analyze a property, then click “Save for comparison”. You will find it here, with a box for your remarks and a status menu: to visit, visited, offer made.",
   "Enregistré avant la fin de l’analyse. Ouvrez-le et enregistrez-le à nouveau pour le compléter.": "Saved before the analysis finished. Open it and save it again to complete it.",
+  "Annonces": "Listings",
+  "Annonces à vendre": "Homes for sale",
   "Prix utilisé": "Price used",
   "Loyer mensuel utilisé": "Monthly rent used",
   "Rendement net": "Net yield",

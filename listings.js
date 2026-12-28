@@ -1,4 +1,4 @@
-// Home page: opens the homes for sale in a ZIP code on the chosen listing site.
+// Home and listings pages: opens the homes for sale in a ZIP code on the chosen listing site.
 import { listingLinks } from "./v2/src/domain/listing-search.js";
 
 document.getElementById("listingSearch").addEventListener("submit", (event) => {

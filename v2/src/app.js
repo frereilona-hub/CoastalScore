@@ -1,4 +1,6 @@
 import { addressFromListingUrl } from "./domain/listing-link.js";
+import { floridaZip, listingLinks } from "./domain/listing-search.js";
+import { TAX_YEAR, estimatePropertyTax, taxRate } from "./domain/property-tax.js";
 import { calculateOperatingScenario } from "./domain/financial.js";
 import { createEvidenceRecord, EvidenceStatus } from "./domain/quality.js";
 import { lookupFemaPoint } from "./domain/fema.js";
@@ -130,6 +132,12 @@ function refreshFinancials() {
     : scenario.resilience === "sensitive"
       ? "Sensitive to downside scenario"
       : "Negative under base scenario";
+  if (!Number(byId("insurance").value) && Number(byId("tax").value)) {
+    byId("financialRiskScore").textContent = "—";
+    byId("financialRiskLabel").textContent = "Add your insurance quote";
+    byId("financialRiskDrivers").textContent = "Without this cost the result would look better than it really is.";
+    return;
+  }
   if (!Number(byId("insurance").value) || !Number(byId("tax").value)) {
     // At $0 for insurance and tax, any score would look better than reality.
     byId("financialRiskScore").textContent = "—";
@@ -198,6 +206,7 @@ let propertyRecord = null;
 let requestedUnit = null;
 let buildingUnits = [];
 let lookupNumber = 0;
+let taxEstimated = false;
 // Fields the user typed in are never overwritten by public data.
 const editedByUser = new Set();
 let analyzedAddress = "";
@@ -309,6 +318,43 @@ function resetPropertyCosts() {
     byId(id).value = byId(id).defaultValue;
     editedByUser.delete(id);
   }
+  showTaxEstimate(null);
+}
+
+/** Follows the price until the user types a tax. An example price gives no estimate. */
+function refreshTaxEstimate() {
+  if (editedByUser.has("tax")) { showTaxEstimate(null); return; }
+  const rate = propertyRecord?.status === "found" ? taxRate(propertyRecord) : null;
+  const tax = exampleInputs.has("price") ? null : estimatePropertyTax(byId("price").value, rate);
+  if (tax || taxEstimated) byId("tax").value = tax ?? byId("tax").defaultValue;
+  showTaxEstimate(tax ? rate : null);
+}
+
+function showTaxEstimate(rate) {
+  taxEstimated = Boolean(rate);
+  const note = byId("taxNote");
+  note.replaceChildren();
+  note.classList.toggle("hidden", !rate);
+  if (!rate) return;
+  setText(note, ["Property tax: estimate for a buyer without homestead exemption, price ×", ` ${(rate.millage / 10).toFixed(2)}% `,
+    rate.exact ? "(official rate" : "(official county average", ` ${TAX_YEAR}, ${rate.place}). `,
+    ...(rate.exact ? [] : ["The exact rate depends on the city.", " "]),
+    "Waste fees and special assessments are not included.", " "]);
+  const link = document.createElement("a");
+  Object.assign(link, { href: rate.sourceUrl, target: "_blank", rel: "noopener", textContent: "Official rates" });
+  note.append(link);
+}
+
+/** Homes for sale in the ZIP code of the property on screen. */
+function showListingLinks(address) {
+  const zip = floridaZip(address);
+  byId("listingLinks").replaceChildren(...listingLinks(zip).map(([name, href]) => {
+    const link = document.createElement("a");
+    Object.assign(link, { className: "btn secondary", href, target: "_blank", rel: "noopener", textContent: name });
+    return link;
+  }));
+  byId("listingZip").textContent = zip || "";
+  byId("nearbyListings").classList.toggle("hidden", !zip);
 }
 
 const INPUT_IDS = {
@@ -322,11 +368,12 @@ function restoreSavedInputs() {
   const saved = readSavedAnalyses(localStorage).find((item) => item.id === propertyKey(analyzedAddress, propertyRecord?.unit));
   if (!saved) return;
   for (const [name, id] of Object.entries(INPUT_IDS)) {
-    if (saved.inputs[name] === undefined || saved.examples?.includes(id)) continue;
+    if (saved.inputs[name] === undefined || saved.examples?.includes(id) || saved.estimated?.includes(id)) continue;
     byId(id).value = saved.inputs[name];
     editedByUser.add(id);
     exampleInputs.delete(id);
   }
+  refreshTaxEstimate();
   setText(byId("financialSources"), "Your saved figures for this property are back.");
   refreshFinancials();
 }
@@ -340,7 +387,7 @@ function saveForComparison() {
   try {
     saveAnalysis(localStorage, buildSavedAnalysis({
       address: analyzedAddress, record: propertyRecord, evidence: climateEvidenceRecords,
-      scenario: calculateOperatingScenario(currentFinancialInputs()), inputs: currentFinancialInputs(), examples: [...exampleInputs],
+      scenario: calculateOperatingScenario(currentFinancialInputs()), inputs: currentFinancialInputs(), examples: [...exampleInputs], estimated: taxEstimated ? ["tax"] : [],
       pending: coastalPending ? 1 : 0
     }));
     savedLookup = lookupNumber;
@@ -351,7 +398,7 @@ function saveForComparison() {
   }
 }
 
-// Starts the calculator from real figures; insurance, tax and upkeep have no public source.
+// Starts the calculator from real figures; insurance and upkeep have no public source.
 function prefillFinancials() {
   const sale = propertyRecord?.lastSale;
   const recentSale = sale?.date && !sale.severalUnits && new Date().getFullYear() - Number(sale.date.slice(0, 4)) <= 5 ? sale.price : null;
@@ -374,7 +421,9 @@ function prefillFinancials() {
     exampleInputs[rent ? "delete" : "add"]("rent");
     notes.push(rent ? "Rent: median rent of the Census tract, not of this property." : "Rent: example value, no local figure found.", " ");
   }
-  notes.push("Enter your own insurance, tax and maintenance figures: no public source gives them.");
+  refreshTaxEstimate();
+  notes.push(taxEstimated ? "Enter your own insurance and maintenance figures: no public source gives them."
+    : "Enter your own insurance, tax and maintenance figures.");
   if (propertyRecord?.type === "Condo") notes.push(" ", "Condo: also enter the monthly HOA fee.");
   setText(byId("financialSources"), notes);
   refreshFinancials();
@@ -444,6 +493,7 @@ async function createPropertyDraft() {
   const lookup = lookupNumber;
   preparedLocation = null;
   selectedCoordinates = null;
+  showListingLinks("");
   setSaveState(false);
   if (analyzedAddress && propertyKey(analyzedAddress) !== propertyKey(address)) resetPropertyCosts();
   analyzedAddress = address;
@@ -473,6 +523,7 @@ async function createPropertyDraft() {
       return;
     }
     byId("propertyState").textContent = "Address matched";
+    showListingLinks(floridaZip(preparedLocation.geocode.matchedAddress) ? preparedLocation.geocode.matchedAddress : address);
     const onProperty = ["county_property_point", "state_parcel_point"].includes(preparedLocation.geocode.matchType);
     byId("addressStatus").textContent = onProperty
       ? `Property found: ${preparedLocation.geocode.matchedAddress}`
@@ -936,6 +987,7 @@ renderReport();
   byId(id).addEventListener("input", () => {
     editedByUser.add(id);
     exampleInputs.delete(id);
+    if (id === "price" || id === "tax") refreshTaxEstimate();
     refreshFinancials();
     figuresChanged = true;
     if (savedLookup === lookupNumber && !byId("saveProperty").disabled) setSaveState(true, "Figures changed: save again to update the comparison.");

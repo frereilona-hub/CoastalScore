@@ -27,6 +27,8 @@
     <p class="sub">La zone et l’altitude valent pour le repère. Les dégâts et le loyer sont des moyennes ou médianes du secteur, pas du bâtiment.</p></div></div>
    <div class="block"><h2>Avant de faire une offre</h2>
     <div class="checks"><div><h3>Vérifier la zone inondable et l’altitude</h3><p>Consultez la carte FEMA officielle et les documents d’altitude du bien.</p></div><div><h3>Demander un devis d’assurance</h3><p>Obtenez un devis récent correspondant au bâtiment, aux garanties et aux franchises.</p></div><div><h3>Tester la résistance du revenu net d’exploitation</h3><p>Simulez une hausse des primes, de la vacance locative et des coûts de prévention avant de comparer les rendements.</p></div></div></div>
+   <div class="block"><h2>Trouver des biens à vendre</h2><p class="sub">Entrez un code postal de Floride pour ouvrir les annonces en cours. Copiez ensuite le lien d’une annonce dans la barre de recherche en haut de cette page pour l’analyser.</p>
+    <form class="listing-search" id="listingSearch"><input id="listingZip" inputmode="numeric" autocomplete="postal-code" required pattern="3[2-4][0-9]{3}" maxlength="5" aria-label="ZIP code" placeholder="33139"><button class="btn primary" value="Zillow">Zillow</button><button class="btn primary" value="Redfin">Redfin</button><button class="btn primary" value="Realtor.com">Realtor.com</button></form></div>
    <div class="block"><h2>Vos outils</h2>
     <div class="tools"><button type="button" data-page="investment"><strong>Simuler la rentabilité</strong><span>Loyer, charges, prêt et scénario défavorable.</span></button><button type="button" data-page="compare"><strong>Comparer les biens</strong><span>Vos fiches enregistrées, côte à côte.</span></button><a href="./property-finder.html"><strong>Partir d’une annonce</strong><span>Collez un lien Zillow, Redfin ou Realtor.</span></a></div></div>
    <div class="notice">CoastalScore est un prototype. Il ne donne ni score climatique global, ni devis d’assurance, ni conseil financier. La sécurité du quartier et les écoles ne sont pas encore couvertes. Vérifiez chaque résultat auprès de la source officielle.</div>
@@ -682,4 +684,5 @@ details.textContent = 'Échec pendant l’étape : ' + failedAt + ': ' + (error 
 <!-- Investor model: unlevered operating results plus optional leveraged debt-service scenarios. -->
 <script src="./src/core/financial-engine.js"></script>
 <script type="module" src="./compare.js"></script>
+<script type="module" src="./listings.js"></script>
 </body></html>

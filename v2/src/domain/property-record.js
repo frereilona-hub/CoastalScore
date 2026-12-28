@@ -6,7 +6,7 @@
  */
 const STATE_LAYER = "https://services9.arcgis.com/Gh9awoU677aKree0/arcgis/rest/services/Florida_Statewide_Cadastral/FeatureServer/0/query";
 const COUNTY_LAYER = "https://services.arcgis.com/8Pc9XBTAsYuxx9Ny/arcgis/rest/services/PaGISView_gdb/FeatureServer/0/query";
-const STATE_FIELDS = "CO_NO,PARCEL_ID,DOR_UC,JV,ASMNT_YR,ACT_YR_BLT,TOT_LVG_AR,LND_SQFOOT,SALE_PRC1,SALE_YR1,SALE_MO1,PHY_ADDR1,PHY_ADDR2";
+const STATE_FIELDS = "CO_NO,PARCEL_ID,DOR_UC,JV,ASMNT_YR,ACT_YR_BLT,TOT_LVG_AR,LND_SQFOOT,SALE_PRC1,SALE_YR1,SALE_MO1,PHY_ADDR1,PHY_ADDR2,TAX_AUTH_C";
 const COUNTY_FIELDS = "FOLIO,TRUE_SITE_ADDR_NO_UNIT,TRUE_SITE_UNIT,TRUE_SITE_CITY,ASSESSED_VAL_CUR,ASSESSMENT_YEAR_CUR,DOR_DESC,BEDROOM_COUNT,BATHROOM_COUNT,HALF_BATHROOM_COUNT,BUILDING_HEATED_AREA,LOT_SIZE,YEAR_BUILT,DOS_1,PRICE_1";
 const MIAMI_DADE = 23;
 // Leading characters of a parcel number shared by every unit of one condo.
@@ -44,6 +44,8 @@ export function normalizePropertyRecord(state, county) {
   return {
     status: "found",
     parcelId: state?.PARCEL_ID || county?.FOLIO || null,
+    countyNumber: Number(state?.CO_NO) || (county ? MIAMI_DADE : null),
+    taxCode: String(state?.TAX_AUTH_C || "").trim() || null,
     type: USE_TYPES[useCode] || "Other",
     use: county?.DOR_DESC || null,
     marketValue: positive(state?.JV),
@@ -154,7 +156,12 @@ async function loadUnits(state, building, stacked, fetchImpl) {
   const prefix = String(state.PARCEL_ID || "").slice(0, length);
   if (!length || !/^[A-Z0-9]+$/i.test(prefix) || prefix.length < length) return normalizeUnits(stacked);
   // The state file only holds the building itself for Miami-Dade condos.
-  if (county === MIAMI_DADE) return normalizeUnits([], await loadCountyUnits(building, prefix, fetchImpl));
+  if (county === MIAMI_DADE) {
+    const units = normalizeUnits([], await loadCountyUnits(building, prefix, fetchImpl));
+    // County rows do not name the taxing area; it is the same for the whole building.
+    for (const { record } of units) record.taxCode = String(state.TAX_AUTH_C || "").trim() || null;
+    return units;
+  }
   return normalizeUnits(await queryAll(STATE_LAYER, { where: `CO_NO=${county} AND PARCEL_ID LIKE '${prefix}%'`, outFields: STATE_FIELDS }, fetchImpl));
 }
 

@@ -44,6 +44,7 @@ const ROWS = [
   ["Montée des eaux (NOAA)", seaCell],
   ["Prix utilisé", (item) => item.price ? [money(item.price)] : none()],
   ["Loyer mensuel utilisé", (item) => item.monthlyRent ? [money(item.monthlyRent)] : none()],
+  ["Taxe foncière utilisée", (item) => !item.tax ? none() : [money(item.tax), ...(item.estimated?.includes("tax") ? [make("small", "Estimation")] : [])]],
   ["Rendement net", (item) => financial(item, item.noiYieldPct === null ? null : item.noiYieldPct.toFixed(2) + "%")],
   ["Trésorerie annuelle après prêt", (item) => financial(item, item.cashFlow === null ? null : money(item.cashFlow))],
   ["Trésorerie en scénario défavorable", (item) => financial(item, item.stressCashFlow === null ? null : money(item.stressCashFlow))],

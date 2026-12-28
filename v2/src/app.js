@@ -4,7 +4,7 @@ import { createEvidenceRecord, EvidenceStatus } from "./domain/quality.js";
 import { preparePropertyLocation, assessConfirmedPropertyLocation } from "./domain/property-analysis.js";
 import { calculateFinancialRiskScore, assessFloodScreening } from "./domain/scores.js";
 import { loadNeighborhoodSnapshot } from "./domain/neighborhood.js";
-import { loadPropertyRecord } from "./domain/property-record.js";
+import { loadPropertyRecord, splitUnit, findUnit } from "./domain/property-record.js";
 import { loadHazardIndex, loadCoastalEvidence } from "./domain/climate-hazards.js";
 import { fetchCensusJsonp } from "./domain/census-jsonp.js";
 import { refineMiamiDadeLocation } from "./domain/miami-dade-address.js";
@@ -133,6 +133,12 @@ function refreshFinancials() {
     byId("financialRiskDrivers").textContent = "Without these two costs the result would look better than it really is.";
     return;
   }
+  if (propertyRecord?.type === "Condo" && !Number(byId("hoa").value)) {
+    byId("financialRiskScore").textContent = "—";
+    byId("financialRiskLabel").textContent = "Add the monthly HOA fee";
+    byId("financialRiskDrivers").textContent = "Condo: also enter the monthly HOA fee.";
+    return;
+  }
   const financialRisk = calculateFinancialRiskScore(scenario);
   byId("financialRiskScore").textContent = String(financialRisk.score);
   byId("financialRiskLabel").textContent = financialRisk.label;
@@ -185,6 +191,8 @@ function setText(element, content) {
 const PROFILE_FIELDS = ["profileType", "profileBeds", "profileBaths", "profileArea", "profileYear", "profileLot"];
 let parcelLayer = null;
 let propertyRecord = null;
+let requestedUnit = null;
+let buildingUnits = [];
 let lookupNumber = 0;
 // Fields the user typed in are never overwritten by public data.
 const editedByUser = new Set();
@@ -195,6 +203,9 @@ function clearParcel() {
   // Also invalidates requests in flight, so a late reply cannot show another property.
   lookupNumber += 1;
   if (parcelLayer) { parcelLayer.remove(); parcelLayer = null; }
+  buildingUnits = [];
+  byId("unitPicker").classList.add("hidden");
+  byId("unitStatus").textContent = "";
   if (propertyRecord?.status === "found") {
     PROFILE_FIELDS.slice(1).forEach((id) => { byId(id).value = ""; });
     byId("profileStatus").textContent = "";
@@ -207,20 +218,60 @@ function clearParcel() {
 function publicRecordRows(record) {
   if (record?.status !== "found") return [];
   return [
-    ["Official market value", record.marketValue ? money(record.marketValue) + (record.marketValueYear ? ` (${record.marketValueYear})` : "") : "Not available"],
-    ["Last recorded sale", record.lastSale ? money(record.lastSale.price) + (record.lastSale.date ? ` (${record.lastSale.date})` : "") : "Not available"],
+    ...(record.unit ? [["Unit", record.unit]] : []),
+    record.unit && !record.marketValue
+      ? ["Assessed value (tax)", record.assessedValue ? money(record.assessedValue) + (record.assessedValueYear ? ` (${record.assessedValueYear})` : "") : "Not available"]
+      : ["Official market value", record.marketValue ? money(record.marketValue) + (record.marketValueYear ? ` (${record.marketValueYear})` : "") : "Not available"],
+    ["Last recorded sale", record.lastSale ? [money(record.lastSale.price) + (record.lastSale.date ? ` (${record.lastSale.date})` : ""),
+      ...(record.lastSale.severalUnits ? [" ", "This sale covered several units: the price is the total."] : [])] : "Not available"],
     ["Parcel number", record.parcelId || "Not available"],
     ["Source", record.source]
   ];
 }
 
 function showPropertyRecord(record) {
-  propertyRecord = record;
   if (record.outline && map) parcelLayer = window.L.geoJSON(record.outline, { interactive: false }).addTo(map);
+  if (record.status === "units") {
+    showUnitPicker(record);
+    return;
+  }
+  propertyRecord = record;
   if (record.status !== "found") {
     byId("parcelStatus").textContent = record.reason;
     return;
   }
+  fillProperty(record);
+  if (requestedUnit) byId("unitStatus").textContent = "This record covers the whole parcel, not your unit. Move the pin onto the building and confirm again.";
+}
+
+function showUnitPicker({ units, reason }) {
+  buildingUnits = units;
+  const select = byId("unitSelect");
+  select.replaceChildren(new Option("Choose a unit…", ""), ...units.map((unit, index) => new Option(unit.label, String(index))));
+  byId("unitPicker").classList.remove("hidden");
+  byId("parcelStatus").textContent = reason;
+  if (!requestedUnit) return;
+  const match = findUnit(units, requestedUnit, byId("address").value);
+  if (match) {
+    select.value = String(units.indexOf(match));
+    fillProperty(match.record);
+  } else {
+    byId("unitStatus").textContent = "This unit is not in the county list. Choose one from the list.";
+  }
+}
+
+function chooseUnit() {
+  const unit = buildingUnits[Number(byId("unitSelect").value || -1)];
+  if (!unit) return;
+  byId("unitStatus").textContent = "";
+  editedByUser.delete("price");
+  fillProperty(unit.record);
+  prefillFinancials();
+  renderReport();
+}
+
+function fillProperty(record) {
+  propertyRecord = record;
   setText(byId("parcelStatus"), ["Parcel outline shown. Folio:", " " + (record.parcelId || "—")]);
   byId("publicRecord").replaceChildren(...publicRecordRows(record).map(([label, value]) => {
     const item = document.createElement("div");
@@ -228,7 +279,7 @@ function showPropertyRecord(record) {
     const strong = document.createElement("strong");
     strong.textContent = label;
     const small = document.createElement("small");
-    small.textContent = value;
+    setText(small, value);
     item.append(strong, small);
     return item;
   }));
@@ -242,18 +293,27 @@ function showPropertyRecord(record) {
 
 // Starts the calculator from real figures; insurance, tax and upkeep have no public source.
 function prefillFinancials() {
-  const value = propertyRecord?.marketValue;
+  const sale = propertyRecord?.lastSale;
+  const recentSale = sale?.date && !sale.severalUnits && new Date().getFullYear() - Number(sale.date.slice(0, 4)) <= 5 ? sale.price : null;
+  // A whole building or a street parcel says nothing about the price of one unit.
+  const wrongScope = requestedUnit && !propertyRecord?.unit;
+  const [value, valueNote] = propertyRecord?.marketValue && !wrongScope
+    ? [propertyRecord.marketValue, "Price: official market value of this property."]
+    : propertyRecord?.unit && recentSale ? [recentSale, "Price: last recorded sale of this unit."]
+      : propertyRecord?.unit && propertyRecord.assessedValue
+        ? [propertyRecord.assessedValue, "Price: assessed tax value, which can be well below the market price."] : [null, null];
   const rent = neighborhoodSnapshot?.metrics?.medianGrossRent?.value;
   const notes = [];
   if (!editedByUser.has("price")) {
     byId("price").value = value ? Math.round(value) : EXAMPLE_PRICE;
-    notes.push(value ? "Price: official market value of this property." : "Price: example value, no official value found.", " ");
+    notes.push(value ? valueNote : "Price: example value, no official value found.", " ");
   }
   if (!editedByUser.has("rent")) {
     byId("rent").value = rent ? Math.round(rent) : EXAMPLE_RENT;
     notes.push(rent ? "Rent: median rent of the Census tract, not of this property." : "Rent: example value, no local figure found.", " ");
   }
   notes.push("Enter your own insurance, tax and maintenance figures: no public source gives them.");
+  if (propertyRecord?.type === "Condo") notes.push(" ", "Condo: also enter the monthly HOA fee.");
   setText(byId("financialSources"), notes);
   refreshFinancials();
 }
@@ -325,8 +385,10 @@ async function createPropertyDraft() {
   renderNeighborhood({ status: "unavailable", reason: "Confirm the property pin to load Census neighborhood estimates." });
 
   try {
+    const parts = splitUnit(address);
+    requestedUnit = parts.unit;
     preparedLocation = await preparePropertyLocation({
-      address, censusProxyUrl: proxyUrl, censusLookup: fetchCensusJsonp,
+      address: parts.address, censusProxyUrl: proxyUrl, censusLookup: fetchCensusJsonp,
       refineLocation: (geocode) => refineMiamiDadeLocation(geocode, fetchWithRetry)
     });
     if (preparedLocation.geocode.status !== "matched") {
@@ -765,6 +827,7 @@ byId("address").addEventListener("keydown", (event) => {
   if (event.key === "Enter") createPropertyDraft();
 });
 byId("confirmLocation").addEventListener("click", confirmPropertyLocation);
+byId("unitSelect").addEventListener("change", chooseUnit);
 byId("cancelLocation").addEventListener("click", cancelLocation);
 byId("saveScenario").addEventListener("click", saveFinancialScenario);
 renderSavedScenarios();

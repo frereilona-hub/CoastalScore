@@ -11,7 +11,8 @@ export function addressFromListingUrl(input) {
     // Redfin: /FL/City/123-Street-Name-33101/
     if (/^FL$/i.test(parts[i]) && parts[i + 2]) {
       const street = parts[i + 2].replace(/-+/g, " ").match(/^(\d+ .+) (\d{5})$/);
-      if (street) return `${street[1]}, ${parts[i + 1].replace(/-+/g, " ")}, FL ${street[2]}`;
+      const unit = (parts[i + 3] || "").match(/^(?:unit|apt)-(.+)$/i);
+      if (street) return `${street[1]}${unit ? " Unit " + unit[1] : ""}, ${parts[i + 1].replace(/-+/g, " ")}, FL ${street[2]}`;
     }
   }
   return null;

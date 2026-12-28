@@ -79,3 +79,77 @@ test("reads NOAA map tiles: blue is water, green and errors are no answer", asyn
   assert.equal(tile.column, 18180);
   assert.ok(tile.px >= 0 && tile.px < 256 && tile.py >= 0 && tile.py < 256);
 });
+
+test("reads the unit out of an address without mistaking other words", async () => {
+  const { splitUnit } = await load("property-record.js");
+  const cases = {
+    "1000 Venetian Way Apt 1001, Miami, FL 33139": ["1000 Venetian Way, Miami, FL 33139", "1001"],
+    "1200 Brickell Ave #100-A, Miami, FL": ["1200 Brickell Ave, Miami, FL", "100-A"],
+    "1500 Bay Rd UNIT 1002S Miami Beach FL 33139": ["1500 Bay Rd Miami Beach FL 33139", "1002S"],
+    "111 NW 1st St, Miami, FL 33128": ["111 NW 1st St, Miami, FL 33128", null],
+    "10 Unity Blvd, Miami, FL": ["10 Unity Blvd, Miami, FL", null]
+  };
+  for (const [input, [address, unit]] of Object.entries(cases)) assert.deepEqual(splitUnit(input), { address, unit });
+});
+
+test("joins condo units, matches them and flags sales covering several units", async () => {
+  const { loadPropertyRecord, findUnit } = await load("property-record.js");
+  const unit = (FOLIO, TRUE_SITE_UNIT, extra) => ({ properties: { ...county, FOLIO, TRUE_SITE_UNIT, TRUE_SITE_ADDR_NO_UNIT: "1 BAY RD", DOR_DESC: "CONDOMINIUM - RESIDENTIAL", ASSESSED_VAL_CUR: 300000, ...extra } });
+  const building = { FOLIO: "0232330790001", DOR_DESC: "REFERENCE FOLIO" };
+  const result = await loadPropertyRecord(pin, async (url) => {
+    const where = new URL(url).searchParams.get("where") || "";
+    if (String(url).includes("Cadastral")) return json({ features: [{ properties: { ...state, PARCEL_ID: "0232330790001", DOR_UC: "000", JV: 0 } }] });
+    if (where.startsWith("FOLIO=")) return json({ features: [{ properties: building }] });
+    assert.equal(where, "FOLIO LIKE '023233079%'");
+    return json({ features: [{ properties: building }, unit("0232330790130", "1001", { PRICE_1: 900000, DOS_1: "20240101" }), unit("a", "0201"), unit("b", "202"), unit("c", "7"), unit("d", "7")] });
+  });
+  assert.equal(result.status, "units");
+  assert.deepEqual(result.units.map((u) => u.record.unit), ["7", "7", "202", "0201", "1001"].sort((a, b) => a.localeCompare(b, "en", { numeric: true })));
+  assert.equal(findUnit(result.units, "201").record.lastSale.severalUnits, true);
+  assert.equal(findUnit(result.units, "1001").record.marketValue, null);
+  assert.equal(findUnit(result.units, "1001").record.assessedValue, 300000);
+  assert.equal(findUnit(result.units, "1001").record.type, "Condo");
+  assert.equal(findUnit(result.units, "7"), null, "two units share this number");
+  assert.equal(findUnit(result.units, "999"), null);
+});
+
+test("lists units stacked under one pin outside Miami-Dade", async () => {
+  const { loadPropertyRecord, findUnit } = await load("property-record.js");
+  const row = (PARCEL_ID, PHY_ADDR1, PHY_ADDR2, DOR_UC = "004") => ({ properties: { ...state, CO_NO: 16, PARCEL_ID, DOR_UC, PHY_ADDR1, PHY_ADDR2, SALE_PRC1: 0 } });
+  const result = await loadPropertyRecord(pin, async () => json({ features: [
+    row(" ", " ", " ", " "), row("A1", "3801 S OCEAN DR", "#7A"), row("A2", "345 BAYSHORE BLVD 301", " "), row("A3", "4001 GULF SHORE BLVD N", " "),
+    row("B1", "3801 S OCEAN DR", "#9"), row("B2", "3901 S OCEAN DR", "#9")] }));
+  assert.equal(findUnit(result.units, "7a").record.parcelId, "A1");
+  assert.equal(findUnit(result.units, "301").record.parcelId, "A2");
+  assert.equal(result.units.find((u) => u.record.parcelId === "A3").label, "№ A3");
+  assert.equal(findUnit(result.units, "9"), null, "two towers share this number");
+  assert.equal(findUnit(result.units, "9", "3901 S Ocean Dr").record.parcelId, "B2");
+  const common = await loadPropertyRecord(pin, async () => json({ features: [{ properties: { ...state, CO_NO: 16, DOR_UC: "009", JV: 100 } }] }));
+  assert.equal(common.status, "ambiguous");
+});
+
+test("retries once, then says the unit list failed instead of guessing", async () => {
+  const { loadPropertyRecord } = await load("property-record.js");
+  const common = { features: [{ properties: { ...state, CO_NO: 39, PARCEL_ID: "1829245VW000000C00000A", DOR_UC: "009", JV: 100 } }] };
+  const unit = { features: [{ properties: { ...state, CO_NO: 39, PARCEL_ID: "1829245VW000000003010A", DOR_UC: "004", PHY_ADDR1: "345 BAYSHORE BLVD 301" } }] };
+  const run = (failures) => loadPropertyRecord(pin, async (url) => {
+    if (!new URL(url).searchParams.get("where")) return json(common);
+    return failures-- > 0 ? json({ error: { code: 504 } }) : json(unit);
+  });
+  assert.equal((await run(1)).units[0].label, "301");
+  assert.equal((await run(9)).status, "unavailable");
+});
+
+test("uses the second map only for the same building when the first one is down", async () => {
+  const { geocodeUsAddress } = await load("census-geocoder.js");
+  const census = { result: { addressMatches: [{ matchedAddress: "3801 S OCEAN DR", coordinates: { x: -80.1190, y: 25.9891 } }] } };
+  const locate = (housenumber, longitude) => geocodeUsAddress({
+    address: "3801 S Ocean Dr, Hollywood, FL", censusLookup: async () => census,
+    fetchImpl: async (url) => String(url).includes("nominatim") ? { ok: false, status: 503 } : json({ features: [{
+      geometry: { coordinates: [longitude, 25.9891] },
+      properties: { housenumber, street: "South Ocean Drive", city: "Hollywood", state: "Florida", countrycode: "US" } }] })
+  });
+  assert.equal((await locate("3801", -80.118)).coordinates.longitude, -80.118);
+  assert.equal((await locate("3901", -80.118)).coordinates.longitude, -80.119);
+  assert.equal((await locate("3801", -80.3)).coordinates.longitude, -80.119);
+});

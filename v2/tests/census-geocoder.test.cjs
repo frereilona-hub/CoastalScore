@@ -43,7 +43,7 @@ test("no match is distinct from unavailable and has no coordinates", async () =>
   assert.equal(result.coordinates, null);
 });
 
-test("uses Photon map search as the primary pilot geocoder", async () => {
+test("uses Photon when Nominatim has no match", async () => {
   const { geocodeUsAddress } = await loadAdapter();
   let called = false;
   const result = await geocodeUsAddress({
@@ -51,6 +51,7 @@ test("uses Photon map search as the primary pilot geocoder", async () => {
     fetchImpl: async (url) => {
       called = true;
       const parsed = new URL(String(url));
+      if (parsed.hostname === "nominatim.openstreetmap.org") return { ok: true, json: async () => [] };
       assert.equal(parsed.hostname, "photon.komoot.io");
       assert.equal(parsed.pathname, "/api/");
       return { ok: true, json: async () => ({
@@ -84,29 +85,6 @@ test("rejects map search results outside the United States", async () => {
   assert.equal(result.coordinates, null);
 });
 
-test("falls back to Nominatim if Photon cannot find a U.S. address", async () => {
-  const { geocodeUsAddress } = await loadAdapter();
-  let count = 0;
-  const result = await geocodeUsAddress({
-    address: "1200 Brickell Ave, Miami, FL",
-    fetchImpl: async (url) => {
-      count++;
-      const parsed = new URL(String(url));
-      if (parsed.hostname === "photon.komoot.io") {
-        return { ok: true, json: async () => ({ features: [] }) };
-      }
-      assert.equal(parsed.hostname, "nominatim.openstreetmap.org");
-      return { ok: true, json: async () => [{
-        lat: "25.7617", lon: "-80.1918",
-        display_name: "1200 Brickell Ave, Miami, Florida, USA"
-      }] };
-    }
-  });
-  assert.equal(count, 2);
-  assert.equal(result.status, "matched");
-  assert.equal(result.source, "OpenStreetMap");
-});
-
 test("Census Worker remains the preferred geocoder when configured", async () => {
   const { geocodeUsAddress } = await loadAdapter();
   let called = false;
@@ -121,4 +99,47 @@ test("Census Worker remains the preferred geocoder when configured", async () =>
   });
   assert.equal(called, true);
   assert.equal(result.status, "no_match");
+});
+
+test("prefers the property point, then an OpenStreetMap building, then the street", async () => {
+  const { geocodeUsAddress } = await loadAdapter();
+  const base = {
+    address: "111 NW 1st St, Miami, FL 33128",
+    censusLookup: async (url) => {
+      assert.equal(new URL(url).hostname, "geocoding.geo.census.gov");
+      return { result: { addressMatches: [{ matchedAddress: "111 NW 1ST ST", coordinates: { x: -80.1963, y: 25.775 } }] } };
+    }
+  };
+  const nominatim = (results) => async () => ({ ok: true, json: async () => results });
+  const building = [{ lat: "25.77", lon: "-80.19", address: { house_number: "111" } }];
+
+  const refined = await geocodeUsAddress({
+    ...base, refineLocation: async (g) => ({ ...g, matchType: "county_property_point" }),
+    fetchImpl: async () => { throw new Error("should not run"); }
+  });
+  assert.equal(refined.matchType, "county_property_point");
+  const osm = await geocodeUsAddress({ ...base, refineLocation: async () => null, fetchImpl: nominatim(building) });
+  assert.equal(osm.source, "OpenStreetMap");
+  const street = await geocodeUsAddress({ ...base, refineLocation: async () => { throw new Error("county down"); }, fetchImpl: nominatim([]) });
+  assert.equal(street.matchType, "address_range_interpolation");
+});
+
+test("reports unreachable services instead of an unknown address", async () => {
+  const { geocodeUsAddress } = await loadAdapter();
+  const result = await geocodeUsAddress({
+    address: "111 NW 1st St, Miami, FL 33128",
+    censusLookup: async () => { throw new Error("blocked"); },
+    fetchImpl: async () => { throw new Error("Failed to fetch"); }
+  });
+  assert.equal(result.status, "unavailable");
+  assert.match(result.limitations[0], /could not be reached/);
+});
+
+test("does not place a street address on a city-level result", async () => {
+  const { normalizePhotonResponse, normalizeOpenStreetMapResponse } = await loadAdapter();
+  assert.equal(normalizePhotonResponse({ features: [{
+    geometry: { coordinates: [-80.19, 25.76] }, properties: { countrycode: "us", city: "Miami" }
+  }] }, "999 Nowhere St, Miami, FL").status, "no_match");
+  assert.equal(normalizeOpenStreetMapResponse(
+    [{ lat: "25.7", lon: "-80.1", address: { city: "Miami" } }], "999 Nowhere St, Miami, FL").status, "no_match");
 });

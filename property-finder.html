@@ -13,31 +13,25 @@
 <div class="brand-row"><div class="brand">CoastalScore</div><div class="language-switch" role="group" aria-label="Language"><button type="button" id="langFR" class="active">FR</button><button type="button" id="langEN">EN</button></div></div>
 <div class="eyebrow">Module · Recherche immobilière & parcellaire</div>
 <h1>Property Finder</h1>
-<p class="intro">Collez un lien Zillow. CoastalScore recherche ensuite une correspondance exacte dans les données officielles de Miami-Dade pour retrouver l'adresse cadastrale et le numéro de parcelle (Folio).</p>
+<p class="intro">Collez le lien d'une annonce Zillow, Redfin ou Realtor. CoastalScore y lit l'adresse, puis ouvre l'analyse avec la carte et, à Miami-Dade, la parcelle et son numéro (Folio).</p>
 <section class="panel">
-<label class="label" for="listingUrl">1 · Lien de l'annonce Zillow</label>
+<label class="label" for="listingUrl">1 · Lien de l'annonce</label>
 <input id="listingUrl" type="url" placeholder="https://www.zillow.com/homedetails/..." autocomplete="url">
-<label class="label" for="addressCandidate">2 · Adresse de rue (facultatif si elle est présente dans le lien)</label>
-<input id="addressCandidate" type="text" placeholder="Ex. 111 NW 1 ST" autocomplete="street-address">
+<label class="label" for="addressCandidate">2 · Ou adresse complète (facultatif si elle est dans le lien)</label>
+<input id="addressCandidate" type="text" placeholder="Ex. 111 NW 1st St, Miami, FL 33128" autocomplete="street-address">
 <button id="analyze" type="button">Rechercher l'adresse et la parcelle</button>
-<p class="hint">Première zone pilote : Miami-Dade County, Floride. Saisissez de préférence le numéro et le nom de rue uniquement, sans la ville ni le code postal.</p>
+<p class="hint">Indiquez le numéro, la rue, la ville, FL et le code postal. Le contour de parcelle couvre uniquement le comté de Miami-Dade.</p>
 <div class="result" id="result" role="status" aria-live="polite"></div>
 </section>
 <div class="steps">
-<div class="step"><b>1 · Annonce</b><span>Reconnaissance du domaine Zillow. Aucun contournement de ses protections ni extraction non autorisée.</span></div>
-<div class="step"><b>2 · Adresse officielle</b><span>Correspondance exacte avec la couche d'adresses du Miami-Dade Property Appraiser.</span></div>
-<div class="step"><b>3 · Parcelle</b><span>Recherche du Folio et de la parcelle correspondante dans la couche cadastrale du comté.</span></div>
+<div class="step"><b>1 · Annonce</b><span>L'adresse est lue dans le lien lui-même. La page de l'annonce n'est jamais consultée.</span></div>
+<div class="step"><b>2 · Adresse officielle</b><span>Recherche dans le service d'adresses du U.S. Census Bureau, puis confirmation du repère sur la carte.</span></div>
+<div class="step"><b>3 · Parcelle</b><span>Contour et Folio de la parcelle dans les données officielles du comté de Miami-Dade.</span></div>
 </div>
-<div class="note"><b>État du déploiement :</b> le moteur serveur est préparé dans le dépôt, mais il doit encore être déployé sur Cloudflare Workers et relié à cette page. Tant que l'URL du service n'est pas configurée, cette page ne prétend pas effectuer une recherche réelle. L'accès aux données d'annonces Zillow nécessite une autorisation distincte ; le service cadastral du comté, lui, sert à vérifier l'adresse et la parcelle.</div>
 <div class="source">Sources officielles : <a href="https://www.miamidadepa.gov/pa/real-estate/property-search.page" target="_blank" rel="noopener">Miami-Dade Property Appraiser</a><a href="https://gisfs.miamidade.gov/mdarcgis/rest/services/MD_PA_PropertySearch/MapServer/layers" target="_blank" rel="noopener">Service GIS parcellaire</a><a href="https://www.zillowgroup.com/developers/terms/" target="_blank" rel="noopener">Conditions API Zillow</a></div>
 <p class="hint"><a href="./index.html">← Retour à l’aperçu CoastalScore</a></p>
 </main>
 <script>
-/*
- * After deploying api/property-finder/worker.js, paste the Worker base URL here,
- * for example: https://coastalscore-property-finder.YOUR-SUBDOMAIN.workers.dev
- */
-const API_BASE = "";
 const input=document.getElementById("listingUrl");
 const addressInput=document.getElementById("addressCandidate");
 const button=document.getElementById("analyze");
@@ -55,43 +49,18 @@ function show(title, detail) {
 
 button.addEventListener("click", async () => {
   const listingUrl=input.value.trim();
-  if(!listingUrl){show("Lien manquant","Collez d'abord une URL Zillow complète.");return;}
-  let parsed;
-  try{parsed=new URL(listingUrl);}catch{show("Lien invalide","Collez une adresse web complète commençant par https://.");return;}
-  if(parsed.protocol!=="https:"||!["zillow.com","www.zillow.com"].includes(parsed.hostname)){
-    show("Site non pris en charge","Pour cette première version, seuls les liens HTTPS de Zillow sont acceptés.");return;
+  let address=addressInput.value.trim();
+  if(!listingUrl&&!address){show("Lien ou adresse manquants","Collez le lien d'une annonce ou saisissez une adresse.");return;}
+  if(!address){
+    const {addressFromListingUrl}=await import("./v2/src/domain/listing-link.js");
+    address=addressFromListingUrl(listingUrl);
+    if(!address){show("Adresse introuvable dans ce lien","Saisissez l'adresse complète dans le deuxième champ.");return;}
   }
-  if(!API_BASE){
-    show("Interface prête — moteur à déployer","Le connecteur Miami-Dade est préparé dans le dépôt, mais son Worker Cloudflare n'est pas encore déployé. Aucun résultat n'a été simulé.");
-    return;
-  }
-  button.disabled=true;
-  button.textContent="Recherche en cours…";
-  try{
-    const response=await fetch(API_BASE.replace(/\/$/,"")+"/api/property-finder/resolve",{
-      method:"POST",
-      headers:{"content-type":"application/json"},
-      body:JSON.stringify({listingUrl,addressCandidate:addressInput.value.trim()||undefined})
-    });
-    const data=await response.json();
-    if(data.status==="matched"){
-      show("Adresse et parcelle retrouvées",
-        "Adresse : "+data.address.formatted+"\nFolio : "+data.parcel.folio+
-        (data.parcel.parcelStrap?"\nParcel STRAP : "+data.parcel.parcelStrap:"")+
-        "\nConfiance : élevée — correspondances exactes dans les données officielles.\nVérifié le : "+data.checkedAt);
-    }else{
-      show("Résultat : "+(data.status||"inconnu"),data.message||"Aucune correspondance confirmée.");
-    }
-  }catch(error){
-    show("Service indisponible","Impossible de joindre le moteur. Vérifiez que le Worker Cloudflare est déployé et que son URL est configurée.");
-  }finally{
-    button.disabled=false;
-    button.textContent="Rechercher l'adresse et la parcelle";
-  }
+  window.location.href="./v2/?address="+encodeURIComponent(address);
 });
 </script><script>
 (()=> {
- const translations={"Module · Recherche immobilière & parcellaire":"Module · Property and parcel search","Collez un lien Zillow. CoastalScore recherche ensuite une correspondance exacte dans les données officielles de Miami-Dade pour retrouver l'adresse cadastrale et le numéro de parcelle (Folio).":"Paste a Zillow listing link. CoastalScore then checks Miami-Dade official records for an exact match to retrieve the official property address and parcel number (Folio).","1 · Lien de l'annonce Zillow":"1 · Zillow listing link","2 · Adresse de rue (facultatif si elle est présente dans le lien)":"2 · Street address (optional if included in the link)","Ex. 111 NW 1 ST":"e.g. 111 NW 1 ST","Rechercher l'adresse et la parcelle":"Find address and parcel","Première zone pilote : Miami-Dade County, Floride. Saisissez de préférence le numéro et le nom de rue uniquement, sans la ville ni le code postal.":"First pilot area: Miami-Dade County, Florida. Preferably enter only the street number and street name, without city or ZIP code.","1 · Annonce":"1 · Listing","Reconnaissance du domaine Zillow. Aucun contournement de ses protections ni extraction non autorisée.":"Zillow domain validation. No bypassing protections or unauthorized data extraction.","2 · Adresse officielle":"2 · Official address","Correspondance exacte avec la couche d'adresses du Miami-Dade Property Appraiser.":"Exact match against the Miami-Dade Property Appraiser address layer.","3 · Parcelle":"3 · Parcel","Recherche du Folio et de la parcelle correspondante dans la couche cadastrale du comté.":"Folio and matching parcel lookup in the county parcel layer.","État du déploiement :":"Deployment status:","le moteur serveur est préparé dans le dépôt, mais il doit encore être déployé sur Cloudflare Workers et relié à cette page. Tant que l'URL du service n'est pas configurée, cette page ne prétend pas effectuer une recherche réelle. L'accès aux données d'annonces Zillow nécessite une autorisation distincte ; le service cadastral du comté, lui, sert à vérifier l'adresse et la parcelle.":"the server engine is prepared in the repository, but it still needs to be deployed to Cloudflare Workers and connected to this page. Until the service URL is configured, this page does not claim to perform a live search. Access to Zillow listing data requires separate authorization; the county parcel service is used to verify the address and parcel.","← Retour à l’aperçu CoastalScore":"← Back to CoastalScore overview","Lien manquant":"Missing link","Collez d'abord une URL Zillow complète.":"First paste a complete Zillow URL.","Lien invalide":"Invalid link","Collez une adresse web complète commençant par https://.":"Paste a complete web address beginning with https://.","Site non pris en charge":"Unsupported website","Pour cette première version, seuls les liens HTTPS de Zillow sont acceptés.":"For this first version, only HTTPS Zillow links are accepted.","Interface prête — moteur à déployer":"Interface ready — engine not yet deployed","Le connecteur Miami-Dade est préparé dans le dépôt, mais son Worker Cloudflare n'est pas encore déployé. Aucun résultat n'a été simulé.":"The Miami-Dade connector is prepared in the repository, but its Cloudflare Worker has not yet been deployed. No results have been simulated.","Recherche en cours…":"Searching…","Adresse et parcelle retrouvées":"Address and parcel found","Adresse : ":"Address: ","Folio : ":"Folio: ","Parcel STRAP : ":"Parcel STRAP: ","Vérifié le : ":"Checked on: ","Confiance : élevée — correspondances exactes dans les données officielles.":"Confidence: high — exact matches in official records.","Aucune correspondance confirmée.":"No confirmed match.","Résultat : ":"Result: ","Service indisponible":"Service unavailable","Impossible de joindre le moteur. Vérifiez que le Worker Cloudflare est déployé et que son URL est configurée.":"Unable to reach the engine. Check that the Cloudflare Worker is deployed and its URL is configured."};
+ const translations={"Module · Recherche immobilière & parcellaire":"Module · Property and parcel search","Collez le lien d'une annonce Zillow, Redfin ou Realtor. CoastalScore y lit l'adresse, puis ouvre l'analyse avec la carte et, à Miami-Dade, la parcelle et son numéro (Folio).":"Paste a Zillow, Redfin or Realtor listing link. CoastalScore reads the address in it, then opens the analysis with the map and, in Miami-Dade, the parcel and its number (Folio).","1 · Lien de l'annonce":"1 · Listing link","2 · Ou adresse complète (facultatif si elle est dans le lien)":"2 · Or full address (optional if included in the link)","Ex. 111 NW 1st St, Miami, FL 33128":"e.g. 111 NW 1st St, Miami, FL 33128","Rechercher l'adresse et la parcelle":"Find address and parcel","Indiquez le numéro, la rue, la ville, FL et le code postal. Le contour de parcelle couvre uniquement le comté de Miami-Dade.":"Enter the street number, street, city, FL and ZIP code. Parcel outlines cover Miami-Dade County only.","1 · Annonce":"1 · Listing","L'adresse est lue dans le lien lui-même. La page de l'annonce n'est jamais consultée.":"The address is read from the link itself. The listing page is never fetched.","2 · Adresse officielle":"2 · Official address","Recherche dans le service d'adresses du U.S. Census Bureau, puis confirmation du repère sur la carte.":"Lookup in the U.S. Census Bureau address service, then pin confirmation on the map.","3 · Parcelle":"3 · Parcel","Contour et Folio de la parcelle dans les données officielles du comté de Miami-Dade.":"Parcel outline and Folio from Miami-Dade County official data.","← Retour à l’aperçu CoastalScore":"← Back to CoastalScore overview","Lien ou adresse manquants":"Missing link or address","Collez le lien d'une annonce ou saisissez une adresse.":"Paste a listing link or enter an address.","Adresse introuvable dans ce lien":"No address found in this link","Saisissez l'adresse complète dans le deuxième champ.":"Enter the full address in the second field."};
  let lang="fr";const originals=new WeakMap();
  function translate(node){
   if(!originals.has(node))originals.set(node,node.nodeValue);

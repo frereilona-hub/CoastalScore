@@ -4,6 +4,8 @@ import { createEvidenceRecord, EvidenceStatus } from "./domain/quality.js";
 import { preparePropertyLocation, assessConfirmedPropertyLocation } from "./domain/property-analysis.js";
 import { calculateFinancialRiskScore, assessFloodScreening } from "./domain/scores.js";
 import { loadNeighborhoodSnapshot } from "./domain/neighborhood.js";
+import { fetchCensusJsonp } from "./domain/census-jsonp.js";
+import { refineMiamiDadeLocation } from "./domain/miami-dade-address.js";
 import { buildClimateDashboard } from "./domain/climate-dashboard.js";
 
 const byId = (id) => document.getElementById(id);
@@ -152,6 +154,20 @@ function initializeMap() {
   });
 }
 
+// Public data services drop connections now and then: retry before giving up.
+async function fetchWithRetry(url, options = {}) {
+  const attempts = 4;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await fetch(url, { ...options, signal: AbortSignal.timeout(15000) });
+      if (response.status < 500 || attempt === attempts) return response;
+    } catch (error) {
+      if (attempt === attempts || error?.name === "TimeoutError") throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 600 * attempt));
+  }
+}
+
 let parcelLayer = null;
 let parcelRequest = 0;
 
@@ -172,7 +188,7 @@ async function showParcel({ latitude, longitude }) {
     spatialRel: "esriSpatialRelIntersects", outFields: "FOLIO", outSR: "4326", f: "geojson"
   });
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    const response = await fetchWithRetry(url);
     const data = await response.json();
     if (request !== parcelRequest) return;
     if (!response.ok || !Array.isArray(data.features)) throw new Error();
@@ -250,10 +266,14 @@ async function createPropertyDraft() {
   neighborhoodSnapshot = null;
   climateEvidenceRecords = [];
   renderClimateDashboard([]);
+  refreshSummary();
   renderNeighborhood({ status: "unavailable", reason: "Confirm the property pin to load Census neighborhood estimates." });
 
   try {
-    preparedLocation = await preparePropertyLocation({ address, censusProxyUrl: proxyUrl });
+    preparedLocation = await preparePropertyLocation({
+      address, censusProxyUrl: proxyUrl, censusLookup: fetchCensusJsonp,
+      refineLocation: (geocode) => refineMiamiDadeLocation(geocode, fetchWithRetry)
+    });
     if (preparedLocation.geocode.status !== "matched") {
       byId("propertyState").textContent = "Not geocoded";
       showLocationError(
@@ -263,9 +283,15 @@ async function createPropertyDraft() {
       return;
     }
     byId("propertyState").textContent = "Address matched";
-    byId("addressStatus").textContent =
-      `${preparedLocation.geocode.source} matched: ${preparedLocation.geocode.matchedAddress || address}. Confirm the pin before hazard checks.`;
+    const onProperty = preparedLocation.geocode.matchType === "county_property_point";
+    byId("addressStatus").textContent = onProperty
+      ? `Property found: ${preparedLocation.geocode.matchedAddress}`
+      : `Approximate position: ${preparedLocation.geocode.matchedAddress || address}`;
+    byId("parcelStatus").textContent = onProperty
+      ? "Check that the pin is on the property, then confirm."
+      : "Move the pin onto the building before confirming: the flood zone on the street can differ.";
     showMap(preparedLocation.geocode.coordinates);
+    byId("locationPanel").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (error) {
     byId("propertyState").textContent = "Not assessed";
     showLocationError(error?.message || "Address geocoding failed.");
@@ -424,6 +450,19 @@ function renderEvidence(records) {
   }
 }
 
+// Keeps the summary cards and the printable report in step with the latest lookup.
+function refreshSummary() {
+  const total = climateEvidenceRecords.length;
+  const usable = climateEvidenceRecords.filter((item) => item.status === "verified").length;
+  byId("climateState").textContent = !total ? "Not assessed"
+    : usable === total ? "Evidence retrieved" : usable ? "Partial evidence" : "No source answered";
+  byId("climateNote").textContent = usable ? "Flood zone and current alerts only" : "No verified hazard result";
+  byId("sourceCoverage").textContent = total ? `${usable} / ${total}` : "Not yet evaluated";
+  byId("geoPrecision").textContent = !total ? "Address not geocoded" : "Confirmed map pin";
+  byId("dataFreshness").textContent = usable ? new Date().toLocaleString() : "Not available";
+  renderReport();
+}
+
 async function confirmPropertyLocation() {
   if (!preparedLocation || !selectedCoordinates) return;
   byId("confirmLocation").disabled = true;
@@ -443,19 +482,23 @@ async function confirmPropertyLocation() {
       preparedLocation: confirmedLocation,
       confirmed: true,
       femaWorkerUrl: byId("femaWorkerUrl").value.trim(),
-      nwsWorkerUrl: byId("nwsWorkerUrl").value.trim()
+      nwsWorkerUrl: byId("nwsWorkerUrl").value.trim(),
+      fetchImpl: fetchWithRetry
     });
     byId("evidencePanel").classList.remove("hidden");
     climateEvidenceRecords = result.climateEvidence;
     try {
       neighborhoodSnapshot = await loadNeighborhoodSnapshot({
         coordinates: selectedCoordinates,
-        censusWorkerUrl: byId("censusProxyUrl").value.trim()
+        censusWorkerUrl: byId("censusProxyUrl").value.trim(),
+        censusLookup: fetchCensusJsonp,
+        fetchImpl: fetchWithRetry
       });
     } catch (error) {
       neighborhoodSnapshot = { status: "unavailable", reason: error?.message || "Neighborhood data could not be retrieved." };
     }
     renderNeighborhood(neighborhoodSnapshot);
+    refreshSummary();
     byId("evidenceState").textContent = result.status;
     renderEvidence(result.climateEvidence);
     const floodScreen = assessFloodScreening(result.climateEvidence.find(item => item.metric === "fema_nfhl_point_lookup"));
@@ -624,7 +667,7 @@ function renderReport(){
   ["FEMA flood evidence",buildClimateDashboard(climateEvidenceRecords).flood.detail],
   ["Current NWS alerts",buildClimateDashboard(climateEvidenceRecords).alerts.detail],
   ["Historical wind / heat / coastal", "Not assessed — validated historical datasets are not yet connected"],
-  ["Neighborhood context",neighborhoodSnapshot?.status === "estimated" ? `${neighborhoodSnapshot.geographyName} · ACS ${neighborhoodSnapshot.dataPeriod} · median rent ${neighborhoodSnapshot.metrics.medianGrossRent.value == null ? "not available" : money(neighborhoodSnapshot.metrics.medianGrossRent.value)}` : "Not available — confirm location and configure the Census Worker"],
+  ["Neighborhood context",neighborhoodSnapshot?.status === "estimated" ? `${neighborhoodSnapshot.geographyName} · ACS ${neighborhoodSnapshot.dataPeriod} · median rent ${neighborhoodSnapshot.metrics.medianGrossRent.value == null ? "not available" : money(neighborhoodSnapshot.metrics.medianGrossRent.value)}` : "Not available — confirm the property location"],
   ["Financial scenario",sc.ok?("NOI "+money(sc.netOperatingIncome)+" · annual cash flow "+money(sc.cashFlowAfterDebtService)+" · NOI yield "+sc.noiYieldPct.toFixed(2)+"%"):"Incomplete assumptions"],
   ["Downside case",sc.ok?("NOI "+money(sc.stress.netOperatingIncome)+" · cash flow "+money(sc.stress.cashFlowAfterDebtService)):"Not assessed"],
   ["Renovation estimate",money((Number(byId("renoBudget").value)||0)*(1+(Number(byId("renoContingency").value)||0)/100))]
@@ -658,4 +701,11 @@ renderReport();
 });
 
 refreshFinancials();
+
+// Other CoastalScore pages open this one with ?address=…
+const requestedAddress = new URLSearchParams(location.search).get("address");
+if (requestedAddress) {
+  byId("address").value = requestedAddress.slice(0, 300);
+  createPropertyDraft();
+}
 console.info("CoastalScore V2 shell loaded", { evidenceIndicators: initialEvidence.length });

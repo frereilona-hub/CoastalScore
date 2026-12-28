@@ -57,3 +57,12 @@ Run the V2 domain tests from this folder with `node --test tests/*.test.cjs`. Th
 - The UI labels these as 2020–2024 tract-level estimates and includes margins of error when supplied. These are not property-level valuations, live comparable rents, crime scores, school ratings or insurance costs.
 - The existing `census-worker.js` must be redeployed after this update. It now allowlists both the address-geocoding endpoint and the Census reverse-geography endpoint. Keep `ALLOWED_ORIGIN` restricted to the exact GitHub Pages origin.
 - Until the Worker URL is configured in Data connections, the neighborhood panel explicitly reports that the data are unavailable; it does not fabricate or substitute zero values.
+
+
+## Climate Intelligence dashboard
+- The property workspace now presents FEMA point-screening results and current NWS alert results separately, with explicit source status and limitations.
+- NWS active alerts are operational notices for a forecast zone, not historical hurricane/wind climatology or a long-term climate score. The NWS recommends no more than one alerts-service request every 30 seconds.
+- Historical wind, extreme heat and automated coastal inundation remain visibly not assessed until appropriate datasets, geographic coverage and methodology are integrated and validated.
+- NOAA's Sea Level Rise Viewer is linked as a manual screening resource. NOAA explicitly cautions that its maps show the scale of potential flooding, not exact locations, and omit some local factors.
+- The printable property report now includes the FEMA and NWS evidence summaries when available.
+- Deploy `v2/nws-alerts-worker.js` as a separate Cloudflare Worker and set a monitored `CONTACT_EMAIL` secret/variable before configuring its URL in Data connections. Do not query the NWS alerts service more frequently than its published guidance.

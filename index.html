@@ -383,7 +383,7 @@ addAIMessage(answer,'ai');}
   }
 
   // Use the Cloudflare Worker as a same-origin-friendly relay to FEMA.
-  const FEMA_WORKER_URL = 'https://coastalscore-fema.frereilona.workers.dev/';
+  const FEMA_WORKER_URL = /(^localhost|^127\.0\.0\.1|\.github\.io)$/.test(location.hostname) ? 'https://coastalscore-fema.frereilona.workers.dev/' : new URL('api/fema', location.href).href;
   async function requestFemaProxy(lat, lon) {
     const url = FEMA_WORKER_URL + '?' + new URLSearchParams({
       lat: String(lat),

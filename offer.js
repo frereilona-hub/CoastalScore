@@ -7,12 +7,14 @@ window.COASTAL_OFFER = {
 };
 (() => {
   const { currency, plans, company } = window.COASTAL_OFFER;
+  const live = {};
   const fill = () => {
     const english = document.documentElement.lang === "en";
     for (const node of document.querySelectorAll("[data-price]")) {
-      const price = plans[node.dataset.price];
+      const { amount: price, money, interval } = live[node.dataset.price] || { amount: plans[node.dataset.price], money: currency, interval: "month" };
+      const period = interval === "year" ? (english ? " / year" : " / an") : english ? " / month" : " / mois";
       node.textContent = typeof price === "number"
-        ? new Intl.NumberFormat(english ? "en-US" : "fr-FR", { style: "currency", currency, maximumFractionDigits: price % 1 ? 2 : 0 }).format(price) + (english ? " / month" : " / mois")
+        ? new Intl.NumberFormat(english ? "en-US" : "fr-FR", { style: "currency", currency: money, minimumFractionDigits: price % 1 ? 2 : 0 }).format(price) + period
         : english ? "Price to come" : "Prix à venir";
     }
     for (const node of document.querySelectorAll("[data-company]")) {
@@ -23,5 +25,10 @@ window.COASTAL_OFFER = {
     }
   };
   fill();
+  // On Cloudflare, the prices charged by Stripe replace the ones written above.
+  if (!location.hostname.endsWith(".github.io")) fetch(new URL("api/offer", document.currentScript.src)).then((response) => response.ok ? response.json() : null).then((offer) => {
+    for (const [plan, { amount, currency: money, interval }] of Object.entries(offer?.plans || {})) live[plan] = { amount, money, interval };
+    fill();
+  }).catch(() => { /* the prices above stay */ });
   new MutationObserver(fill).observe(document.documentElement, { attributeFilter: ["lang"] });
 })();

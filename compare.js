@@ -86,7 +86,11 @@ function render() {
   document.getElementById("compareClient").hidden = items.length < 2;
   document.getElementById("backupSave").disabled = !items.length;
   if (!items.length) {
-    const empty = make("div", make("strong", "Aucun bien enregistré pour le moment"), "Analysez un bien, puis cliquez sur « Enregistrer pour comparer ».");
+    const empty = make("div", make("strong", "Aucun bien enregistré pour le moment"), "Analysez un bien, puis cliquez sur « Enregistrer pour comparer ». Vous le retrouverez ici, avec une case pour vos remarques et un menu de suivi : à visiter, visité, offre faite.");
+    const start = make("a", "Analyser un premier bien");
+    start.className = "btn primary";
+    start.href = "./v2/";
+    empty.append(make("div", start));
     empty.className = "empty-state";
     host.replaceChildren(empty);
     return;
@@ -108,7 +112,7 @@ function render() {
     });
     const actions = make("div", open, remove);
     actions.className = "cell-actions";
-    const cell = make("th", make("strong", item.address), actions);
+    const cell = make("th", make("strong", item.address), actions, ...(item.incomplete ? [make("small", "Enregistré avant la fin de l’analyse. Ouvrez-le et enregistrez-le à nouveau pour le compléter.")] : []));
     cell.scope = "col";
     cell.id = `compare-property-${column}`;
     return cell;

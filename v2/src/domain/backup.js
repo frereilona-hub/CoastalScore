@@ -47,7 +47,8 @@ function cleanItem(item) {
     sources: { usable: number(item.sources?.usable) ?? 0, total: number(item.sources?.total) ?? 0 },
     inputs: simple(item.inputs), examples: words(item.examples), estimated: words(item.estimated),
     ...(isObject(item.facts) ? { facts: simple(item.facts) } : {}),
-    ...(followUp ? { followUp } : {})
+    ...(followUp ? { followUp } : {}),
+    ...(item.incomplete === true ? { incomplete: true } : {})
   };
 }
 

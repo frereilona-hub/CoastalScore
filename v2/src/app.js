@@ -381,9 +381,17 @@ function restoreSavedInputs() {
   refreshFinancials();
 }
 
-function setSaveState(enabled, message = "") {
+function setSaveState(enabled, message = "", link = false) {
   for (const id of ["saveProperty", "savePropertyFinances"]) byId(id).disabled = !enabled;
-  for (const id of ["savePropertyStatus", "savePropertyFinancesStatus"]) byId(id).textContent = message;
+  for (const id of ["savePropertyStatus", "savePropertyFinancesStatus"]) {
+    byId(id).textContent = message;
+    if (!link) continue;
+    const open = document.createElement("a");
+    open.href = "../#compare";
+    open.textContent = "See it in Compare and add my remarks";
+    open.className = "saved-link";
+    byId(id).append(" ", open);
+  }
 }
 
 function saveForComparison() {
@@ -396,7 +404,7 @@ function saveForComparison() {
     }));
     savedLookup = lookupNumber;
     figuresChanged = false;
-    setSaveState(true, coastalPending ? "Saved. Sea-level data is still loading: stay on this page a moment." : "Saved in this browser.");
+    setSaveState(true, coastalPending ? "Saved. Sea-level data is still loading: stay on this page a moment." : "Saved in this browser.", !coastalPending);
   } catch {
     setSaveState(true, "Browser storage is unavailable. Check your browser settings.");
   }

@@ -73,6 +73,22 @@ test("treats a blank NOAA map as dry only when the elevation agrees", async () =
   assert.equal(down.status, "unavailable");
 });
 
+test("asks for the elevation again when the first request is slow or fails", async () => {
+  const { loadCoastalEvidence } = await load("climate-hazards.js");
+  const answer = (value) => ({ ok: true, json: async () => ({ value }) });
+  const run = async (...replies) => {
+    let calls = 0;
+    const result = await loadCoastalEvidence({ latitude: 25.79, longitude: -80.13 }, { askAgainAfterMs: 20, readWater: async () => false, fetchImpl: () => replies[calls++]() });
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    return [result.value?.elevationFt, calls];
+  };
+  const never = () => new Promise(() => {}), fails = async () => { throw new Error("down"); };
+  assert.deepEqual(await run(async () => answer("4.8")), [4.8, 1]);
+  assert.deepEqual(await run(never, async () => answer("4.8")), [4.8, 2]);
+  assert.deepEqual(await run(fails, async () => answer("0")), [0, 2]);
+  assert.deepEqual(await run(async () => answer("-1000000"), fails), [undefined, 2]);
+});
+
 test("reads NOAA map tiles: blue is water, green and errors are no answer", async () => {
   const { readDepthColor, tilePosition } = await load("climate-hazards.js");
   assert.equal(readDepthColor([48, 149, 226, 255]), true);

@@ -95,17 +95,28 @@ export function interpretSeaLevel(elevationFt, readings) {
   return { result: "inconclusive", feet: null };
 }
 
-export async function loadCoastalEvidence(coordinates, { fetchImpl = fetch, readWater = isUnderWater } = {}) {
-  const elevation = (async () => {
-    try {
-      const url = new URL(ELEVATION);
-      url.search = new URLSearchParams({ x: coordinates.longitude, y: coordinates.latitude, units: "Feet", wkid: "4326", includeDate: "false" });
-      const response = await fetchImpl(url.toString());
-      const raw = response.ok ? (await response.json())?.value : null;
-      const feet = raw === null || raw === undefined || raw === "" ? NaN : Number(raw);
-      return Number.isFinite(feet) && feet > -1000 ? feet : null;
-    } catch { return null; }
-  })();
+/** The USGS service is often slow on one request and quick on the next: ask again after a while and keep the first answer. */
+async function readElevation(coordinates, fetchImpl, askAgainAfterMs) {
+  const url = new URL(ELEVATION);
+  url.search = new URLSearchParams({ x: coordinates.longitude, y: coordinates.latitude, units: "Feet", wkid: "4326", includeDate: "false" });
+  const ask = async () => {
+    const response = await fetchImpl(url.toString());
+    const raw = response.ok ? (await response.json())?.value : null;
+    const feet = raw === null || raw === undefined || raw === "" ? NaN : Number(raw);
+    if (!Number.isFinite(feet) || feet <= -1000) throw new Error("No elevation");
+    return feet;
+  };
+  const first = ask();
+  let timer, settled = false;
+  first.then(() => { settled = true; clearTimeout(timer); }, () => clearTimeout(timer));
+  // Starts after the delay, or at once when the first request fails.
+  const second = Promise.race([new Promise((resolve) => { timer = setTimeout(resolve, askAgainAfterMs); }), first.catch(() => {})])
+    .then(() => settled ? Promise.reject(new Error("Not needed")) : ask());
+  try { return await Promise.any([first, second]); } catch { return null; }
+}
+
+export async function loadCoastalEvidence(coordinates, { fetchImpl = fetch, readWater = isUnderWater, askAgainAfterMs = 5000 } = {}) {
+  const elevation = readElevation(coordinates, fetchImpl, askAgainAfterMs);
   const readings = Promise.all(SEA_LEVEL_STEPS_FT.map(async (feet) => ({ feet, water: await readWater(coordinates, feet, fetchImpl) })));
   const elevationFt = await elevation;
   const seaLevel = interpretSeaLevel(elevationFt, await readings);

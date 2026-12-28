@@ -1,4 +1,5 @@
 import { addressFromListingUrl } from "./domain/listing-link.js";
+import { CLIENT_PAGE_KEY, buildClientSnapshot } from "./domain/client-page.js";
 import { floridaZip, listingLinks } from "./domain/listing-search.js";
 import { TAX_YEAR, estimatePropertyTax, taxRate } from "./domain/property-tax.js";
 import { calculateOperatingScenario } from "./domain/financial.js";
@@ -207,6 +208,8 @@ let requestedUnit = null;
 let buildingUnits = [];
 let lookupNumber = 0;
 let taxEstimated = false;
+let priceSource = null; // where the starting price comes from: market, sale or assessed
+let confirmedPlace = null; // coordinates and parcel outline of the results on screen
 // Fields the user typed in are never overwritten by public data.
 const editedByUser = new Set();
 let analyzedAddress = "";
@@ -398,20 +401,42 @@ function saveForComparison() {
   }
 }
 
+function setClientPage(enabled) {
+  for (const id of ["clientPage", "clientPageReport"]) byId(id).disabled = !enabled;
+}
+
+/** Opens the printable page in its own tab, from the figures on screen. */
+function openClientPage() {
+  const value = (id) => byId(id).value.trim();
+  const inputs = currentFinancialInputs();
+  try {
+    localStorage.setItem(CLIENT_PAGE_KEY, JSON.stringify(buildClientSnapshot({
+      address: analyzedAddress, record: propertyRecord?.status === "found" ? propertyRecord : null, ...confirmedPlace,
+      profile: propertyRecord?.status === "found" ? { type: value("profileType"), beds: value("profileBeds"), baths: value("profileBaths"), area: value("profileArea"), year: value("profileYear"), lot: value("profileLot") } : {},
+      evidence: climateEvidenceRecords, inputs, scenario: calculateOperatingScenario(inputs),
+      examples: [...exampleInputs], estimated: taxEstimated ? ["tax"] : [], edited: [...editedByUser], priceSource
+    })));
+    window.open("./client.html", "_blank");
+  } catch {
+    byId("savePropertyStatus").textContent = "Browser storage is unavailable. Check your browser settings.";
+  }
+}
+
 // Starts the calculator from real figures; insurance and upkeep have no public source.
 function prefillFinancials() {
   const sale = propertyRecord?.lastSale;
   const recentSale = sale?.date && !sale.severalUnits && new Date().getFullYear() - Number(sale.date.slice(0, 4)) <= 5 ? sale.price : null;
   // A whole building or a street parcel says nothing about the price of one unit.
   const wrongScope = requestedUnit && !propertyRecord?.unit;
-  const [value, valueNote] = propertyRecord?.marketValue && !wrongScope
-    ? [propertyRecord.marketValue, "Price: official market value of this property."]
-    : propertyRecord?.unit && recentSale ? [recentSale, "Price: last recorded sale of this unit."]
+  const [value, valueNote, source] = propertyRecord?.marketValue && !wrongScope
+    ? [propertyRecord.marketValue, "Price: official market value of this property.", "market"]
+    : propertyRecord?.unit && recentSale ? [recentSale, "Price: last recorded sale of this unit.", "sale"]
       : propertyRecord?.unit && propertyRecord.assessedValue
-        ? [propertyRecord.assessedValue, "Price: assessed tax value, which can be well below the market price."] : [null, null];
+        ? [propertyRecord.assessedValue, "Price: assessed tax value, which can be well below the market price.", "assessed"] : [null, null];
   const rent = neighborhoodSnapshot?.metrics?.medianGrossRent?.value;
   const notes = [];
   if (!editedByUser.has("price")) {
+    priceSource = source || null;
     byId("price").value = value ? Math.round(value) : EXAMPLE_PRICE;
     exampleInputs[value ? "delete" : "add"]("price");
     notes.push(value ? valueNote : "Price: example value, no official value found.", " ");
@@ -494,6 +519,7 @@ async function createPropertyDraft() {
   preparedLocation = null;
   selectedCoordinates = null;
   showListingLinks("");
+  setClientPage(false);
   setSaveState(false);
   if (analyzedAddress && propertyKey(analyzedAddress) !== propertyKey(address)) resetPropertyCosts();
   analyzedAddress = address;
@@ -729,6 +755,7 @@ async function confirmPropertyLocation() {
   if (!preparedLocation || !selectedCoordinates) return;
   byId("confirmLocation").disabled = true;
   byId("locationState").textContent = "Checking sources…";
+  setClientPage(false);
   setSaveState(false);
   byId("addressStatus").textContent =
     "Location confirmed. Loading official data…";
@@ -767,6 +794,7 @@ async function confirmPropertyLocation() {
     byId("evidencePanel").classList.remove("hidden");
     const evidence = [...result.climateEvidence.map((item) => item.metric === flood?.metric ? flood : item), hazardIndex];
     neighborhoodSnapshot = neighborhood;
+    confirmedPlace = { coordinates, outline: record.outline || null };
     showPropertyRecord(record);
     prefillFinancials();
     restoreSavedInputs();
@@ -790,6 +818,7 @@ async function confirmPropertyLocation() {
     if (lookup !== lookupNumber) return;
     coastalPending = false;
     showEvidence([...evidence, coastal]);
+    setClientPage(true); // only once every source has answered
     // Completes a record saved early, unless the user has changed the figures since.
     if (savedLookup === lookup && !figuresChanged) saveForComparison();
   } catch (error) {
@@ -978,6 +1007,8 @@ byId("confirmLocation").addEventListener("click", confirmPropertyLocation);
 byId("unitSelect").addEventListener("change", chooseUnit);
 byId("cancelLocation").addEventListener("click", cancelLocation);
 byId("saveScenario").addEventListener("click", saveFinancialScenario);
+byId("clientPage").addEventListener("click", openClientPage);
+byId("clientPageReport").addEventListener("click", openClientPage);
 byId("saveProperty").addEventListener("click", saveForComparison);
 byId("savePropertyFinances").addEventListener("click", saveForComparison);
 renderSavedScenarios();

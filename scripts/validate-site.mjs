@@ -47,7 +47,10 @@ for (const file of [
   "v2/src/domain/property-analysis.js",
   "v2/src/domain/fema.js",
   "v2/src/domain/nws-alerts.js",
-  "v2/nws-alerts-worker.js"
+  "v2/nws-alerts-worker.js",
+  "v2/client.html",
+  "v2/client.css",
+  "v2/src/client.js"
 ]) {
   if (!existsSync(file)) throw new Error("Required V2 module is missing: " + file);
 }

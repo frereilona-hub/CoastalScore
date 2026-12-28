@@ -56,6 +56,7 @@ window.COASTAL_FR = {
     "Enter your own insurance, tax and maintenance figures.": "Saisissez votre assurance, votre taxe et votre entretien.",
     "Add your insurance quote": "Ajoutez votre devis d’assurance",
     "Without this cost the result would look better than it really is.": "Sans ce coût, le résultat paraîtrait meilleur qu’il ne l’est.",
+    "Client page": "Page client",
     "Save for comparison": "Enregistrer pour comparer",
     "Compare my properties": "Comparer mes biens",
     "Saved. Sea-level data is still loading: stay on this page a moment.": "Enregistré. La montée des eaux charge encore : restez un instant sur cette page.",

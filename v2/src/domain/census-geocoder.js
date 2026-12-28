@@ -185,6 +185,17 @@ async function geocodeWithOpenStreetMap(address, fetchImpl) {
   }
 }
 
+/** Photon guesses freely: accept it only for the same number, near the official point. */
+function isSameBuilding(result, reference, address) {
+  if (result.status !== "matched") return false;
+  const number = String(address).trim().match(/^\d+/)?.[0];
+  if (!number || !new RegExp(`(^|\\D)${number}(\\D|$)`).test(result.matchedAddress || "")) return false;
+  const [a, b] = [result.coordinates, reference.coordinates];
+  const north = (a.latitude - b.latitude) * 111320;
+  const east = (a.longitude - b.longitude) * 111320 * Math.cos(b.latitude * Math.PI / 180);
+  return Math.hypot(north, east) < 300;
+}
+
 export async function geocodeUsAddress({ address, proxyUrl, censusLookup = null, refineLocation = null, fetchImpl = fetch }) {
   try {
     buildCensusGeocoderUrl(address);
@@ -210,8 +221,8 @@ export async function geocodeUsAddress({ address, proxyUrl, censusLookup = null,
     }
     const nominatim = await geocodeWithOpenStreetMap(address, fetchImpl);
     if (nominatim.status === "matched") return nominatim;
-    if (streetLevel) return streetLevel;
     const photon = await geocodeWithPhoton(address, fetchImpl);
+    if (streetLevel) return isSameBuilding(photon, streetLevel, address) ? photon : streetLevel;
     if (photon.status === "matched") return photon;
     if ([photon, nominatim].some(result => result.status === "no_match")) {
       return photon.status === "no_match" ? photon : nominatim;

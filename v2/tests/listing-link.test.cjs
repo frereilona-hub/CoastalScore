@@ -11,6 +11,7 @@ test("reads the address from Zillow, Realtor and Redfin links", async () => {
   for (const [url, expected] of [
     ["https://www.zillow.com/homedetails/123-Main-St-Miami-FL-33101/12345_zpid/", "123 Main St Miami FL 33101"],
     ["https://www.realtor.com/realestateandhomes-detail/123-Main-St_Miami_FL_33101_M12345-67890", "123 Main St Miami FL 33101"],
+    ["https://www.redfin.com/FL/Miami/1000-Venetian-Way-33139/unit-1001/home/1", "1000 Venetian Way Unit 1001, Miami, FL 33139"],
     ["https://www.redfin.com/FL/Miami-Beach/123-Main-St-33139/home/12345", "123 Main St, Miami Beach, FL 33139"]
   ]) assert.equal(addressFromListingUrl(url), expected);
 });

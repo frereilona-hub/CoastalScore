@@ -22,7 +22,7 @@ async function build(changes = {}) {
 test("a saved analysis keeps official figures and names the chosen unit", async () => {
   const item = await build();
   assert.equal(item.address, "1500 Bay Rd #1004S, Miami Beach, FL 33139");
-  assert.deepEqual(item.flood, { zone: "AE", high: true });
+  assert.deepEqual(item.flood, { zone: "AE", high: true, partOfParcel: false });
   assert.equal(item.stormLossPer100k, 122);
   assert.deepEqual(item.sources, { usable: 2, total: 3 });
   assert.ok(Number.isFinite(item.cashFlow));

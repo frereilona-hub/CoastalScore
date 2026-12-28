@@ -167,6 +167,35 @@ async function query(layer, params, fetchImpl) {
   }
 }
 
+const corners = (feature) => (feature?.geometry?.coordinates || []).flat(feature?.geometry?.type === "MultiPolygon" ? 2 : 1);
+/** Longest side of the box around a parcel, in meters. */
+export function parcelSize(feature) {
+  const points = corners(feature);
+  if (!points.length) return 0;
+  const side = (index) => { const values = points.map((point) => point[index]); return Math.max(...values) - Math.min(...values); };
+  return Math.max(side(1), side(0) * Math.cos(points[0][1] * Math.PI / 180)) * 111320;
+}
+const SYMBOL_METERS = 5;
+
+/** Some counties draw each unit as a one-meter square: use the parcel of the whole building instead. */
+async function buildingParcel(unit, { latitude, longitude }, fetchImpl) {
+  if (parcelSize(unit) >= SYMBOL_METERS) return unit;
+  const reach = 5 / 111320;
+  try {
+    const around = await query(STATE_LAYER, {
+      geometry: [longitude - reach, latitude - reach, longitude + reach, latitude + reach].join(","),
+      geometryType: "esriGeometryEnvelope", inSR: "4326", spatialRel: "esriSpatialRelIntersects",
+      outFields: "PARCEL_ID,PHY_ADDR1", returnGeometry: "true"
+    }, fetchImpl);
+    const address = String(unit.properties?.PHY_ADDR1 || "").trim();
+    const sameAddress = around.filter((parcel) => {
+      const other = String(parcel.properties?.PHY_ADDR1 || "").trim();
+      return /^\d+ \S/.test(other) && (address + " ").startsWith(other + " ") && parcelSize(parcel) >= SYMBOL_METERS;
+    });
+    return sameAddress.sort((a, b) => parcelSize(b) - parcelSize(a))[0] || unit;
+  } catch { return unit; }
+}
+
 export async function loadPropertyRecord({ latitude, longitude }, fetchImpl = fetch) {
   try {
     // No resultRecordCount: it makes this service take about a minute.
@@ -177,7 +206,7 @@ export async function loadPropertyRecord({ latitude, longitude }, fetchImpl = fe
     const parcels = found.filter((parcel) => String(parcel.properties?.PARCEL_ID || "").trim());
     if (!parcels.length) return { status: "not_found", reason: "No parcel under this pin. Move it onto the property and confirm again." };
     // Condo units share one footprint: showing the first unit's data would be wrong.
-    const outline = { type: "FeatureCollection", features: parcels.slice(0, 1) };
+    const outline = { type: "FeatureCollection", features: [await buildingParcel(parcels[0], { latitude, longitude }, fetchImpl)] };
     const shared = { status: "ambiguous", outline, reason: "Several units share this location, so no single property record can be shown." };
     const state = parcels[0].properties || {};
     let county = null;

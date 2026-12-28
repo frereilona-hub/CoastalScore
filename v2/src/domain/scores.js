@@ -31,6 +31,7 @@ export function assessFloodScreening(record) {
   const zone = String(record.value?.floodZone || "").trim().toUpperCase();
   const sfha = String(record.value?.sfha ?? "").trim().toUpperCase();
   const subtype = String(record.value?.zoneSubtype || "");
+  if (record.value?.higherOnParcel) return { score: 80, status: "screening", label: "High-risk zone on part of the parcel", zone: record.value.parcelZones[0], explanation: "The pin is outside it, but other points of the parcel are inside. Check where the building stands on the official map." };
   if (!zone) return { score: null, status: "not_assessed", label: "No mapped zone returned", explanation: "No intersecting mapped feature is not proof of no flood risk." };
   if (/^[AV]/.test(zone) || sfha === "T") return { score: 80, status: "screening", label: "Higher mapped flood exposure", zone, explanation: "Mapped FEMA Special Flood Hazard Area indicator. Verify the parcel and current map determination." };
   if (zone === "X" && /0\.2|shaded/i.test(subtype)) return { score: 45, status: "screening", label: "Moderate mapped flood exposure", zone, explanation: "Mapped shaded Zone X indicator; screening only." };

@@ -38,7 +38,10 @@ export function buildSavedAnalysis({ address, record, evidence, scenario, inputs
     id: propertyKey(address, record?.unit),
     address: propertyTitle(address, record?.unit),
     savedAt: now.toISOString(),
-    flood: flood ? { zone: flood.floodZone || null, high: flood.sfha === "T" } : null,
+    flood: flood ? {
+      zone: (flood.higherOnParcel ? flood.parcelZones[0] : flood.floodZone) || null,
+      high: flood.sfha === "T" || Boolean(flood.higherOnParcel), partOfParcel: Boolean(flood.higherOnParcel)
+    } : null,
     stormLossPer100k: buildClimateDashboard(evidence).annualLossPer100k,
     elevationFt: coast?.elevationFt ?? null,
     seaLevel: coast?.seaLevel ?? null,

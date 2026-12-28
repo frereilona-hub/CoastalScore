@@ -1,6 +1,8 @@
 import { addressFromListingUrl } from "./domain/listing-link.js";
 import { calculateOperatingScenario } from "./domain/financial.js";
 import { createEvidenceRecord, EvidenceStatus } from "./domain/quality.js";
+import { lookupFemaPoint } from "./domain/fema.js";
+import { addParcelZones } from "./domain/parcel-flood.js";
 import { findParcelPin } from "./domain/parcel-pin.js";
 import { preparePropertyLocation, assessConfirmedPropertyLocation } from "./domain/property-analysis.js";
 import { calculateFinancialRiskScore, assessFloodScreening } from "./domain/scores.js";
@@ -698,16 +700,21 @@ async function confirmPropertyLocation() {
       fetchImpl: fetchWithRetry
     }), loadPropertyRecord(coordinates, fetchWithRetry),
     loadHazardIndex(coordinates, fetchWithRetry)]);
+    const flood = await addParcelZones(result.climateEvidence.find((item) => item.metric === "fema_nfhl_point_lookup"), record.outline,
+      (point) => lookupFemaPoint({
+        workerUrl: byId("femaWorkerUrl").value.trim(), ...point,
+        fetchImpl: (url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(7000) })
+      }));
     if (lookup !== lookupNumber) return;
     byId("evidencePanel").classList.remove("hidden");
-    const evidence = [...result.climateEvidence, hazardIndex];
+    const evidence = [...result.climateEvidence.map((item) => item.metric === flood?.metric ? flood : item), hazardIndex];
     neighborhoodSnapshot = neighborhood;
     showPropertyRecord(record);
     prefillFinancials();
     restoreSavedInputs();
     renderNeighborhood(neighborhoodSnapshot);
     showEvidence(evidence);
-    const floodScreen = assessFloodScreening(result.climateEvidence.find(item => item.metric === "fema_nfhl_point_lookup"));
+    const floodScreen = assessFloodScreening(flood);
     byId("floodScreenScore").textContent = floodScreen.score === null ? "—" : String(floodScreen.score);
     byId("floodScreenLabel").textContent = floodScreen.label;
     byId("floodScreenDetail").textContent = floodScreen.explanation;

@@ -231,6 +231,27 @@ test("matches Broward condo units by parcel number", async () => {
   assert.equal((await run(stack, false)).units.length, 2);
 });
 
+test("finds a Miami-Dade lot through the county map, and never searches a number in the whole county first", async () => {
+  const { loadPropertyRecord } = await load("property-record.js");
+  const square = (x) => ({ type: "Polygon", coordinates: [[[x, 25.75], [x + 0.001, 25.75], [x + 0.001, 25.751], [x, 25.751], [x, 25.75]]] });
+  const run = async (lots) => {
+    const asked = [];
+    const record = await loadPropertyRecord({ latitude: 25.7505, longitude: -80.2295 }, async (url) => {
+      const text = String(url), { searchParams } = new URL(text), name = text.includes("PaParcelView") ? "lots" : text.includes("PaGISView") ? "county" : "state";
+      asked.push(name + (searchParams.get("geometry") ? " map" : ""));
+      if (name === "lots") return json(lots ? { features: [{ properties: { FOLIO: "0141150072130" } }] } : { error: {} });
+      if (name === "county") return json({ features: [{ properties: { FOLIO: "0141150072130", BEDROOM_COUNT: 3, BATHROOM_COUNT: 2 } }] });
+      return json({ features: [square(-80.23), square(-80.22)].map((geometry) => ({ geometry, properties: { ...state, CO_NO: 23, PARCEL_ID: "0141150072130" } })).slice(0, lots ? 2 : 1) });
+    });
+    return [record, asked.join()];
+  };
+  const [record, asked] = await run(true);
+  assert.deepEqual([record.status, record.beds, record.outline.features[0].geometry.coordinates.length, asked], ["found", 3, 2, "lots map,state,county map"]);
+  const [other, otherAsked] = await run(false);
+  assert.deepEqual([other.status, other.beds], ["found", 3]);
+  assert.match(otherAsked, /^lots map,lots map,state map/);
+});
+
 test("finds a Broward parcel through the county map first, else through the state map", async () => {
   const { loadPropertyRecord } = await load("property-record.js");
   const place = { latitude: 26.18, longitude: -80.0968 };

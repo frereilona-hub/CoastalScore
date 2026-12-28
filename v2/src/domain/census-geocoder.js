@@ -7,7 +7,8 @@
  */
 const CENSUS_ROOT = "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress";
 const SOURCE = "U.S. Census Bureau Geocoding Services";
-const OSM_SOURCE = "OpenStreetMap Nominatim";
+const OSM_SOURCE = "OpenStreetMap";
+const PHOTON_SOURCE = "Photon / OpenStreetMap";
 let lastPublicGeocoderRequestAt = 0;
 
 export function buildCensusGeocoderUrl(address) {
@@ -102,6 +103,59 @@ export function normalizeOpenStreetMapResponse(payload, requestedAddress) {
   };
 }
 
+
+export function normalizePhotonResponse(payload, requestedAddress) {
+  const features = Array.isArray(payload?.features) ? payload.features : [];
+  const match = features.find(feature => {
+    const props = feature?.properties || {};
+    return String(props.countrycode || "").toLowerCase() === "us" ||
+      String(props.country || "").toLowerCase() === "united states";
+  });
+  if (!match) return {
+    status: "no_match", requestedAddress, matchedAddress: null, coordinates: null,
+    source: PHOTON_SOURCE, sourceUrl: "https://photon.komoot.io/",
+    matchType: "openstreetmap_address_match",
+    limitations: ["No U.S. address match was returned. Check the street, city, state and ZIP code."]
+  };
+  const coords = match.geometry?.coordinates || [];
+  const longitude = Number(coords[0]), latitude = Number(coords[1]);
+  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+      !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+    return unavailable(requestedAddress, "Map search returned invalid coordinates.");
+  }
+  const p = match.properties || {};
+  const matchedAddress = [
+    p.housenumber, p.street, p.name && !p.street ? p.name : null,
+    p.city || p.locality || p.district, p.state, p.postcode, p.country
+  ].filter(Boolean).join(", ");
+  return {
+    status: "matched", requestedAddress,
+    matchedAddress: matchedAddress || requestedAddress,
+    coordinates: { latitude, longitude },
+    source: PHOTON_SOURCE, sourceUrl: "https://photon.komoot.io/",
+    matchType: "openstreetmap_address_match",
+    limitations: [
+      "Pilot geocoding uses OpenStreetMap data through Photon; address coverage and rooftop precision vary.",
+      "Coordinates are not a parcel boundary or building survey. Confirm the marker on the map.",
+      "The public Photon demo service is best-effort and subject to fair-use limits; use a dedicated geocoder before commercial or high-volume operation."
+    ]
+  };
+}
+
+async function geocodeWithPhoton(address, fetchImpl) {
+  const url = new URL("https://photon.komoot.io/api/");
+  url.searchParams.set("q", String(address || "").trim());
+  url.searchParams.set("limit", "5");
+  url.searchParams.set("lang", "en");
+  try {
+    const response = await fetchImpl(url.toString(), { headers: { Accept: "application/json" } });
+    if (!response.ok) return unavailable(address, "Map search returned HTTP " + response.status + ".");
+    return normalizePhotonResponse(await response.json(), address);
+  } catch (error) {
+    return unavailable(address, error?.message || "Map search could not connect.");
+  }
+}
+
 async function geocodeWithOpenStreetMap(address, fetchImpl) {
   // Nominatim's public service policy requires no more than one request per second.
   const waitMs = Math.max(0, 1000 - (Date.now() - lastPublicGeocoderRequestAt));
@@ -133,7 +187,13 @@ export async function geocodeUsAddress({ address, proxyUrl, fetchImpl = fetch })
   const proxy = String(proxyUrl || "").trim();
   // This fallback lets the public pilot geocode addresses before its dedicated
   // Census Worker is deployed. It is intentionally not a production-scale service.
-  if (!proxy) return geocodeWithOpenStreetMap(address, fetchImpl);
+  if (!proxy) {
+    const photon = await geocodeWithPhoton(address, fetchImpl);
+    if (photon.status === "matched") return photon;
+    const nominatim = await geocodeWithOpenStreetMap(address, fetchImpl);
+    if (nominatim.status === "matched") return nominatim;
+    return photon.status === "unavailable" ? nominatim : photon;
+  }
   let endpoint;
   try {
     endpoint = new URL(proxy);

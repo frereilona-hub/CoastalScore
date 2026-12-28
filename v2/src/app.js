@@ -124,7 +124,7 @@ function refreshFinancials() {
 
 function showLocationError(message) {
   byId("addressStatus").textContent = message;
-  byId("locationPanel").classList.add("hidden");
+  byId("locationPanel").classList.remove("hidden");
   byId("confirmLocation").disabled = true;
 }
 
@@ -132,6 +132,18 @@ function updateCoordinateReadout() {
   if (!selectedCoordinates) return;
   byId("coordinateReadout").textContent =
     `Selected pin: ${selectedCoordinates.latitude.toFixed(6)}, ${selectedCoordinates.longitude.toFixed(6)}. Drag the marker or click the map to adjust it.`;
+}
+
+function initializeMap() {
+  if (!window.L || map) return;
+  map = window.L.map("propertyMap", { scrollWheelZoom: true }).setView([25.7617, -80.1918], 11);
+  window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  }).addTo(map);
+  map.on("click", (event) => {
+    if (preparedLocation) moveMarker(event.latlng.lat, event.latlng.lng);
+  });
 }
 
 function showMap(coordinates) {
@@ -143,18 +155,8 @@ function showMap(coordinates) {
   byId("locationState").textContent = "Confirm pin";
   selectedCoordinates = { ...coordinates };
 
-  if (!map) {
-    map = window.L.map("propertyMap").setView(
-      [coordinates.latitude, coordinates.longitude], 18
-    );
-    window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-    }).addTo(map);
-    map.on("click", (event) => moveMarker(event.latlng.lat, event.latlng.lng));
-  } else {
-    map.setView([coordinates.latitude, coordinates.longitude], 18);
-  }
+  if (!map) initializeMap();
+  map.setView([coordinates.latitude, coordinates.longitude], 18);
 
   if (!marker) {
     marker = window.L.marker([coordinates.latitude, coordinates.longitude], {
@@ -200,7 +202,7 @@ async function createPropertyDraft() {
       byId("propertyState").textContent = "Not geocoded";
       showLocationError(
         preparedLocation.geocode.limitations?.[0] ||
-        "Address could not be geocoded. Configure the Census Worker and try again."
+        "Address not found. Enter the full street address, city, state and ZIP code, then try again."
       );
       return;
     }
@@ -390,6 +392,7 @@ function saveFinancialScenario() {
 }
 
 initializeDataConnections();
+initializeMap();
 byId("analyze").addEventListener("click", createPropertyDraft);
 byId("address").addEventListener("keydown", (event) => {
   if (event.key === "Enter") createPropertyDraft();

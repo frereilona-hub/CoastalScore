@@ -9,7 +9,7 @@ Serve the repository root with any static HTTP server, then open `/v2/`. ES modu
 ## Current implementation
 
 - Responsive V2 workspace shell with interactive OpenStreetMap pin placement and explicit coordinate confirmation.
-- Census address geocoding through the restricted Worker relay; downstream FEMA/NWS requests are blocked until the user confirms the pin.
+- Address search through Photon/OpenStreetMap with a Nominatim fallback when no Census Worker is configured; the map is visible on load and downstream FEMA/NWS requests are blocked until the user confirms the pin. A dedicated Census Worker remains the preferred long-term production path.
 - Deterministic financial operating scenario calculator.
 - Explicit evidence states and validation rules.
 - No fabricated climate or property scores.

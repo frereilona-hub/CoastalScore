@@ -1,6 +1,7 @@
 import { addressFromListingUrl } from "./domain/listing-link.js";
 import { calculateOperatingScenario } from "./domain/financial.js";
 import { createEvidenceRecord, EvidenceStatus } from "./domain/quality.js";
+import { findParcelPin } from "./domain/parcel-pin.js";
 import { preparePropertyLocation, assessConfirmedPropertyLocation } from "./domain/property-analysis.js";
 import { calculateFinancialRiskScore, assessFloodScreening } from "./domain/scores.js";
 import { loadNeighborhoodSnapshot } from "./domain/neighborhood.js";
@@ -389,7 +390,8 @@ async function createPropertyDraft() {
     requestedUnit = parts.unit;
     preparedLocation = await preparePropertyLocation({
       address: parts.address, censusProxyUrl: proxyUrl, censusLookup: fetchCensusJsonp,
-      refineLocation: (geocode) => refineMiamiDadeLocation(geocode, fetchWithRetry)
+      refineLocation: (geocode) => refineMiamiDadeLocation(geocode, fetchWithRetry),
+      parcelLookup: (geocode) => findParcelPin(geocode, fetchWithRetry)
     });
     if (preparedLocation.geocode.status !== "matched") {
       byId("propertyState").textContent = "Not geocoded";
@@ -400,7 +402,7 @@ async function createPropertyDraft() {
       return;
     }
     byId("propertyState").textContent = "Address matched";
-    const onProperty = preparedLocation.geocode.matchType === "county_property_point";
+    const onProperty = ["county_property_point", "state_parcel_point"].includes(preparedLocation.geocode.matchType);
     byId("addressStatus").textContent = onProperty
       ? `Property found: ${preparedLocation.geocode.matchedAddress}`
       : `Approximate position: ${preparedLocation.geocode.matchedAddress || address}`;

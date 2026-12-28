@@ -100,6 +100,7 @@ function refreshFinancials() {
   byId("gross").textContent = money(scenario.grossAnnualRent);
   byId("noi").textContent = money(scenario.netOperatingIncome);
   byId("yield").textContent = `${scenario.noiYieldPct.toFixed(2)}%`;
+  renderReport();
   byId("monthlyMortgage").textContent = money(scenario.monthlyMortgagePayment);
   byId("debtService").textContent = money(scenario.annualDebtService);
   byId("cashInvested").textContent = money(scenario.cashInvested);
@@ -386,10 +387,72 @@ function saveFinancialScenario() {
     localStorage.setItem(SAVED_SCENARIOS_KEY, JSON.stringify(scenarios.slice(0, 10)));
     byId("saveStatus").textContent = "Scenario saved on this device.";
     renderSavedScenarios();
+    renderComparison();
+    renderReport();
   } catch {
     byId("saveStatus").textContent = "Browser storage is unavailable. Check your browser settings.";
   }
 }
+
+
+const PROFILE_KEY = "coastalscore-v2-property-profile";
+function loadProfile(){
+  try{
+    const p=JSON.parse(localStorage.getItem(PROFILE_KEY)||"{}");
+    for(const id of ["profileType","profileBeds","profileBaths","profileArea","profileYear","profileLot"])
+      if(p[id]!==undefined) byId(id).value=p[id];
+    byId("profileStatus").textContent=Object.keys(p).length?"Loaded from this browser":"Not saved";
+  }catch{}
+}
+function saveProfile(){
+  const p={};for(const id of ["profileType","profileBeds","profileBaths","profileArea","profileYear","profileLot"])p[id]=byId(id).value;
+  try{localStorage.setItem(PROFILE_KEY,JSON.stringify(p));byId("profileStatus").textContent="Saved on this device";}
+  catch{byId("profileStatus").textContent="Browser storage unavailable";}
+  renderReport();
+}
+function calculateRenovation(){
+  const budget=Math.max(0,Number(byId("renoBudget").value)||0);
+  const contingency=Math.max(0,Math.min(100,Number(byId("renoContingency").value)||0));
+  const rent=Math.max(0,Number(byId("renoRent").value)||0);
+  const current=Math.max(0,Number(byId("renoCurrentRent").value)||0);
+  const total=budget*(1+contingency/100);
+  const uplift=(rent-current)*12;
+  byId("renoTotal").textContent=money(total);
+  byId("renoAnnualRent").textContent=money(rent*12);
+  byId("renoPayback").textContent=uplift>0?((total/uplift).toFixed(1)+" years"):"Not calculable";
+  renderReport();
+}
+function renderComparison(){
+ const host=byId("comparisonPanel");host.replaceChildren();
+ const items=readSavedScenarios();
+ if(!items.length){host.textContent="Save at least one financial scenario to compare results.";return;}
+ const table=document.createElement("table");table.style.width="100%";table.style.borderCollapse="collapse";
+ const head=document.createElement("tr");
+ ["Property / scenario","NOI","Annual cash flow","Cash-on-cash","Downside NOI"].forEach(t=>{const th=document.createElement("th");th.textContent=t;th.style.textAlign="left";th.style.padding="9px";head.append(th);});table.append(head);
+ for(const x of items){const tr=document.createElement("tr");[x.title,money(x.noi),money(x.cashFlow??x.noi),x.cashOnCashPct==null?"n/a":x.cashOnCashPct.toFixed(2)+"%",money(x.stressNoi)].forEach(v=>{const td=document.createElement("td");td.textContent=v;td.style.padding="9px";td.style.borderTop="1px solid #dce6ee";tr.append(td);});table.append(tr);}
+ host.append(table);
+}
+function renderReport(){
+ const host=byId("reportSummary");if(!host)return;host.replaceChildren();
+ const address=byId("address").value.trim()||"Address not entered";
+ const p={};for(const id of ["profileType","profileBeds","profileBaths","profileArea","profileYear","profileLot"])p[id]=byId(id).value;
+ const sc=calculateOperatingScenario(currentFinancialInputs());
+ const rows=[
+  ["Property",address],["Property type",p.profileType||"Not supplied"],["Bedrooms / bathrooms",(p.profileBeds||"—")+" / "+(p.profileBaths||"—")],
+  ["Living area",p.profileArea?p.profileArea+" sq ft":"Not supplied"],["Year built",p.profileYear||"Not supplied"],
+  ["Climate risk","Not scored — verified datasets and methodology incomplete"],
+  ["Financial scenario",sc.ok?("NOI "+money(sc.netOperatingIncome)+" · annual cash flow "+money(sc.cashFlowAfterDebtService)+" · NOI yield "+sc.noiYieldPct.toFixed(2)+"%"):"Incomplete assumptions"],
+  ["Downside case",sc.ok?("NOI "+money(sc.stress.netOperatingIncome)+" · cash flow "+money(sc.stress.cashFlowAfterDebtService)):"Not assessed"],
+  ["Renovation estimate",money((Number(byId("renoBudget").value)||0)*(1+(Number(byId("renoContingency").value)||0)/100))]
+ ];
+ for(const [k,v] of rows){const el=document.createElement("div");el.className="evidence-item";const strong=document.createElement("strong");strong.textContent=k;const small=document.createElement("small");small.textContent=v;el.append(strong,small);host.append(el);}
+ const disclaimer=document.createElement("p");disclaimer.className="sub";disclaimer.textContent="CoastalScore pilot report. User-entered assumptions and incomplete source coverage. Not an appraisal, insurance quote, survey, legal opinion or investment recommendation. Verify all details independently.";host.append(disclaimer);
+}
+byId("saveProfile").addEventListener("click",saveProfile);
+byId("calculateReno").addEventListener("click",calculateRenovation);
+["renoBudget","renoRent","renoMonths","renoContingency","renoCurrentRent"].forEach(id=>byId(id).addEventListener("input",calculateRenovation));
+byId("printReport").addEventListener("click",()=>{renderReport();window.print();});
+loadProfile();calculateRenovation();renderComparison();renderReport();
 
 initializeDataConnections();
 initializeMap();
@@ -401,6 +464,8 @@ byId("confirmLocation").addEventListener("click", confirmPropertyLocation);
 byId("cancelLocation").addEventListener("click", cancelLocation);
 byId("saveScenario").addEventListener("click", saveFinancialScenario);
 renderSavedScenarios();
+renderComparison();
+renderReport();
 ["price", "rent", "insurance", "tax", "maintenance", "vacancy", "hoa", "management", "downPayment", "interestRate", "loanTerm", "closingCosts"].forEach((id) => {
   byId(id).addEventListener("input", refreshFinancials);
 });

@@ -52,3 +52,32 @@ test("normalizes ACS estimates and margins of error without treating sentinel va
   const missing = normalizeAcsProfile([headers, values.map((value, i) => i === 1 ? "-666666666" : value)], {});
   assert.equal(missing.metrics.population.value, null);
 });
+
+test("loads tract and ACS data through the configured restricted Worker", async () => {
+  const { loadNeighborhoodSnapshot } = await loadModule();
+  const calls = [];
+  const headers = ["NAME","DP05_0001E","DP05_0001M","DP05_0018E","DP05_0018M","DP03_0062E","DP03_0062M","DP04_0089E","DP04_0089M","DP04_0134E","DP04_0134M","DP04_0046PE","DP04_0046PM","DP04_0047PE","DP04_0047PM"];
+  const values = ["Census Tract 98.01, Miami-Dade County, Florida","4200","300","39.2","2.1","85000","12000","450000","50000","2200","250","42.5","4.1","57.5","4.1"];
+  const result = await loadNeighborhoodSnapshot({
+    coordinates: { latitude: 25.7617, longitude: -80.1918 },
+    censusWorkerUrl: "https://example.workers.dev/census",
+    fetchImpl: async (url) => {
+      calls.push(String(url));
+      if (String(url).includes("workers.dev")) return { ok: true, json: async () => ({
+        result: { geographies: { "Census Tracts": [{ STATE: "12", COUNTY: "086", TRACT: "009801", NAME: "Census Tract 98.01" }] } }
+      }) };
+      return { ok: true, json: async () => [headers, values] };
+    }
+  });
+  assert.equal(result.status, "estimated");
+  assert.equal(result.metrics.medianHouseholdIncome.value, 85000);
+  assert.equal(calls.length, 2);
+});
+
+test("does not substitute fake neighborhood data when the Worker is missing", async () => {
+  const { loadNeighborhoodSnapshot } = await loadModule();
+  const result = await loadNeighborhoodSnapshot({ coordinates: { latitude: 25.7, longitude: -80.2 } });
+  assert.equal(result.status, "unavailable");
+  assert.equal(result.metrics, null);
+  assert.match(result.reason, /Census Worker URL/);
+});

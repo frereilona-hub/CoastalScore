@@ -269,3 +269,71 @@ test("puts the pin on the Broward parcel with exactly this address", async () =>
   assert.equal(await run([wrong], [wrong]), null);
   assert.equal(await run([right], [], 27.9), null);
 });
+
+const buildingPage = (rows) => "<td>Owner Name :</td><td>SECRET PERSON</td>" + rows.map(([label, value]) => `<tr> <td width="50%" class="label">${label}</td> <td class="value">${value}</td> </tr>`).join("\n");
+
+test("reads only the room counts of a Palm Beach building page", async () => {
+  const { readRooms, palmBeachSale } = await load("palm-beach.js");
+  assert.deepEqual(readRooms(buildingPage([["Bldg Type", "SFR"], ["Bed Rooms", "4"], ["Full Baths", "3"], ["Half Baths", "1"]])), { beds: 4, baths: 3.5 });
+  assert.deepEqual(readRooms(buildingPage([["No of Bedroom(s)", "3"], ["No of Bath(s)", "2"], ["No of Half Bath(s)", ""]])), { beds: 3, baths: 2 });
+  assert.deepEqual(readRooms(buildingPage([["Bldg Type", "SFR"], ["Bed Rooms", "0"], ["Full Baths", ""], ["Half Baths", "1"]])), { beds: null, baths: null });
+  assert.equal(readRooms(buildingPage([])), null);
+  assert.deepEqual(palmBeachSale({ PRICE: 450000, INSTRUMENT: "WD", SALE_DATE: Date.UTC(2022, 3, 21) }), { price: 450000, date: "2022-04" });
+  assert.equal(palmBeachSale({ PRICE: 450000, INSTRUMENT: "QC" }), null);
+  assert.equal(palmBeachSale({ PRICE: 10, INSTRUMENT: "WD" }), null);
+});
+
+test("fills a Palm Beach home, guest house included, and keeps no owner name", async () => {
+  const { loadPropertyRecord } = await load("property-record.js");
+  const place = { latitude: 26.43, longitude: -80.19 }, PARCEL_NUMBER = "00424620130000180";
+  const home = { ...state, CO_NO: 60, PARCEL_ID: PARCEL_NUMBER, SALE_PRC1: 0 };
+  const run = (pages) => loadPropertyRecord(place, async (url) => {
+    const address = new URL(url);
+    assert.doesNotMatch(address.search, /OWNER|PADDR/i);
+    if (address.hostname === "pbcpao.gov") {
+      const page = pages[Number(address.searchParams.get("buildingNumber")) - 1];
+      return { ok: Boolean(pages.length), text: async () => buildingPage(page || []) };
+    }
+    if (address.pathname.includes("Cadastral")) return json({ features: [{ properties: home }] });
+    return json({ features: [{ properties: { PARCEL_NUMBER, CONDO: "NO", PRICE: 765958, INSTRUMENT: "WD", SALE_DATE: Date.UTC(2000, 9, 31) } }] });
+  });
+  const main = [["Bldg Type", "SFR"], ["Bed Rooms", "4"], ["Full Baths", "3"], ["Half Baths", "1"]];
+  const guest = [["Bldg Type", "GUEST"], ["Bed Rooms", "1"], ["Full Baths", "1"]];
+  const one = await run([main]);
+  assert.deepEqual([one.beds, one.baths, one.marketValue, one.lastSale.price], [4, 3.5, 500000, 765958]);
+  assert.doesNotMatch(JSON.stringify(one), /SECRET/);
+  const two = await run([main, guest]);
+  assert.deepEqual([two.beds, two.baths], [5, 4.5]);
+  const down = await run([]);
+  assert.deepEqual([down.status, down.beds], ["found", null]);
+});
+
+test("lists Palm Beach units once each and reads rooms for the chosen one", async () => {
+  const { loadPropertyRecord, findUnit } = await load("property-record.js");
+  const { addPalmBeachRooms } = await load("palm-beach.js");
+  const id = (unit) => "5643422237000" + unit;
+  const unit = (number) => ({ properties: { ...state, CO_NO: 60, PARCEL_ID: id(number), DOR_UC: "004", PHY_ADDR1: "3800 N OCEAN DR UNIT " + number, SALE_PRC1: 0 } });
+  const sold = (number, PRICE) => ({ properties: { PARCEL_NUMBER: id(number), CONDO: "YES", PRICE, INSTRUMENT: "WD", SALE_DATE: Date.UTC(2020, 11, 10) } });
+  const pages = [];
+  const fetchImpl = async (url) => {
+    if (String(url).includes("pbcpao")) { pages.push(url); return { ok: true, text: async () => buildingPage([["No of Bedroom(s)", "3"], ["No of Bath(s)", "3"], ["No of Half Bath(s)", "1"]]) }; }
+    return json({ features: String(url).includes("Cadastral") ? [unit("0453"), unit("0453"), unit("0550"), unit("0551")] : [sold("0453", 1975000), sold("0550", 2000000), sold("0551", 2000000)] });
+  };
+  const result = await loadPropertyRecord({ latitude: 26.79, longitude: -80.033 }, fetchImpl);
+  assert.equal(result.units.length, 3);
+  const { record } = findUnit(result.units, "453");
+  assert.deepEqual(record.lastSale, { price: 1975000, date: "2020-12", severalUnits: false });
+  assert.equal(findUnit(result.units, "550").record.lastSale.severalUnits, true);
+  assert.equal(pages.length, 0, "no page is read before a unit is chosen");
+  assert.equal(await addPalmBeachRooms(record, fetchImpl), true);
+  assert.deepEqual([record.beds, record.baths, pages.length], [3, 3.5, 1]);
+});
+
+test("links to the county page of a parcel only where one is known", async () => {
+  const { officialRecordUrl } = await load("property-record.js");
+  assert.match(officialRecordUrl({ countyNumber: 60, parcelId: "00424620130000180" }), /pbcpao\.gov.*=00424620130000180$/);
+  assert.match(officialRecordUrl({ countyNumber: 16, parcelId: "504211510016" }), /bcpa\.net.*=504211510016$/);
+  assert.match(officialRecordUrl({ countyNumber: 23, parcelId: "0141150072130" }), /miamidadepa\.gov.*=0141150072130$/);
+  assert.equal(officialRecordUrl({ countyNumber: 39, parcelId: "1829245VW000000003010A" }), null);
+  assert.equal(officialRecordUrl({ countyNumber: 60, parcelId: "'><x" }), null);
+});

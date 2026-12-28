@@ -61,6 +61,8 @@ window.COASTAL_FR = {
     "Compare my properties": "Comparer mes biens",
     "Saved. Sea-level data is still loading: stay on this page a moment.": "Enregistré. La montée des eaux charge encore : restez un instant sur cette page.",
     "The county does not count it as an ordinary market sale.": "Le comté ne la compte pas comme une vente ordinaire.",
+    "Open the official parcel record": "Ouvrir la fiche parcellaire officielle",
+    "Palm Beach County Property Appraiser · Florida Department of Revenue": "Évaluateur du comté de Palm Beach · Florida Department of Revenue",
     "Broward County tax roll · Florida Department of Revenue": "Registre fiscal du comté de Broward · Florida Department of Revenue",
     "Saved in this browser.": "Enregistré dans ce navigateur.",
     "See it in Compare and add my remarks": "Voir dans Comparer et noter mes remarques",

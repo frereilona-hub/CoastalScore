@@ -211,6 +211,6 @@ export function comparisonContent(items, lang = "fr", { costs = true, rental = f
       t("L’état du bâtiment et, en copropriété, les comptes, les réserves et les travaux votés.", "The building’s condition and, for a condo, its accounts, reserves and approved works.")
     ],
     limits: limits(t),
-    sources: t("Sources : ", "Sources: ") + "Florida Department of Revenue · Miami-Dade Property Appraiser · Broward County · FEMA · NOAA · USGS · U.S. Census"
+    sources: t("Sources : ", "Sources: ") + "Florida Department of Revenue · Miami-Dade Property Appraiser · Broward County · Palm Beach County · FEMA · NOAA · USGS · U.S. Census"
   };
 }

@@ -1,10 +1,14 @@
 /**
  * Public property records for a confirmed pin. Owner names and mailing
  * addresses exist in these datasets and are deliberately never requested.
+ * One exception: see palm-beach.js, where a page is read and its owner name dropped.
  *  - Florida Department of Revenue statewide cadastre: value, sale, year, area.
  *  - Miami-Dade Property Appraiser: also bedrooms and bathrooms.
  *  - Broward County tax roll, published by the county: also bedrooms and bathrooms.
+ *  - Palm Beach County: last sale; bedrooms and bathrooms come from palm-beach.js.
  */
+import { PALM_BEACH, PALM_BEACH_LAYER, PALM_BEACH_FIELDS, PALM_BEACH_PARCEL, nearPalmBeach, palmBeachSale, addPalmBeachRooms } from "./palm-beach.js";
+
 const STATE_LAYER = "https://services9.arcgis.com/Gh9awoU677aKree0/arcgis/rest/services/Florida_Statewide_Cadastral/FeatureServer/0/query";
 const COUNTY_LAYER = "https://services.arcgis.com/8Pc9XBTAsYuxx9Ny/arcgis/rest/services/PaGISView_gdb/FeatureServer/0/query";
 const STATE_FIELDS = "CO_NO,PARCEL_ID,DOR_UC,JV,ASMNT_YR,ACT_YR_BLT,TOT_LVG_AR,LND_SQFOOT,SALE_PRC1,SALE_YR1,SALE_MO1,PHY_ADDR1,PHY_ADDR2,TAX_AUTH_C";
@@ -21,7 +25,7 @@ export const nearBroward = ({ latitude, longitude }) => latitude > 25.95 && lati
 const BROWARD_CONDO = /^\d{6}[A-Z]{2}/; // other numbers are shared by a whole subdivision
 const DEED_TAX_RATE = 0.007; // $0.70 per $100 of price, s. 201.02, F.S.
 // Leading characters of a parcel number shared by every unit of one condo.
-const CONDO_PREFIX = { 16: 8, 23: 9, 39: 10, 58: 10 }; // Broward, Miami-Dade, Hillsborough, Orange
+const CONDO_PREFIX = { 16: 8, 23: 9, 39: 10, 58: 10, 60: 10 }; // Broward, Miami-Dade, Hillsborough, Orange, Palm Beach
 const CONDO_USE = "004";
 const UNITS_REASON = "This building has several units. Choose one below.";
 const PAGE = 2000; // both services stop at 2,000 rows per answer
@@ -109,6 +113,15 @@ export function normalizePropertyRecord(state, county) {
         : null,
     source: county ? "Miami-Dade Property Appraiser · Florida Department of Revenue" : "Florida Department of Revenue"
   };
+}
+
+/** The county's own page for this parcel; null where no direct address is known. */
+export function officialRecordUrl(record) {
+  const id = String(record?.parcelId || "");
+  if (record?.countyNumber === MIAMI_DADE && /^\d{13}$/.test(id)) return "https://apps.miamidadepa.gov/propertysearch/#/?folio=" + id;
+  if (record?.countyNumber === BROWARD && /^[A-Z0-9]{12}$/.test(id)) return "https://bcpa.net/RecInfo.asp?URL_Folio=" + id;
+  if (record?.countyNumber === PALM_BEACH && PALM_BEACH_PARCEL.test(id)) return "https://pbcpao.gov/Property/Details?parcelId=" + id;
+  return null;
 }
 
 const UNIT_PATTERN = /[\s,]*(?:#|\b(?:apt|apartment|unit|suite|ste|ph)\b\.?\s*#?)\s*([a-z0-9]+(?:-[a-z0-9]+)?)(?=[\s,]|$)/i;
@@ -230,6 +243,58 @@ async function loadBrowardRecord({ latitude, longitude }, fetchImpl) {
   } catch { return null; }
 }
 
+const PALM_BEACH_SOURCE = "Palm Beach County Property Appraiser · Florida Department of Revenue";
+
+/** Units of a Palm Beach condo, with their last sale. Rooms are read once a unit is chosen. */
+async function loadPalmBeachUnits(prefix, fetchImpl) {
+  const [stateRows, countyRows] = await Promise.all([
+    queryAll(STATE_LAYER, { where: `CO_NO=${PALM_BEACH} AND PARCEL_ID LIKE '${prefix}%'`, outFields: STATE_FIELDS }, fetchImpl),
+    queryAll(PALM_BEACH_LAYER, { where: `PARCEL_NUMBER LIKE '${prefix}%'`, outFields: PALM_BEACH_FIELDS }, fetchImpl).catch(() => [])
+  ]);
+  const byNumber = new Map(countyRows.map((row) => [row.PARCEL_NUMBER, palmBeachSale(row)]));
+  // The state repeats a parcel drawn in several pieces.
+  const units = normalizeUnits([...new Map(stateRows.map((row) => [row.PARCEL_ID, row])).values()]);
+  const key = (sale) => sale.price + "|" + sale.date;
+  const repeats = new Map();
+  for (const sale of byNumber.values()) if (sale) repeats.set(key(sale), (repeats.get(key(sale)) || 0) + 1);
+  for (const { record } of units) {
+    record.source = PALM_BEACH_SOURCE;
+    const sale = byNumber.get(record.parcelId);
+    if (sale) record.lastSale = { ...sale, severalUnits: repeats.get(key(sale)) > 1 };
+  }
+  return units;
+}
+
+/** Same path as Broward: the county map finds the parcel, the state gives its value. */
+async function loadPalmBeachRecord({ latitude, longitude }, fetchImpl) {
+  if (!nearPalmBeach({ latitude, longitude })) return null;
+  try {
+    const found = await query(PALM_BEACH_LAYER, {
+      geometry: `${longitude},${latitude}`, geometryType: "esriGeometryPoint", inSR: "4326",
+      spatialRel: "esriSpatialRelIntersects", outFields: PALM_BEACH_FIELDS, returnGeometry: "true"
+    }, fetchImpl);
+    const parcels = found.filter((parcel) => PALM_BEACH_PARCEL.test(parcel.properties?.PARCEL_NUMBER || ""));
+    if (!parcels.length) return null;
+    const row = parcels[0].properties, prefix = row.PARCEL_NUMBER.slice(0, CONDO_PREFIX[PALM_BEACH]);
+    const outline = { type: "FeatureCollection", features: [parcels[0]] };
+    if (parcels.some((parcel) => parcel.properties.CONDO === "YES")) {
+      if (parcels.some((parcel) => !parcel.properties.PARCEL_NUMBER.startsWith(prefix))) return null;
+      const units = await loadPalmBeachUnits(prefix, fetchImpl);
+      return units.length ? { status: "units", outline, units, reason: UNITS_REASON } : null;
+    }
+    if (parcels.length > 1) return null;
+    const [match] = await query(STATE_LAYER, { where: `CO_NO=${PALM_BEACH} AND PARCEL_ID='${row.PARCEL_NUMBER}'`, outFields: STATE_FIELDS, returnGeometry: "false" }, fetchImpl);
+    const state = match?.properties;
+    // Co-ops and common areas follow the general path.
+    if (!state || state.DOR_UC === CONDO_USE || state.DOR_UC === "009") return null;
+    const record = normalizePropertyRecord(state, null);
+    record.lastSale = palmBeachSale(row) || record.lastSale;
+    record.source = PALM_BEACH_SOURCE;
+    await addPalmBeachRooms(record, fetchImpl);
+    return { ...record, outline };
+  } catch { return null; }
+}
+
 /** Bedrooms and bathrooms of every unit; the list stays useful without them. */
 async function addBrowardUnitDetails(units, prefix, fetchImpl) {
   try {
@@ -249,6 +314,7 @@ async function loadUnits(state, building, stacked, fetchImpl) {
     const rows = stacked.length > 1 ? stacked : await loadBrowardCondo(prefix, fetchImpl);
     return addBrowardUnitDetails(normalizeUnits(rows), prefix, fetchImpl);
   }
+  if (county === PALM_BEACH) return loadPalmBeachUnits(prefix, fetchImpl);
   // The state file only holds the building itself for Miami-Dade condos.
   if (county === MIAMI_DADE) {
     const units = normalizeUnits([], await loadCountyUnits(building, prefix, fetchImpl));
@@ -300,6 +366,8 @@ async function buildingParcel(unit, { latitude, longitude }, fetchImpl) {
 export async function loadPropertyRecord({ latitude, longitude }, fetchImpl = fetch) {
   const broward = await loadBrowardRecord({ latitude, longitude }, fetchImpl);
   if (broward) return broward;
+  const palmBeach = await loadPalmBeachRecord({ latitude, longitude }, fetchImpl);
+  if (palmBeach) return palmBeach;
   try {
     // No resultRecordCount: it makes this service take about a minute.
     const found = await query(STATE_LAYER, {
@@ -340,6 +408,7 @@ export async function loadPropertyRecord({ latitude, longitude }, fetchImpl = fe
         record = addBrowardDetails(record, match?.properties);
       } catch { /* the statewide record is enough */ }
     }
+    await addPalmBeachRooms(record, fetchImpl);
     return { ...record, outline };
   } catch {
     return { status: "unavailable", reason: "Property records could not be reached. Try again in a moment." };

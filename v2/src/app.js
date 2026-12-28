@@ -10,11 +10,12 @@ import { findParcelPin } from "./domain/parcel-pin.js";
 import { preparePropertyLocation, assessConfirmedPropertyLocation } from "./domain/property-analysis.js";
 import { calculateFinancialRiskScore, assessFloodScreening } from "./domain/scores.js";
 import { loadNeighborhoodSnapshot } from "./domain/neighborhood.js";
-import { loadPropertyRecord, splitUnit, findUnit } from "./domain/property-record.js";
+import { loadPropertyRecord, officialRecordUrl, splitUnit, findUnit } from "./domain/property-record.js";
 import { loadHazardIndex, loadCoastalEvidence } from "./domain/climate-hazards.js";
 import { fetchCensusJsonp } from "./domain/census-jsonp.js";
 import { refineMiamiDadeLocation } from "./domain/miami-dade-address.js";
 import { refineBrowardLocation } from "./domain/broward-address.js";
+import { refinePalmBeachLocation, addPalmBeachRooms } from "./domain/palm-beach.js";
 import { buildSavedAnalysis, propertyKey, readSavedAnalyses, saveAnalysis } from "./domain/saved-property.js";
 import { buildClimateDashboard } from "./domain/climate-dashboard.js";
 
@@ -294,6 +295,18 @@ function chooseUnit() {
   restoreSavedInputs();
   if (!byId("saveProperty").disabled) { savedLookup = null; setSaveState(true); }
   renderReport();
+  addUnitRooms(unit.record);
+}
+
+/** In Palm Beach, rooms are read once the unit is chosen: they arrive a moment later. */
+async function addUnitRooms(record) {
+  const lookup = lookupNumber;
+  if (!await addPalmBeachRooms(record, fetchWithRetry) || lookup !== lookupNumber || propertyRecord !== record) return;
+  for (const [id, value] of [["profileBeds", record.beds], ["profileBaths", record.baths]]) {
+    if (value && !byId(id).value) byId(id).value = value;
+  }
+  renderReport();
+  if (savedLookup === lookup && !figuresChanged) saveForComparison();
 }
 
 function fillProperty(record) {
@@ -309,6 +322,12 @@ function fillProperty(record) {
     item.append(strong, small);
     return item;
   }));
+  const official = officialRecordUrl(record);
+  if (official) {
+    const link = document.createElement("a");
+    Object.assign(link, { className: "btn secondary parcel-link", href: official, target: "_blank", rel: "noopener", textContent: "Open the official parcel record" });
+    byId("publicRecord").append(link);
+  }
   const values = {
     profileType: record.type, profileBeds: record.beds, profileBaths: record.baths,
     profileArea: record.livingArea, profileYear: record.yearBuilt, profileLot: record.lotSize
@@ -552,7 +571,7 @@ async function createPropertyDraft() {
     requestedUnit = parts.unit;
     const located = await preparePropertyLocation({
       address: parts.address, censusProxyUrl: proxyUrl, censusLookup: fetchCensusJsonp,
-      refineLocation: async (geocode) => await refineBrowardLocation(geocode, fetchWithRetry) || refineMiamiDadeLocation(geocode, fetchWithRetry),
+      refineLocation: async (geocode) => await refineBrowardLocation(geocode, fetchWithRetry) || await refinePalmBeachLocation(geocode, fetchWithRetry) || refineMiamiDadeLocation(geocode, fetchWithRetry),
       parcelLookup: (geocode) => findParcelPin(geocode, fetchWithRetry)
     });
     if (lookup !== lookupNumber) return;
@@ -807,6 +826,8 @@ async function confirmPropertyLocation() {
         workerUrl: byId("femaWorkerUrl").value.trim(), ...point,
         fetchImpl: (url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(7000) })
       }));
+    const wanted = record.status === "units" && requestedUnit ? findUnit(record.units, requestedUnit, byId("address").value) : null;
+    if (wanted) await addPalmBeachRooms(wanted.record, fetchWithRetry);
     if (lookup !== lookupNumber) return;
     byId("evidencePanel").classList.remove("hidden");
     const evidence = [...result.climateEvidence.map((item) => item.metric === flood?.metric ? flood : item), hazardIndex];

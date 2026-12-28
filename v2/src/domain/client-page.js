@@ -100,7 +100,7 @@ export function clientContent(data, lang = "fr") {
     total: { label: t("Total par mois", "Total per month"), value: total === null ? toFill : dollars(total), missing: total === null },
     rental: [
       row(t("Loyer mensuel", "Monthly rent"), "rent", dollars(Number(inputs.monthlyRent)), data.rentSource === "area" ? t("loyer médian du secteur", "area median rent") : ""),
-      { label: t("Rendement net", "Net yield"), value: complete ? data.result.yieldPct.toFixed(2) + "%" : toFill, missing: !complete, note: complete ? t("avant prêt", "before loan") : "" },
+      { label: t("Rendement net", "Net yield"), value: complete ? data.result.yieldPct.toFixed(2).replace("-", "−") + "%" : toFill, missing: !complete, note: complete ? t("avant prêt", "before loan") : "" },
       { label: t("Reste par an après prêt", "Left per year after loan"), value: complete ? dollars(data.result.cashFlow) : toFill, missing: !complete,
         note: complete ? t(`vacance ${Number(inputs.vacancyPct)} %, gestion ${Number(inputs.managementFeePct)} %`, `${Number(inputs.vacancyPct)}% vacancy, ${Number(inputs.managementFeePct)}% management`) : "" }
     ]

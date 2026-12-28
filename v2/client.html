@@ -15,6 +15,10 @@
     <label><span data-t="contact"></span><input id="contact" maxlength="120"></label>
     <label><span data-t="client"></span><input id="client" autocomplete="off" maxlength="80"></label>
     <label class="wide"><span data-t="note"></span><textarea id="note" rows="2" maxlength="400"></textarea></label>
+    <div class="files wide">
+      <div class="file"><label class="pick"><input type="file" id="logoFile" accept="image/*"><span data-t="logo"></span></label><button type="button" class="remove" id="removeLogo" data-t="removeLogo" hidden></button></div>
+      <div class="file"><label class="pick"><input type="file" id="photoFile" accept="image/*"><span data-t="photo"></span></label><button type="button" class="remove" id="removePhoto" data-t="removePhoto" hidden></button></div>
+      <p id="fileStatus" role="status"></p></div>
     <div class="options"><label><input type="checkbox" id="showCosts" checked><span data-t="showCosts"></span></label>
       <label><input type="checkbox" id="showRental"><span data-t="showRental"></span></label></div>
     <button type="submit" class="btn" data-t="print"></button>
@@ -22,9 +26,9 @@
   <p id="toolsNote"></p>
 </div>
 <main class="sheet" id="sheet" hidden>
-  <header><div><p class="kind" id="kind"></p><h1 id="address"></h1><p class="for" id="for"></p></div><div class="agent" id="agentCard"></div></header>
+  <header><div><p class="kind" id="kind"></p><h1 id="address"></h1><p class="for" id="for"></p></div><div class="agent"><img id="logo" alt="" hidden><div id="agentCard"></div></div></header>
   <p class="message" id="message" hidden></p>
-  <div class="intro"><div id="map"></div><dl id="facts"></dl></div>
+  <div class="intro" id="intro"><img id="photo" alt="" hidden><div id="map"></div><dl id="facts"></dl></div>
   <section><h2 data-t="risks"></h2><div class="risks" id="risks"></div></section>
   <div class="bottom"><section id="costs"><h2 data-t="costs"></h2><table id="costTable"></table></section>
     <div><section id="rental"><h2 data-t="rental"></h2><table id="rentalTable"></table></section>

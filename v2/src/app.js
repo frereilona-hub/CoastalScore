@@ -251,7 +251,7 @@ function showUnitPicker({ units, reason }) {
   byId("unitPicker").classList.remove("hidden");
   byId("parcelStatus").textContent = reason;
   if (!requestedUnit) return;
-  const match = findUnit(units, requestedUnit);
+  const match = findUnit(units, requestedUnit, byId("address").value);
   if (match) {
     select.value = String(units.indexOf(match));
     fillProperty(match.record);

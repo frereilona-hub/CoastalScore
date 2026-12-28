@@ -78,9 +78,14 @@ export function splitUnit(address) {
 
 const unitKey = (unit) => String(unit || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^0+/, "");
 
-/** Null when nothing matches, or when several units carry that number. */
-export function findUnit(units, wanted) {
-  const matches = units.filter((unit) => unitKey(unit.record.unit) && unitKey(unit.record.unit) === unitKey(wanted));
+/** Null when nothing matches, or when several units still carry that number. */
+export function findUnit(units, wanted, address = "") {
+  let matches = units.filter((unit) => unitKey(unit.record.unit) && unitKey(unit.record.unit) === unitKey(wanted));
+  if (matches.length > 1) {
+    // Twin towers reuse the same unit numbers: the house number tells them apart.
+    const house = (text) => String(text || "").trim().match(/^\d+/)?.[0];
+    matches = matches.filter((unit) => house(address) && house(unit.record.address) === house(address));
+  }
   return matches.length === 1 ? matches[0] : null;
 }
 
@@ -110,11 +115,12 @@ export function normalizeUnits(stateRows, countyRows = []) {
   const saleKey = (record) => record.lastSale && record.lastSale.price + "|" + record.lastSale.date;
   const sales = count(saleKey);
   const names = count((record) => record.unit);
+  const places = count((record) => record.unit + "|" + record.address);
   return records.map((record) => {
     // One deed for several units repeats its total price on each of them.
     if (record.lastSale) record.lastSale.severalUnits = sales.get(saleKey(record)) > 1;
     const label = !record.unit ? "№ " + record.parcelId
-      : names.get(record.unit) > 1 ? `${record.unit} · ${record.address} · ${record.parcelId}` : record.unit;
+      : names.get(record.unit) > 1 ? `${record.unit} · ${record.address}` + (places.get(record.unit + "|" + record.address) > 1 ? " · " + record.parcelId : "") : record.unit;
     return { label, record };
   }).sort((a, b) => a.label.localeCompare(b.label, "en", { numeric: true }));
 }

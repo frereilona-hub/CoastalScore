@@ -117,10 +117,13 @@ test("lists units stacked under one pin outside Miami-Dade", async () => {
   const { loadPropertyRecord, findUnit } = await load("property-record.js");
   const row = (PARCEL_ID, PHY_ADDR1, PHY_ADDR2, DOR_UC = "004") => ({ properties: { ...state, CO_NO: 16, PARCEL_ID, DOR_UC, PHY_ADDR1, PHY_ADDR2, SALE_PRC1: 0 } });
   const result = await loadPropertyRecord(pin, async () => json({ features: [
-    row(" ", " ", " ", " "), row("A1", "3801 S OCEAN DR", "#7A"), row("A2", "345 BAYSHORE BLVD 301", " "), row("A3", "4001 GULF SHORE BLVD N", " ")] }));
+    row(" ", " ", " ", " "), row("A1", "3801 S OCEAN DR", "#7A"), row("A2", "345 BAYSHORE BLVD 301", " "), row("A3", "4001 GULF SHORE BLVD N", " "),
+    row("B1", "3801 S OCEAN DR", "#9"), row("B2", "3901 S OCEAN DR", "#9")] }));
   assert.equal(findUnit(result.units, "7a").record.parcelId, "A1");
   assert.equal(findUnit(result.units, "301").record.parcelId, "A2");
   assert.equal(result.units.find((u) => u.record.parcelId === "A3").label, "№ A3");
+  assert.equal(findUnit(result.units, "9"), null, "two towers share this number");
+  assert.equal(findUnit(result.units, "9", "3901 S Ocean Dr").record.parcelId, "B2");
   const common = await loadPropertyRecord(pin, async () => json({ features: [{ properties: { ...state, CO_NO: 16, DOR_UC: "009", JV: 100 } }] }));
   assert.equal(common.status, "ambiguous");
 });

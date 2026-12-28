@@ -148,7 +148,8 @@ footer summary{color:#fff}footer .three{margin-bottom:18px}footer .mini strong{f
 <div class="two"><div id="propertyProfile"><h2>Official record</h2>
 <p class="sub" style="margin-top:6px">Filled from Florida public records when the pin is confirmed.</p>
 <label id="unitPicker" class="hidden">Apartment / unit<select id="unitSelect"></select></label><p class="sub" id="unitStatus" aria-live="polite"></p>
-<div class="evidence-list" id="publicRecord"></div></div>
+<div class="evidence-list" id="publicRecord"></div>
+<div id="nearbyListings" class="hidden" style="margin-top:28px"><h2>Homes for sale nearby</h2><p class="sub" style="margin-top:6px"><span>Current listings in ZIP code</span> <strong id="listingZip"></strong>. <span>Open one, copy its link and paste it at the top of this page to analyze it.</span></p><div class="actions" id="listingLinks"></div></div></div>
 <div><h2>Editable details</h2><p class="sub" style="margin-top:6px">You can correct any field.</p><div class="formgrid">
 <label>Property type<select id="profileType"><option value="Single-family home">Single-family home</option><option value="Condo">Condo</option><option value="Townhouse">Townhouse</option><option value="Multi-family">Multi-family</option><option value="Land">Land</option><option value="Other">Other</option></select></label>
 <label>Bedrooms<input id="profileBeds" type="number" min="0" placeholder="e.g. 3"></label>
@@ -171,6 +172,7 @@ footer summary{color:#fff}footer .three{margin-bottom:18px}footer .mini strong{f
 <section class="panel hidden" role="tabpanel" id="panel-finances" aria-labelledby="tab-finances">
 <div id="financialCalculator"><h2>Financial Intelligence</h2>
 <p class="notice" id="financialSources">Example values. Confirm a property to load its official value and the local median rent.</p>
+<p class="notice hidden" id="taxNote" style="margin-top:10px"></p>
 <div class="two" style="margin-top:22px"><div><h3>Your assumptions</h3><div class="formgrid" style="margin-top:12px">
 <label>Purchase price ($)<input id="price" type="number" min="0" value="500000"></label>
 <label>Monthly rent ($)<input id="rent" type="number" min="0" value="3500"></label>

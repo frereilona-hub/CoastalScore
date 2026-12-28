@@ -28,7 +28,7 @@ export function missingFigures({ inputs, record, examples = [] }) {
   return missing;
 }
 
-export function buildSavedAnalysis({ address, record, evidence, scenario, inputs, examples = [], pending = 0, now = new Date() }) {
+export function buildSavedAnalysis({ address, record, evidence, scenario, inputs, examples = [], estimated = [], pending = 0, now = new Date() }) {
   const find = (metric) => evidence.find((item) => item?.metric === metric && ["verified", "estimated"].includes(item.status))?.value || null;
   const flood = find("fema_nfhl_point_lookup");
   const coast = find("coastal_elevation_sea_level");
@@ -47,12 +47,13 @@ export function buildSavedAnalysis({ address, record, evidence, scenario, inputs
     seaLevel: coast?.seaLevel ?? null,
     price: examples.includes("price") ? null : Number(inputs.price) || null,
     monthlyRent: examples.includes("rent") ? null : Number(inputs.monthlyRent) || null,
+    tax: Number(inputs.tax) || null,
     noiYieldPct: shown ? scenario.noiYieldPct : null,
     cashFlow: shown ? scenario.cashFlowAfterDebtService : null,
     stressCashFlow: shown ? scenario.stress.cashFlowAfterDebtService : null,
     missing: scenario.ok ? missing : ["inputs"],
     sources: { usable: evidence.filter((item) => ["verified", "estimated"].includes(item?.status)).length, total: evidence.length + pending },
-    inputs, examples
+    inputs, examples, estimated
   };
 }
 

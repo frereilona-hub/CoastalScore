@@ -9,6 +9,7 @@ import { loadPropertyRecord, splitUnit, findUnit } from "./domain/property-recor
 import { loadHazardIndex, loadCoastalEvidence } from "./domain/climate-hazards.js";
 import { fetchCensusJsonp } from "./domain/census-jsonp.js";
 import { refineMiamiDadeLocation } from "./domain/miami-dade-address.js";
+import { buildSavedAnalysis, propertyKey, readSavedAnalyses, saveAnalysis } from "./domain/saved-property.js";
 import { buildClimateDashboard } from "./domain/climate-dashboard.js";
 
 const byId = (id) => document.getElementById(id);
@@ -197,6 +198,11 @@ let buildingUnits = [];
 let lookupNumber = 0;
 // Fields the user typed in are never overwritten by public data.
 const editedByUser = new Set();
+let analyzedAddress = "";
+let savedLookup = null;
+let coastalPending = false;
+let figuresChanged = false; // since the last save
+const exampleInputs = new Set(); // price or rent still at the example value
 const EXAMPLE_PRICE = byId("price").defaultValue;
 const EXAMPLE_RENT = byId("rent").defaultValue;
 
@@ -266,8 +272,11 @@ function chooseUnit() {
   if (!unit) return;
   byId("unitStatus").textContent = "";
   editedByUser.delete("price");
+  if (propertyRecord?.unit && propertyRecord !== unit.record) resetPropertyCosts();
   fillProperty(unit.record);
   prefillFinancials();
+  restoreSavedInputs();
+  if (!byId("saveProperty").disabled) { savedLookup = null; setSaveState(true); }
   renderReport();
 }
 
@@ -292,6 +301,54 @@ function fillProperty(record) {
   byId("profileStatus").textContent = "Loaded from public records";
 }
 
+// These costs belong to one property: they must not follow the user to the next one.
+function resetPropertyCosts() {
+  for (const id of ["insurance", "tax", "maintenance", "hoa"]) {
+    byId(id).value = byId(id).defaultValue;
+    editedByUser.delete(id);
+  }
+}
+
+const INPUT_IDS = {
+  price: "price", monthlyRent: "rent", insurance: "insurance", tax: "tax", maintenance: "maintenance", vacancyPct: "vacancy",
+  hoaMonthly: "hoa", managementFeePct: "management", downPaymentPct: "downPayment", interestRatePct: "interestRate",
+  loanTermYears: "loanTerm", closingCostsPct: "closingCosts"
+};
+
+/** Brings back the figures entered for a property saved earlier. */
+function restoreSavedInputs() {
+  const saved = readSavedAnalyses(localStorage).find((item) => item.id === propertyKey(analyzedAddress, propertyRecord?.unit));
+  if (!saved) return;
+  for (const [name, id] of Object.entries(INPUT_IDS)) {
+    if (saved.inputs[name] === undefined || saved.examples?.includes(id)) continue;
+    byId(id).value = saved.inputs[name];
+    editedByUser.add(id);
+    exampleInputs.delete(id);
+  }
+  setText(byId("financialSources"), "Your saved figures for this property are back.");
+  refreshFinancials();
+}
+
+function setSaveState(enabled, message = "") {
+  for (const id of ["saveProperty", "savePropertyFinances"]) byId(id).disabled = !enabled;
+  for (const id of ["savePropertyStatus", "savePropertyFinancesStatus"]) byId(id).textContent = message;
+}
+
+function saveForComparison() {
+  try {
+    saveAnalysis(localStorage, buildSavedAnalysis({
+      address: analyzedAddress, record: propertyRecord, evidence: climateEvidenceRecords,
+      scenario: calculateOperatingScenario(currentFinancialInputs()), inputs: currentFinancialInputs(), examples: [...exampleInputs],
+      pending: coastalPending ? 1 : 0
+    }));
+    savedLookup = lookupNumber;
+    figuresChanged = false;
+    setSaveState(true, coastalPending ? "Saved. Sea-level data is still loading: stay on this page a moment." : "Saved in this browser.");
+  } catch {
+    setSaveState(true, "Browser storage is unavailable. Check your browser settings.");
+  }
+}
+
 // Starts the calculator from real figures; insurance, tax and upkeep have no public source.
 function prefillFinancials() {
   const sale = propertyRecord?.lastSale;
@@ -307,10 +364,12 @@ function prefillFinancials() {
   const notes = [];
   if (!editedByUser.has("price")) {
     byId("price").value = value ? Math.round(value) : EXAMPLE_PRICE;
+    exampleInputs[value ? "delete" : "add"]("price");
     notes.push(value ? valueNote : "Price: example value, no official value found.", " ");
   }
   if (!editedByUser.has("rent")) {
     byId("rent").value = rent ? Math.round(rent) : EXAMPLE_RENT;
+    exampleInputs[rent ? "delete" : "add"]("rent");
     notes.push(rent ? "Rent: median rent of the Census tract, not of this property." : "Rent: example value, no local figure found.", " ");
   }
   notes.push("Enter your own insurance, tax and maintenance figures: no public source gives them.");
@@ -379,6 +438,9 @@ async function createPropertyDraft() {
   byId("confirmLocation").disabled = true;
   byId("evidencePanel").classList.add("hidden");
   clearParcel();
+  setSaveState(false);
+  if (analyzedAddress && propertyKey(analyzedAddress) !== propertyKey(address)) resetPropertyCosts();
+  analyzedAddress = address;
   editedByUser.clear();
   neighborhoodSnapshot = null;
   climateEvidenceRecords = [];
@@ -607,6 +669,7 @@ async function confirmPropertyLocation() {
   if (!preparedLocation || !selectedCoordinates) return;
   byId("confirmLocation").disabled = true;
   byId("locationState").textContent = "Checking sources…";
+  setSaveState(false);
   byId("addressStatus").textContent =
     "Location confirmed. Loading official data…";
   const confirmedLocation = {
@@ -641,6 +704,7 @@ async function confirmPropertyLocation() {
     neighborhoodSnapshot = neighborhood;
     showPropertyRecord(record);
     prefillFinancials();
+    restoreSavedInputs();
     renderNeighborhood(neighborhoodSnapshot);
     showEvidence(evidence);
     const floodScreen = assessFloodScreening(result.climateEvidence.find(item => item.metric === "fema_nfhl_point_lookup"));
@@ -653,10 +717,16 @@ async function confirmPropertyLocation() {
     byId("locationState").textContent = "Location confirmed";
     byId("addressStatus").textContent =
       "Location confirmed. Results are below, each with its source.";
+    coastalPending = true;
+    setSaveState(true);
     // NOAA is the slowest source: show everything else first.
     byId("climateCoastalState").textContent = "Loading…";
     const coastal = await coastalLookup;
-    if (lookup === lookupNumber) showEvidence([...evidence, coastal]);
+    if (lookup !== lookupNumber) return;
+    coastalPending = false;
+    showEvidence([...evidence, coastal]);
+    // Completes a record saved early, unless the user has changed the figures since.
+    if (savedLookup === lookup && !figuresChanged) saveForComparison();
   } catch (error) {
     byId("locationState").textContent = "Lookup incomplete";
     byId("addressStatus").textContent = error?.message || "Hazard lookup could not be completed.";
@@ -670,6 +740,7 @@ function cancelLocation() {
   selectedCoordinates = null;
   clearParcel();
   document.body.classList.remove("located");
+  setSaveState(false);
   byId("confirmLocation").disabled = true;
   byId("locationState").textContent = "Miami map · awaiting address";
   byId("addressStatus").textContent = "Location confirmation cancelled. No hazard lookup was run.";
@@ -840,11 +911,19 @@ byId("confirmLocation").addEventListener("click", confirmPropertyLocation);
 byId("unitSelect").addEventListener("change", chooseUnit);
 byId("cancelLocation").addEventListener("click", cancelLocation);
 byId("saveScenario").addEventListener("click", saveFinancialScenario);
+byId("saveProperty").addEventListener("click", saveForComparison);
+byId("savePropertyFinances").addEventListener("click", saveForComparison);
 renderSavedScenarios();
 renderComparison();
 renderReport();
 ["price", "rent", "insurance", "tax", "maintenance", "vacancy", "hoa", "management", "downPayment", "interestRate", "loanTerm", "closingCosts"].forEach((id) => {
-  byId(id).addEventListener("input", () => { editedByUser.add(id); refreshFinancials(); });
+  byId(id).addEventListener("input", () => {
+    editedByUser.add(id);
+    exampleInputs.delete(id);
+    refreshFinancials();
+    figuresChanged = true;
+    if (savedLookup === lookupNumber && !byId("saveProperty").disabled) setSaveState(true, "Figures changed: save again to update the comparison.");
+  });
 });
 
 refreshFinancials();

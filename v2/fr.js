@@ -41,6 +41,12 @@ window.COASTAL_FR = {
     "e.g. 1600": "ex. 1600",
     "e.g. 2005": "ex. 2005",
     "Review the alert details below.": "Les détails sont ci-dessous.",
+    "Save for comparison": "Enregistrer pour comparer",
+    "Compare my properties": "Comparer mes biens",
+    "Saved. Sea-level data is still loading: stay on this page a moment.": "Enregistré. La montée des eaux charge encore : restez un instant sur cette page.",
+    "Saved in this browser.": "Enregistré dans ce navigateur.",
+    "Figures changed: save again to update the comparison.": "Chiffres modifiés : enregistrez à nouveau pour mettre à jour la comparaison.",
+    "Your saved figures for this property are back.": "Les chiffres enregistrés pour ce bien sont de retour.",
     "Your assumptions": "Vos hypothèses",
     "Your result": "Votre résultat",
     // Scores

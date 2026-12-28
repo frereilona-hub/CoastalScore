@@ -54,9 +54,10 @@
    <div class="card"><div class="card-head"><div><h3>Vérifications avant décision</h3><p>Avant l’acquisition</p></div></div><div class="card-body"><div class="insight"><div class="insight-icon">1</div><div><strong>Confirmer l’identité du bien</strong><p>Référence cadastrale, adresse exacte et type de bâtiment.</p></div></div><div class="insight"><div class="insight-icon">2</div><div><strong>Vérifier les sources officielles</strong><p>Noter le jeu de données, la date de consultation, la précision géographique et les limites.</p></div></div><div class="insight"><div class="insight-icon">3</div><div><strong>Mesurer les conséquences financières</strong><p>Comparer le scénario de référence à des hypothèses d’assurance et de prévention plus élevées.</p></div></div><div class="notice">Cette version ne récupère pas encore de données de risque vérifiées à l’échelle de la parcelle. N’utilisez pas les exemples pour prendre une décision d’achat.</div></div></div></div>
   </section>
   <section class="page" id="compare">
-   <div class="heading-row"><div><div class="eyebrow">Arbitrage des investissements</div><h1 class="h-title">Comparer les biens</h1><p class="sub">Comparez uniquement des biens pour lesquels vous disposez d’informations réelles et vérifiables.</p></div><span class="tag gray">Espace de démonstration</span></div>
-   <div class="card"><div class="card-head"><div><h3>Biens enregistrés</h3><p>Comparez les vérifications d’adresse et les hypothèses financières enregistrées dans ce navigateur</p></div><button class="btn small" type="button" data-page="analysis">Ajouter un bien</button></div><div class="card-body"><div id="savedPropertiesContent"><div class="empty-state"><strong>Aucun bien enregistré pour le moment</strong>Ouvrez « Fiche rapide FEMA » et enregistrez une fiche pour commencer votre comparaison.</div></div><p class="footnote">Les fiches sont enregistrées localement dans ce navigateur. La suppression des données du navigateur ou un changement d’appareil peut les faire disparaître. Les résultats FEMA sont des contrôles ponctuels, pas des confirmations à l’échelle de la parcelle ou du bâtiment. Les résultats financiers reposent sur vos hypothèses.</p></div></div>
-   <div class="lower-grid"><div class="card"><div class="card-head"><div><h3>Les éléments nécessaires à chaque comparaison</h3><p>Utilisez les mêmes hypothèses pour tous les biens</p></div></div><div class="card-body"><div class="insight"><div class="insight-icon">01</div><div><strong>Identification du bien</strong><p>Adresse exacte, référence cadastrale et type de bâtiment.</p></div></div><div class="insight"><div class="insight-icon">02</div><div><strong>Données climatiques</strong><p>Informations officielles sur les inondations, date de la source et précision géographique.</p></div></div><div class="insight"><div class="insight-icon">03</div><div><strong>Données financières</strong><p>Prix d’achat, références de loyers, devis d’assurance, taxes et charges d’exploitation.</p></div></div></div></div><div class="card"><div class="card-head"><div><h3>Étape suivante</h3><p>Construire des comparaisons fiables</p></div></div><div class="card-body"><p class="sub">La première version privilégie la vérification d’adresse et le simulateur financier modifiable. Les fonctions avancées de comparaison de portefeuille seront développées ensuite.</p></div></div></div>
+   <div class="heading-row"><div><h1 class="h-title">Comparer les biens</h1><p class="sub">Les biens enregistrés depuis l’analyse, côte à côte, avec les mêmes sources.</p></div><a class="btn primary" href="./v2/">Ajouter un bien</a></div>
+   <div id="savedAnalyses"></div>
+   <p class="footnote">Les fiches restent dans ce navigateur. La zone, l’altitude et la montée des eaux valent pour le repère ; les dégâts de tempête sont une moyenne du secteur. Les rendements reposent sur vos hypothèses.</p>
+   <div class="card block" id="quickRecords" hidden><div class="card-head"><div><h3>Fiches rapides FEMA</h3><p>Comparez les vérifications d’adresse et les hypothèses financières enregistrées dans ce navigateur</p></div><button class="btn small" type="button" data-page="analysis">Nouvelle fiche rapide</button></div><div class="card-body"><div id="savedPropertiesContent"></div><p class="footnote">Les fiches sont enregistrées localement dans ce navigateur. La suppression des données du navigateur ou un changement d’appareil peut les faire disparaître. Les résultats FEMA sont des contrôles ponctuels, pas des confirmations à l’échelle de la parcelle ou du bâtiment. Les résultats financiers reposent sur vos hypothèses.</p></div></div>
   </section>
   <section class="page" id="portfolio">
    <div class="heading-row"><div><div class="eyebrow">Résilience du portefeuille immobilier</div><h1 class="h-title">Vue d’ensemble du portefeuille immobilier</h1><p class="sub">Une vue à l’échelle du portefeuille nécessite des fiches de biens enregistrées. Ce prototype ne gère pas encore de comptes utilisateurs.</p></div><span class="tag gray">Non intégré</span></div>
@@ -226,8 +227,8 @@ function removeSavedProperty(id){
 }
 function renderSavedProperties(){
  const host=document.getElementById('savedPropertiesContent');if(!host)return;
- const items=readSavedProperties();
- if(!items.length){host.innerHTML='<div class="empty-state"><strong>Aucun bien enregistré pour le moment</strong>Ouvrez « Fiche rapide FEMA » et enregistrez une fiche pour commencer votre comparaison.</div>';return;}
+ const items=readSavedProperties();document.getElementById('quickRecords').hidden=!items.length;
+ if(!items.length){host.replaceChildren();return;}
  host.innerHTML='';
  const wrap=document.createElement('div');wrap.className='table-wrap';
  const table=document.createElement('table');table.className='data-table';
@@ -680,4 +681,5 @@ details.textContent = 'Échec pendant l’étape : ' + failedAt + ': ' + (error 
 </script>
 <!-- Investor model: unlevered operating results plus optional leveraged debt-service scenarios. -->
 <script src="./src/core/financial-engine.js"></script>
+<script type="module" src="./compare.js"></script>
 </body></html>

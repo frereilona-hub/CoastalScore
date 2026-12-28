@@ -13,7 +13,7 @@ Live prototype: https://frereilona-hub.github.io/CoastalScore/
 - Point-based FEMA flood-hazard screening through a Cloudflare Worker relay.
 - Editable rental cash-flow assumptions and a simplified downside scenario.
 - Optional simplified debt-service scenario.
-- Local property saving and comparison in the current browser.
+- Local property saving and side-by-side comparison in the current browser, from the V2 analysis (`compare.js`).
 - Methodology and source transparency section.
 
 ## Important: prototype limitations

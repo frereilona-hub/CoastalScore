@@ -391,6 +391,7 @@ function saveForComparison() {
     saveAnalysis(localStorage, buildSavedAnalysis({
       address: analyzedAddress, record: propertyRecord, evidence: climateEvidenceRecords,
       scenario: calculateOperatingScenario(currentFinancialInputs()), inputs: currentFinancialInputs(), examples: [...exampleInputs], estimated: taxEstimated ? ["tax"] : [],
+      facts: { ...currentProfile(), priceSource: editedByUser.has("price") ? "entered" : priceSource, rentSource: editedByUser.has("rent") ? "entered" : "area" },
       pending: coastalPending ? 1 : 0
     }));
     savedLookup = lookupNumber;
@@ -405,14 +406,20 @@ function setClientPage(enabled) {
   for (const id of ["clientPage", "clientPageReport"]) byId(id).disabled = !enabled;
 }
 
+/** Property details on screen, corrections included; empty without an official record. */
+function currentProfile() {
+  if (propertyRecord?.status !== "found") return {};
+  const value = (id) => byId(id).value.trim();
+  return { type: value("profileType"), beds: value("profileBeds"), baths: value("profileBaths"), area: value("profileArea"), year: value("profileYear"), lot: value("profileLot") };
+}
+
 /** Opens the printable page in its own tab, from the figures on screen. */
 function openClientPage() {
-  const value = (id) => byId(id).value.trim();
   const inputs = currentFinancialInputs();
   try {
     localStorage.setItem(CLIENT_PAGE_KEY, JSON.stringify(buildClientSnapshot({
       address: analyzedAddress, record: propertyRecord?.status === "found" ? propertyRecord : null, ...confirmedPlace,
-      profile: propertyRecord?.status === "found" ? { type: value("profileType"), beds: value("profileBeds"), baths: value("profileBaths"), area: value("profileArea"), year: value("profileYear"), lot: value("profileLot") } : {},
+      profile: currentProfile(),
       evidence: climateEvidenceRecords, inputs, scenario: calculateOperatingScenario(inputs),
       examples: [...exampleInputs], estimated: taxEstimated ? ["tax"] : [], edited: [...editedByUser], priceSource
     })));

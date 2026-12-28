@@ -50,7 +50,10 @@ for (const file of [
   "v2/nws-alerts-worker.js",
   "v2/client.html",
   "v2/client.css",
-  "v2/src/client.js"
+  "v2/src/client.js",
+  "v2/src/client-shared.js",
+  "v2/client-compare.html",
+  "v2/src/client-compare.js"
 ]) {
   if (!existsSync(file)) throw new Error("Required V2 module is missing: " + file);
 }

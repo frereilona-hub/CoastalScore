@@ -14,9 +14,18 @@ export function levelNeeded(pathname) {
   return Object.hasOwn(FILES, name) ? FILES[name] : 0;
 }
 
-/** Discovery is free for everyone as long as it has no price. A paid subscription with an unknown price opens everything: the mistake is ours. */
-export function levelOf(user, discoveryIsPaid) {
-  if (user && isPaying(user.status)) return user.plan ? PLANS.indexOf(user.plan) + 1 : AGENT;
+const DAY = 86_400_000, USUAL_TRIAL = 7;
+
+/** Days of free trial, once sales are open. "0" means no trial. */
+export function trialDays(env) {
+  return /^\d{1,2}$/.test(String(env.TRIAL_DAYS ?? "").trim()) ? Number(env.TRIAL_DAYS) : USUAL_TRIAL;
+}
+export const trialEnd = (user, env) => user?.trial_at && trialDays(env) ? user.trial_at + trialDays(env) * DAY : null;
+
+/** Discovery is free for every account as long as it has no price. A paid subscription with an unknown price opens everything: the mistake is ours. */
+export function levelOf(user, { discoveryIsPaid, trialUntil, now }) {
+  if (isPaying(user.status)) return user.plan ? PLANS.indexOf(user.plan) + 1 : AGENT;
+  if (trialUntil > now) return AGENT;
   return discoveryIsPaid ? 0 : DISCOVERY;
 }
 

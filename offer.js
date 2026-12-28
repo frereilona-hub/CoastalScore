@@ -27,6 +27,7 @@ window.COASTAL_OFFER = {
   fill();
   // On Cloudflare, the prices charged by Stripe replace the ones written above.
   if (!location.hostname.endsWith(".github.io")) fetch(new URL("api/offer", document.currentScript.src)).then((response) => response.ok ? response.json() : null).then((offer) => {
+    if (offer?.accounts) document.documentElement.dataset.service = offer.sales ? "sales" : "accounts";
     for (const [plan, { amount, currency: money, interval }] of Object.entries(offer?.plans || {})) live[plan] = { amount, money, interval };
     fill();
   }).catch(() => { /* the prices above stay */ });

@@ -26,7 +26,7 @@ function setup(more = {}) {
   const sent = [], DB = database();
   const env = {
     DB, ACCOUNTS_OPEN: "yes", MAIL_FROM: "bonjour@coastalscore.test", EMAIL: { send: async (message) => { sent.push(message); } }, SALES_OPEN: "yes",
-    STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: "whsec_x", STRIPE_PRICE_DISCOVERY: "price_d", STRIPE_PRICE_INVESTOR: "price_i", STRIPE_PRICE_AGENT: "price_a", ...more
+    STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: "whsec_x", STRIPE_PRICE_DISCOVERY: "price_d", STRIPE_PRICE_INVESTOR: "price_i", STRIPE_PRICE_AGENT: "price_a", TRIAL_DAYS: "0", ...more
   };
   let jar = "";
   const ask = async (route, body, { now = NOW, origin = SITE, headers = {}, raw } = {}) => {
@@ -37,7 +37,7 @@ function setup(more = {}) {
     return { status: response.status, cookie, ...await response.json() };
   };
   const code = () => sent.at(-1).subject.slice(0, 6);
-  const signIn = async (email = "marie@exemple.com") => { await ask("login", { email }); return ask("verify", { email, code: code() }); };
+  const signIn = async (email = "marie@exemple.com", choices = {}, options = {}) => { await ask("login", { email }, options); return ask("verify", { email, code: code(), accepted: true, ...choices }, options); };
   return { env, sent, ask, code, signIn, sqlite: DB.sqlite, forget: () => { jar = ""; }, jar: () => jar, use: (value) => { jar = value; } };
 }
 
@@ -67,11 +67,11 @@ test("signs in with the emailed code, once, and keeps no secret in clear", async
   assert.equal((await ask("login", { email: " Marie@Exemple.com ", language: "en" })).status, 200);
   assert.equal(sent[0].to, "marie@exemple.com");
   assert.match(sent[0].subject, /^\d{6}: your CoastalScore code$/);
-  const answer = await ask("verify", { email: "marie@exemple.com", code: code() });
+  const answer = await ask("verify", { email: "marie@exemple.com", code: code(), accepted: true });
   assert.deepEqual([answer.status, answer.user.email, answer.user.plan], [200, "marie@exemple.com", null]);
   assert.match(answer.cookie, /^__Host-coastalscore=[0-9a-f]{64}; Path=\/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax$/);
   assert.equal((await ask("me")).user.email, "marie@exemple.com");
-  const kept = JSON.stringify(["users", "codes", "sessions", "tries"].map((table) => sqlite.prepare("SELECT * FROM " + table).all()));
+  const kept = JSON.stringify(["users", "signups", "codes", "sessions", "tries"].map((table) => sqlite.prepare("SELECT * FROM " + table).all()));
   assert.ok(!kept.includes(jar().split("=")[1]) && !kept.includes(code()) && !kept.includes("203.0.113.1"));
   assert.equal((await ask("verify", { email: "marie@exemple.com", code: code() })).error, "bad_code");
 });
@@ -169,7 +169,7 @@ test("deletes an account only after the payments are stopped", async (t) => {
   globalThis.fetch = works;
   assert.equal((await ask("delete-account", { confirm: true })).removed, true);
   assert.deepEqual([stripe.subscriptions[0].status, stripe.open.length], ["canceled", 0]);
-  assert.deepEqual(["users", "sessions", "codes"].map((table) => sqlite.prepare(`SELECT count(*) AS n FROM ${table}`).get().n), [0, 0, 0]);
+  assert.deepEqual(["users", "signups", "sessions", "codes"].map((table) => sqlite.prepare(`SELECT count(*) AS n FROM ${table}`).get().n), [0, 0, 0, 0]);
 });
 
 test("shows the prices that Stripe charges", async (t) => {
@@ -192,9 +192,11 @@ const opened = async (open) => { const results = []; for (const name of SAMPLES)
 test("gives each plan its own tools, and those of the plans before", async () => {
   const site = setup(), open = visitor(site);
   assert.equal(await opened(open), "11000000");
-  assert.deepEqual([await open("/v2/"), await open("/v2/client.html"), await open("/compare.js")], ["/account.html?need=discovery#subscription", "/account.html?need=agent#subscription", 403]);
+  assert.deepEqual([await open("/v2/?address=1%20Main%20St"), await open("/compare.js")], ["/account.html?next=%2Fv2%2F%3Faddress%3D1%2520Main%2520St#sign", 403]);
+  assert.equal((await site.ask("access")).guest, true);
   await site.signIn();
   assert.equal(await opened(open), "11000000", "an account is not a plan");
+  assert.deepEqual([await open("/v2/"), await open("/v2/client.html")], ["/account.html?need=discovery#subscription", "/account.html?need=agent#subscription"]);
   const set = (plan, status = "active") => site.sqlite.prepare("UPDATE users SET plan = ?, status = ?").run(plan, status);
   for (const [plan, status, expected, level] of [["discovery", "active", "11110000", 1], ["investor", "active", "11111100", 2], ["agent", "active", "11111111", 3], ["agent", "past_due", "11111111", 3], ["agent", "canceled", "11000000", 0], ["agent", "unpaid", "11000000", 0], [null, "active", "11111111", 3]]) {
     set(plan, status);
@@ -203,9 +205,15 @@ test("gives each plan its own tools, and those of the plans before", async () =>
   }
 });
 
-test("closes nothing before sales open, and Discovery only when it has a price", async () => {
-  assert.equal(await opened(visitor(setup({ SALES_OPEN: "no" }))), "11111111");
+test("closes nothing before accounts open; before sales, an account opens everything; Discovery is free without a price", async () => {
+  assert.equal(await opened(visitor(setup({ ACCOUNTS_OPEN: "no" }))), "11111111");
+  const early = setup({ SALES_OPEN: "no" });
+  assert.equal(await opened(visitor(early)), "11000000");
+  await early.signIn();
+  assert.equal(await opened(visitor(early)), "11111111");
   const free = setup({ STRIPE_PRICE_DISCOVERY: undefined });
+  assert.equal(await opened(visitor(free)), "11000000");
+  await free.signIn();
   assert.equal(await opened(visitor(free)), "11110000");
   assert.equal((await free.ask("access")).level, 1);
 });
@@ -237,4 +245,48 @@ test("checks at Stripe when the paid period is over, and keeps subscribers on an
   stripe.subscriptions[0].status = "canceled";
   assert.equal(await open("/v2/client.html", later), "/account.html?need=agent#subscription");
   assert.equal(count(), before + 1);
+});
+
+test("creates an account only when the terms are accepted, and keeps the proof", async () => {
+  const { ask, code, sqlite, signIn } = setup(), email = "paul@exemple.com";
+  await ask("login", { email });
+  assert.equal((await ask("verify", { email, code: code() })).error, "terms_needed");
+  assert.equal((await ask("verify", { email, code: code(), accepted: "yes" })).error, "terms_needed");
+  assert.equal(sqlite.prepare("SELECT count(*) AS n FROM users").get().n, 0);
+  assert.equal((await ask("verify", { email, code: code(), accepted: true })).user.newsletter, false, "the newsletter is never assumed");
+  const { accepted_at: at, terms_version: version, newsletter_at: since } = sqlite.prepare("SELECT * FROM signups").get();
+  assert.deepEqual([at, /^\d{4}-\d{2}$/.test(version), since], [NOW, true, null]);
+  await ask("login", { email });
+  assert.equal((await ask("verify", { email, code: code() })).user.email, email, "the terms are not asked again");
+  assert.equal((await signIn("lea@exemple.com", { newsletter: true })).user.newsletter, true);
+});
+
+test("lets people stop the newsletter, and gives the owner only the emails that asked for it", async () => {
+  const site = setup({ OWNER_EMAIL: " Patron@Exemple.com " }), later = NOW + 1000;
+  await site.signIn("oui@exemple.com", { newsletter: true });
+  assert.equal((await site.ask("subscribers")).error, "owner_only");
+  await site.signIn("stop@exemple.com", { newsletter: true });
+  assert.equal((await site.ask("newsletter", { on: false }, { now: later })).newsletter, false);
+  assert.equal((await site.ask("newsletter", { on: "false" })).error, "bad_choice");
+  assert.equal(site.sqlite.prepare("SELECT newsletter_at FROM signups WHERE newsletter = 0").get().newsletter_at, later);
+  await site.signIn("non@exemple.com");
+  assert.equal((await site.signIn("patron@exemple.com")).user.owner, true);
+  const { total, newsletter } = await site.ask("subscribers");
+  assert.deepEqual([total, newsletter], [4, [{ email: "oui@exemple.com", since: NOW }]]);
+  site.forget();
+  assert.equal((await site.ask("subscribers")).error, "signed_out");
+});
+
+test("gives each account one free trial, which starts once sales are open", async () => {
+  const DAY = 86_400_000, site = setup({ TRIAL_DAYS: undefined, SALES_OPEN: "no" }), open = visitor(site);
+  assert.equal((await site.signIn()).user.trialEnd, null);
+  site.env.SALES_OPEN = "yes";
+  const start = NOW + 20 * DAY, at = async (time) => (await site.ask("access", undefined, { now: time })).level;
+  assert.equal(await at(start), 3);
+  assert.equal((await site.ask("me", undefined, { now: start })).user.trialEnd, start + 7 * DAY);
+  assert.equal(await at(start + 7 * DAY - 1), 3);
+  assert.equal(await at(start + 7 * DAY), 0);
+  assert.equal(await open("/v2/", start + 8 * DAY), "/account.html?need=discovery#subscription");
+  site.env.STRIPE_PRICE_DISCOVERY = undefined;
+  assert.equal(await at(start + 8 * DAY), 1);
 });

@@ -17,6 +17,11 @@ Le serveur (`server/worker.js`) tourne chez Cloudflare, avec le site. Tant que l
 3. Dans le Worker, **Settings → Variables and Secrets** :
    - `MAIL_FROM` : l'adresse d'envoi, par exemple `bonjour@votre-domaine.com`
    - `ACCOUNTS_OPEN` : `yes`
+   - `OWNER_EMAIL` : votre e-mail. Connecté avec lui, vous pouvez télécharger dans « Mon compte » les e-mails inscrits à la newsletter.
+
+Dès que `ACCOUNTS_OPEN` vaut `yes`, il faut un compte pour essayer les outils : e-mail, conditions acceptées (obligatoire), newsletter (au choix). Tant que les ventes sont fermées, un compte ouvre tout.
+
+**Newsletter :** écrivez seulement aux personnes du fichier téléchargé, qui ont coché la case. Reprenez un fichier neuf avant chaque envoi, et mettez dans chaque message un lien de désinscription et votre adresse postale (la loi américaine le demande). Le site n'envoie pas la newsletter : il faut un service comme Brevo ou Mailchimp.
 
 ## 3. Paiement, d'abord en mode test
 
@@ -32,22 +37,23 @@ Le serveur (`server/worker.js`) tourne chez Cloudflare, avec le site. Tant que l
 
 ## Ce que chaque abonnement ouvre
 
-| | Sans abonnement | Découverte | Investisseur | Agent |
+| | Après l'essai, sans abonnement | Découverte | Investisseur | Agent |
 |---|---|---|---|---|
 | Analyse, annonces, parcellaire | non | oui | oui | oui |
 | Rentabilité, taxe, comparaison, remarques | non | non | oui | oui |
 | Page client et comparaison pour un client | non | non | non | oui |
 
 - La règle est dans `server/access.js`. Le serveur refuse les fichiers des outils fermés. Le simulateur de l'accueil et les fiches rapides FEMA sont seulement cachés, car ils font partie de la page d'accueil.
-- Rien n'est bloqué tant que `SALES_OPEN` ne vaut pas `yes`.
-- Pour laisser Découverte gratuit pour tous, ne créez pas `STRIPE_PRICE_DISCOVERY`.
+- Rien n'est bloqué tant que `ACCOUNTS_OPEN` ne vaut pas `yes`.
+- Une fois les ventes ouvertes, chaque compte a 7 jours d'essai avec tous les outils. `TRIAL_DAYS` change cette durée (`0` : pas d'essai).
+- Pour laisser Découverte gratuit pour tous les comptes, ne créez pas `STRIPE_PRICE_DISCOVERY`.
 - Pour changer un prix, mettez le nouveau devant l'ancien, séparés par une virgule : `price_nouveau,price_ancien`. Les abonnés à l'ancien prix gardent leur accès.
 
 ## Avant la vraie ouverture
 
 - Rendre le dépôt GitHub privé, une fois le site chez Cloudflare : le code des outils y est public.
 - Remplir l'entreprise dans `offer.js` et faire relire `legal.html` par un avocat.
-- Changer les textes « pas encore en vente », « sans compte » et « version d'essai » (`index.html`, `en.js`, `account.html`, `legal.html`).
+- Changer les textes « pas encore en vente » et « version d'essai » (`legal.html`, bas de l'accueil).
 - Régler les taxes de vente (Stripe Tax ou comptable).
 - Les biens enregistrés restent dans le navigateur pour chaque adresse de site : téléchargez une sauvegarde sur l'ancienne, puis ouvrez-la sur la nouvelle.
 

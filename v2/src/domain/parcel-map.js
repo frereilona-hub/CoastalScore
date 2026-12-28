@@ -3,12 +3,11 @@
  * The maps of Miami-Dade, Broward and Palm Beach draw parcels faster than the state's.
  * Miami-Dade gives the address too; elsewhere it comes from the statewide cadastre. Owner names are never requested.
  */
-import { MIAMI_DADE_LOTS, STATE_LAYER, BROWARD_LAYER, nearBroward, splitUnit } from "./property-record.js";
+import { MIAMI_DADE_LOTS, nearMiamiDade, STATE_LAYER, BROWARD_LAYER, nearBroward, splitUnit } from "./property-record.js";
 import { PALM_BEACH_LAYER, nearPalmBeach } from "./palm-beach.js";
 
 const ADDRESS_FIELDS = "CO_NO,PARCEL_ID,DOR_UC,PHY_ADDR1,PHY_ADDR2,PHY_CITY,PHY_ZIPCD";
 const CONDO_USE = "004";
-const nearMiamiDade = ({ latitude, longitude }) => latitude > 25.1 && latitude < 25.99 && longitude > -80.89 && longitude < -80.08;
 const COUNTIES = [
   {
     near: nearMiamiDade, layer: MIAMI_DADE_LOTS, id: "FOLIO", number: 23, pattern: /^\d{13}$/, condo: null,

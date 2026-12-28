@@ -16,6 +16,8 @@ const COUNTY_LAYER = "https://services.arcgis.com/8Pc9XBTAsYuxx9Ny/arcgis/rest/s
 const STATE_FIELDS = "CO_NO,PARCEL_ID,DOR_UC,JV,ASMNT_YR,ACT_YR_BLT,TOT_LVG_AR,LND_SQFOOT,SALE_PRC1,SALE_YR1,SALE_MO1,PHY_ADDR1,PHY_ADDR2,TAX_AUTH_C";
 const COUNTY_FIELDS = "FOLIO,TRUE_SITE_ADDR_NO_UNIT,TRUE_SITE_UNIT,TRUE_SITE_CITY,ASSESSED_VAL_CUR,ASSESSMENT_YEAR_CUR,DOR_DESC,BEDROOM_COUNT,BATHROOM_COUNT,HALF_BATHROOM_COUNT,BUILDING_HEATED_AREA,LOT_SIZE,YEAR_BUILT,DOS_1,PRICE_1";
 const MIAMI_DADE = 23;
+/** A box around the county: its edges also hold a few places next to it. */
+export const nearMiamiDade = ({ latitude, longitude }) => latitude > 25.1 && latitude < 25.99 && longitude > -80.89 && longitude < -80.08;
 const BROWARD = 16;
 const BROWARD_SERVICES = "https://services.arcgis.com/JMAJrTsHNLrSsWf5/arcgis/rest/services/";
 // The first layer is recent but has few condo units. The second has them all, with older sales and values that are not used.
@@ -381,6 +383,42 @@ async function buildingParcel(unit, { latitude, longitude }, fetchImpl) {
   } catch { return unit; }
 }
 
+/** This service takes 2 to 20 seconds to find a number in the whole county, but well under a second around the pin. */
+async function loadMiamiDadeRow(folio, { latitude, longitude }, fetchImpl) {
+  const ask = (area = {}) => query(COUNTY_LAYER, { where: `FOLIO='${folio}'`, outFields: COUNTY_FIELDS, returnGeometry: "false", ...area }, fetchImpl);
+  const reach = 0.003; // about 300 m
+  const near = {
+    geometry: [longitude - reach, latitude - reach, longitude + reach, latitude + reach].join(","),
+    geometryType: "esriGeometryEnvelope", inSR: "4326", spatialRel: "esriSpatialRelIntersects"
+  };
+  try {
+    const [match] = await ask(near);
+    // On a very large lot the county point can be further away.
+    return (match || (await ask())[0])?.properties || null;
+  } catch { return null; /* the statewide record is enough */ }
+}
+
+/** The county map names the lot at once, and the state then answers by number. Null: search the state map by position. */
+async function findMiamiDadeParcel({ latitude, longitude }, fetchImpl) {
+  if (!nearMiamiDade({ latitude, longitude })) return null;
+  try {
+    const lots = await query(MIAMI_DADE_LOTS, {
+      geometry: `${longitude},${latitude}`, geometryType: "esriGeometryPoint", inSR: "4326",
+      spatialRel: "esriSpatialRelIntersects", outFields: "FOLIO", returnGeometry: "false"
+    }, fetchImpl);
+    const folios = [...new Set(lots.map((lot) => String(lot.properties?.FOLIO || "")))];
+    if (folios.length !== 1 || !/^\d{13}$/.test(folios[0])) return null;
+    const [pieces, county] = await Promise.all([
+      query(STATE_LAYER, { where: `CO_NO=${MIAMI_DADE} AND PARCEL_ID='${folios[0]}'`, outFields: STATE_FIELDS, returnGeometry: "true" }, fetchImpl),
+      loadMiamiDadeRow(folios[0], { latitude, longitude }, fetchImpl)
+    ]);
+    const geometry = joinPieces(pieces);
+    // Several rows for one number are pieces of the same lot, not units.
+    return geometry && pieces[0].properties
+      ? { parcels: [{ ...pieces[0], geometry: geometry.coordinates.length > 1 ? geometry : pieces[0].geometry }], county } : null;
+  } catch { return null; }
+}
+
 export async function loadPropertyRecord({ latitude, longitude }, fetchImpl = fetch) {
   const broward = await loadBrowardRecord({ latitude, longitude }, fetchImpl);
   if (broward) return broward;
@@ -388,7 +426,8 @@ export async function loadPropertyRecord({ latitude, longitude }, fetchImpl = fe
   if (palmBeach) return palmBeach;
   try {
     // No resultRecordCount: it makes this service take about a minute.
-    const found = await query(STATE_LAYER, {
+    const miami = await findMiamiDadeParcel({ latitude, longitude }, fetchImpl);
+    const found = miami?.parcels || await query(STATE_LAYER, {
       geometry: `${longitude},${latitude}`, geometryType: "esriGeometryPoint", inSR: "4326",
       spatialRel: "esriSpatialRelIntersects", outFields: STATE_FIELDS, returnGeometry: "true"
     }, fetchImpl);
@@ -398,20 +437,11 @@ export async function loadPropertyRecord({ latitude, longitude }, fetchImpl = fe
     const outline = { type: "FeatureCollection", features: [await buildingParcel(parcels[0], { latitude, longitude }, fetchImpl)] };
     const shared = { status: "ambiguous", outline, reason: "Several units share this location, so no single property record can be shown." };
     const state = parcels[0].properties || {};
-    let county = null;
-    const inMiamiDade = Number(state.CO_NO) === MIAMI_DADE && /^\d{13}$/.test(String(state.PARCEL_ID));
     const [lot] = outline.features;
-    const whole = parcels.length > 1 || state.DOR_UC === CONDO_USE || parcelSize(lot) < SYMBOL_METERS ? lot
-      : inMiamiDade ? wholeParcel(lot, MIAMI_DADE_LOTS, `FOLIO='${state.PARCEL_ID}'`, fetchImpl)
-        : wholeParcel(lot, STATE_LAYER, `CO_NO=${Number(state.CO_NO)} AND PARCEL_ID='${String(state.PARCEL_ID).replace(/'/g, "''")}'`, fetchImpl);
-    if (inMiamiDade) {
-      try {
-        const [match] = await query(COUNTY_LAYER, {
-          where: `FOLIO='${state.PARCEL_ID}'`, outFields: COUNTY_FIELDS, returnGeometry: "false"
-        }, fetchImpl);
-        county = match?.properties || null;
-      } catch { /* the statewide record is enough */ }
-    }
+    const whole = miami || parcels.length > 1 || state.DOR_UC === CONDO_USE || parcelSize(lot) < SYMBOL_METERS ? lot
+      : wholeParcel(lot, STATE_LAYER, `CO_NO=${Number(state.CO_NO)} AND PARCEL_ID='${String(state.PARCEL_ID).replace(/'/g, "''")}'`, fetchImpl);
+    const county = miami ? miami.county
+      : Number(state.CO_NO) === MIAMI_DADE && /^\d{13}$/.test(String(state.PARCEL_ID)) ? await loadMiamiDadeRow(state.PARCEL_ID, { latitude, longitude }, fetchImpl) : null;
     // A condo is stored as stacked units, as one unit, or as a common area worth $0 to $100.
     const isCondo = parcels.length > 1 || state.DOR_UC === CONDO_USE || /REFERENCE|CONDO/i.test(String(county?.DOR_DESC || ""))
       || (state.DOR_UC === "009" && !(positive(state.JV) > 1000));

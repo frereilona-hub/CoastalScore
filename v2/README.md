@@ -49,3 +49,11 @@ Run the V2 domain tests from this folder with `node --test tests/*.test.cjs`. Th
 - Insurance inputs are user assumptions, never insurer quotes.
 - No aggregate score is shown until methodology, weights, data coverage and validation are defensible.
 - Evidence coverage is not a measure of hazard severity; an `assessed` status means required evidence records exist, not that the property is safe.
+
+
+## Neighborhood Intelligence (pilot)
+- Added a Census tract lookup from the confirmed map coordinates through the restricted Census Worker.
+- Added a live request to the U.S. Census Bureau 2024 ACS 5-year Data Profile API for population, median age, median household income, median home value, median gross rent, and owner/renter occupancy shares.
+- The UI labels these as 2020–2024 tract-level estimates and includes margins of error when supplied. These are not property-level valuations, live comparable rents, crime scores, school ratings or insurance costs.
+- The existing `census-worker.js` must be redeployed after this update. It now allowlists both the address-geocoding endpoint and the Census reverse-geography endpoint. Keep `ALLOWED_ORIGIN` restricted to the exact GitHub Pages origin.
+- Until the Worker URL is configured in Data connections, the neighborhood panel explicitly reports that the data are unavailable; it does not fabricate or substitute zero values.

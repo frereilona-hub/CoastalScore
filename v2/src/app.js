@@ -2,6 +2,7 @@ import { calculateOperatingScenario } from "./domain/financial.js";
 import { createEvidenceRecord, EvidenceStatus } from "./domain/quality.js";
 import { preparePropertyLocation, assessConfirmedPropertyLocation } from "./domain/property-analysis.js";
 import { calculateFinancialRiskScore, assessFloodScreening } from "./domain/scores.js";
+import { loadNeighborhoodSnapshot } from "./domain/neighborhood.js";
 
 const byId = (id) => document.getElementById(id);
 const money = (value) => new Intl.NumberFormat("en-US", {
@@ -19,6 +20,7 @@ let preparedLocation = null;
 let map = null;
 let marker = null;
 let selectedCoordinates = null;
+let neighborhoodSnapshot = null;
 
 // The legacy CoastalScore workspace already used this FEMA relay. Keep it as a
 // prefilled pilot endpoint, but always show the real lookup result as authoritative.
@@ -196,6 +198,8 @@ async function createPropertyDraft() {
   byId("analyze").disabled = true;
   byId("locationPanel").classList.add("hidden");
   byId("evidencePanel").classList.add("hidden");
+  neighborhoodSnapshot = null;
+  renderNeighborhood({ status: "unavailable", reason: "Confirm the property pin to load Census neighborhood estimates." });
 
   try {
     preparedLocation = await preparePropertyLocation({ address, censusProxyUrl: proxyUrl });
@@ -217,6 +221,61 @@ async function createPropertyDraft() {
   } finally {
     byId("analyze").disabled = false;
   }
+}
+
+
+function renderNeighborhood(snapshot) {
+  const host = byId("neighborhoodList");
+  const status = byId("neighborhoodState");
+  if (!host || !status) return;
+  host.replaceChildren();
+  status.textContent = snapshot?.status === "estimated" ? "ACS estimate · 2020–2024" : "Not available";
+  if (snapshot?.status !== "estimated" || !snapshot.metrics) {
+    const message = document.createElement("p");
+    message.className = "sub";
+    message.textContent = snapshot?.reason || "Confirm a property location to request neighborhood statistics.";
+    host.append(message);
+    return;
+  }
+  const number = (value, style = "decimal") => value === null
+    ? "Not available"
+    : new Intl.NumberFormat("en-US", { style, ...(style === "currency" ? { currency: "USD", maximumFractionDigits: 0 } : { maximumFractionDigits: 1 }) }).format(value);
+  const rows = [
+    ["Census tract", null, snapshot.geographyName, "decimal"],
+    ["Population", "population", null, "decimal"],
+    ["Median age", "medianAge", " years", "decimal"],
+    ["Median household income", "medianHouseholdIncome", null, "currency"],
+    ["Median owner-occupied home value", "medianHomeValue", null, "currency"],
+    ["Median gross rent", "medianGrossRent", " / month", "currency"],
+    ["Owner-occupied households", "ownerOccupiedPct", "%", "decimal"],
+    ["Renter-occupied households", "renterOccupiedPct", "%", "decimal"]
+  ];
+  for (const [label, key, suffix, style] of rows) {
+    const item = document.createElement("article");
+    item.className = "evidence-item";
+    const strong = document.createElement("strong");
+    strong.textContent = label;
+    const detail = document.createElement("small");
+    if (!key) detail.textContent = suffix;
+    else {
+      const metric = snapshot.metrics[key];
+      const value = number(metric.value, style);
+      const margin = metric.marginOfError === null ? "" : " · Margin of error: ±" + number(metric.marginOfError, style);
+      detail.textContent = value + (metric.value === null ? "" : (suffix || "")) + margin;
+    }
+    item.append(strong, detail);
+    host.append(item);
+  }
+  const source = document.createElement("a");
+  source.href = snapshot.sourceUrl;
+  source.target = "_blank";
+  source.rel = "noopener noreferrer";
+  source.textContent = snapshot.source + " · " + snapshot.dataPeriod;
+  host.append(source);
+  const note = document.createElement("p");
+  note.className = "sub";
+  note.textContent = snapshot.limitations.join(" ");
+  host.append(note);
 }
 
 function renderEvidence(records) {
@@ -277,6 +336,15 @@ async function confirmPropertyLocation() {
       nwsWorkerUrl: byId("nwsWorkerUrl").value.trim()
     });
     byId("evidencePanel").classList.remove("hidden");
+    try {
+      neighborhoodSnapshot = await loadNeighborhoodSnapshot({
+        coordinates: selectedCoordinates,
+        censusWorkerUrl: byId("censusProxyUrl").value.trim()
+      });
+    } catch (error) {
+      neighborhoodSnapshot = { status: "unavailable", reason: error?.message || "Neighborhood data could not be retrieved." };
+    }
+    renderNeighborhood(neighborhoodSnapshot);
     byId("evidenceState").textContent = result.status;
     renderEvidence(result.climateEvidence);
     const floodScreen = assessFloodScreening(result.climateEvidence.find(item => item.metric === "fema_nfhl_point_lookup"));
@@ -441,6 +509,7 @@ function renderReport(){
   ["Property",address],["Property type",p.profileType||"Not supplied"],["Bedrooms / bathrooms",(p.profileBeds||"—")+" / "+(p.profileBaths||"—")],
   ["Living area",p.profileArea?p.profileArea+" sq ft":"Not supplied"],["Year built",p.profileYear||"Not supplied"],
   ["Climate risk","Not scored — verified datasets and methodology incomplete"],
+  ["Neighborhood context",neighborhoodSnapshot?.status === "estimated" ? `${neighborhoodSnapshot.geographyName} · ACS ${neighborhoodSnapshot.dataPeriod} · median rent ${neighborhoodSnapshot.metrics.medianGrossRent.value == null ? "not available" : money(neighborhoodSnapshot.metrics.medianGrossRent.value)}` : "Not available — confirm location and configure the Census Worker"],
   ["Financial scenario",sc.ok?("NOI "+money(sc.netOperatingIncome)+" · annual cash flow "+money(sc.cashFlowAfterDebtService)+" · NOI yield "+sc.noiYieldPct.toFixed(2)+"%"):"Incomplete assumptions"],
   ["Downside case",sc.ok?("NOI "+money(sc.stress.netOperatingIncome)+" · cash flow "+money(sc.stress.cashFlowAfterDebtService)):"Not assessed"],
   ["Renovation estimate",money((Number(byId("renoBudget").value)||0)*(1+(Number(byId("renoContingency").value)||0)/100))]

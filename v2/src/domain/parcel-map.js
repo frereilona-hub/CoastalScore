@@ -31,13 +31,15 @@ async function search(layer, params, fetchImpl) {
 
 async function around(geometry, geometryType, { latitude, longitude }, fetchImpl) {
   const place = { geometry, geometryType, inSR: "4326", spatialRel: "esriSpatialRelIntersects", returnGeometry: "true", geometryPrecision: "6" };
-  for (const county of COUNTIES.filter((item) => item.near({ latitude, longitude }))) {
+  // Near a county line, both counties are drawn.
+  const found = (await Promise.all(COUNTIES.filter((item) => item.near({ latitude, longitude })).map(async (county) => {
     try {
-      const found = (await search(county.layer, { ...place, outFields: county.fields || county.id }, fetchImpl))
-        .filter((feature) => county.pattern.test(feature.properties?.[county.id] || ""));
-      if (found.length) return found.map((feature) => ({ id: feature.properties[county.id], county, geometry: feature.geometry, row: county.row?.(feature.properties) || null }));
-    } catch { /* the state map is tried next */ }
-  }
+      return (await search(county.layer, { ...place, outFields: county.fields || county.id }, fetchImpl))
+        .filter((feature) => county.pattern.test(feature.properties?.[county.id] || ""))
+        .map((feature) => ({ id: feature.properties[county.id], county, geometry: feature.geometry, row: county.row?.(feature.properties) || null }));
+    } catch { return []; }
+  }))).flat();
+  if (found.length) return found;
   return (await search(STATE_LAYER, { ...place, outFields: ADDRESS_FIELDS }, fetchImpl))
     .filter((feature) => String(feature.properties?.PARCEL_ID || "").trim())
     .map((feature) => ({ id: feature.properties.PARCEL_ID, county: null, geometry: feature.geometry, row: feature.properties }));
@@ -75,9 +77,10 @@ function streetAddress(row) {
 }
 
 /** Official address of the parcels under one point: several for a condo with several houses. */
-export async function describeParcels(parcels, fetchImpl = fetch) {
-  if (!parcels.length) return null;
-  const { id, county } = parcels[0];
+export async function describeParcels(found, fetchImpl = fetch) {
+  if (!found.length) return null;
+  const { id, county } = found[0];
+  const parcels = found.filter((parcel) => parcel.county === county);
   let rows = parcels.map((parcel) => parcel.row).filter(Boolean);
   if (county && !rows.some(streetAddress)) {
     const ids = [...new Set(parcels.map((parcel) => parcel.id))];

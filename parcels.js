@@ -1,6 +1,7 @@
 // Parcel map page: click a lot, get its official address.
 import { loadParcels, loadParcelsAt, contains, describeParcels } from "./v2/src/domain/parcel-map.js";
 import { officialRecordUrl } from "./v2/src/domain/property-record.js";
+import { NATIONAL_PHOTOS, COUNTY_PHOTOS, palmBeachPhotoUrl, hasSharpPhotos } from "./v2/src/domain/satellite.js";
 import { listingLinks, floridaZip } from "./v2/src/domain/listing-search.js";
 
 const byId = (id) => document.getElementById(id);
@@ -13,17 +14,23 @@ const t = (french, inEnglish) => english ? inEnglish : french;
 let status = null, result = null; // [fr, en] and the last answer, kept to change language
 let shown = null; // { bounds, parcels } drawn on the map
 let loading = 0, clicks = 0;
-let outlines = null, selected = null;
+let outlines = null, selected = null, satellite = false;
 
 const get = (url) => fetch(url, { signal: AbortSignal.timeout(30000) });
 const say = (french, inEnglish) => { status = [french, inEnglish]; byId("mapStatus").textContent = t(...status); };
 const askZoom = () => say("Zoomez avec + jusqu’à voir le contour des terrains.", "Zoom in with + until the lot outlines appear.");
-const askClick = () => say("Cliquez sur un terrain pour avoir son adresse.", "Click a lot to get its address.");
+const askClick = () => {
+  const center = map.getCenter();
+  if (satellite && !hasSharpPhotos({ latitude: center.lat, longitude: center.lng })) say("Photos floues ici. Cliquez sur un terrain.", "Blurry photos here. Click a lot.");
+  else say("Cliquez sur un terrain pour avoir son adresse.", "Click a lot to get its address.");
+};
+// Dark photos need light outlines.
+const outlineStyle = () => satellite ? { color: "#ffe066", weight: 2, fillOpacity: 0 } : { color: "#067a73", weight: 1.5, fillOpacity: 0.03 };
 
 function draw() {
   outlines?.remove();
   outlines = L.geoJSON({ type: "FeatureCollection", features: shown.parcels.map(({ geometry }) => ({ type: "Feature", properties: {}, geometry })) },
-    { interactive: false, style: { color: "#067a73", weight: 1.5, fillOpacity: 0.03 } }).addTo(map);
+    { interactive: false, style: outlineStyle() }).addTo(map);
   selected?.bringToFront();
 }
 
@@ -163,7 +170,25 @@ try { setLanguage(localStorage.getItem(LANGUAGE_KEYS[0]) === "en"); } catch { se
 const map = window.L ? L.map("parcelMap").setView([25.7617, -80.1918], 11) : null;
 if (!map) say("La carte n’a pas chargé. Vérifiez la connexion et rechargez la page.", "The map did not load. Check the connection and reload the page.");
 else {
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(map);
+  const plan = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 20, maxNativeZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(map);
+  const PalmBeachPhotos = L.TileLayer.extend({ getTileUrl(coords) { return palmBeachPhotoUrl({ x: coords.x, y: coords.y, z: this._getZoomForUrl() }); } });
+  const photos = L.layerGroup([NATIONAL_PHOTOS, ...COUNTY_PHOTOS].map(({ url, sharpest, bounds }) => {
+    const options = { maxZoom: 20, maxNativeZoom: sharpest, attribution: "Photos: USGS, Miami-Dade, Broward, Palm Beach", ...(bounds ? { bounds: [[bounds[0], bounds[1]], [bounds[2], bounds[3]]], minZoom: 12 } : {}) };
+    return url ? L.tileLayer(url, options) : new PalmBeachPhotos("", options);
+  }));
+  const setView = (next) => {
+    satellite = next;
+    map.removeLayer(satellite ? plan : photos);
+    map.addLayer(satellite ? photos : plan);
+    for (const [id, active] of [["planView", !satellite], ["satelliteView", satellite]]) {
+      byId(id).classList.toggle("active", active);
+      byId(id).setAttribute("aria-pressed", String(active));
+    }
+    outlines?.setStyle(outlineStyle());
+    if (shown?.parcels.length) askClick();
+  };
+  byId("planView").addEventListener("click", () => setView(false));
+  byId("satelliteView").addEventListener("click", () => setView(true));
   let wait = 0;
   map.on("moveend", () => { clearTimeout(wait); wait = setTimeout(refresh, 350); });
   map.on("click", (event) => pick(event.latlng));

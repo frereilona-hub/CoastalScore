@@ -6,7 +6,8 @@
 import fema from "../fema-worker.js";
 import { createDatabase } from "./database.js";
 import { codeMessage } from "./messages.js";
-import { PLANS, isPaying, planPrices, readEvent, stripe, stopCheckouts, syncCustomer } from "./billing.js";
+import { levelNeeded, levelOf, planFor } from "./access.js";
+import { PLANS, isPaying, planPrices, priceOnSale, readEvent, stripe, stopCheckouts, syncCustomer } from "./billing.js";
 
 const MINUTE = 60_000, DAY = 24 * 60 * MINUTE;
 const CODE_LIFE = 10 * MINUTE, CODE_TRIES = 5, SESSION_LIFE = 30 * DAY;
@@ -83,6 +84,20 @@ async function currentUser(request, db, now) {
   return token ? db.userOfSession(await hash(token), now) : null;
 }
 
+/** The signed-in user, checked again at Stripe when the paid period is over: its message may have been lost. */
+async function freshUser(request, env, db, now) {
+  const user = await currentUser(request, db, now);
+  if (!user?.customer || !isPaying(user.status) || !user.period_end || user.period_end + 60 * MINUTE > now) return user;
+  if (await db.countTry("renewal:" + user.id, now, 60 * MINUTE) > 1) return user;
+  try { await syncCustomer(env, db, user.customer); return await db.user(user.id); }
+  catch (error) { console.error("renewal not checked", error?.code || error?.name); return user; }
+}
+
+/** What the visitor may open, from 0 (no plan) to 3 (everything). Everything is open while nothing is on sale. */
+async function accessLevel(request, env, now) {
+  return salesOpen(env) ? levelOf(await freshUser(request, env, await createDatabase(env.DB), now), Boolean(priceOnSale(env, "discovery"))) : 3;
+}
+
 async function signedIn(request, db, now) {
   const user = await currentUser(request, db, now);
   if (!user) throw new Refusal(401, "signed_out");
@@ -102,7 +117,7 @@ async function checkout(request, env, db, now, origin) {
   const user = await signedIn(request, db, now), body = await readBody(request);
   if (!salesOpen(env)) throw new Refusal(403, "sales_closed");
   if (body.accepted !== true) throw new Refusal(400, "terms_not_accepted");
-  const price = PLANS.includes(body.plan) ? env["STRIPE_PRICE_" + body.plan.toUpperCase()] : null;
+  const price = PLANS.includes(body.plan) ? priceOnSale(env, body.plan) : null;
   if (!price) throw new Refusal(400, "unknown_plan");
   await limit(db, "checkout:" + user.id, 10, 60 * MINUTE, now);
   let customer = user.customer;
@@ -170,12 +185,13 @@ async function webhook(request, env, db, now) {
 export async function handleApi(request, env, now = Date.now()) {
   const { pathname, origin } = new URL(request.url), route = request.method + " " + pathname.slice(5);
   try {
+    if (route === "GET access") return json({ level: await accessLevel(request, env, now) });
     if (route === "GET fema") return await fema.fetch(request);
     if (route === "GET offer") return json({ accounts: accountsOpen(env), sales: salesOpen(env), plans: salesOpen(env) ? await planPrices(env, now) : {} });
     if (!env.DB) throw new Refusal(503, "not_ready");
     const db = await createDatabase(env.DB);
     if (route === "POST stripe-webhook") return await webhook(request, env, db, now);
-    if (route === "GET me") return json(view(accountsOpen(env) ? await currentUser(request, db, now) : null, env));
+    if (route === "GET me") return json(view(accountsOpen(env) ? await freshUser(request, env, db, now) : null, env));
     // Another site must not be able to act in the name of a signed-in visitor.
     if (request.method !== "GET" && request.headers.get("Origin") !== origin) throw new Refusal(403, "other_site");
     if (route === "POST logout") return await logout(request, db);
@@ -196,8 +212,24 @@ export async function handleApi(request, env, now = Date.now()) {
   }
 }
 
+/** The files of the site. Those of a tool are given only to visitors whose plan includes it. */
+export async function handleFile(request, env, now = Date.now()) {
+  if (!salesOpen(env)) return env.ASSETS.fetch(request);
+  const { pathname, origin } = new URL(request.url), refuse = (status) => new Response(null, { status, headers: { "Cache-Control": "no-store" } });
+  // No file of the site has such a path: it could only serve to go around the check below.
+  if (/%|\\|\/\//.test(pathname)) return refuse(404);
+  const needed = levelNeeded(pathname);
+  if (!needed) return env.ASSETS.fetch(request);
+  let level;
+  try { level = await accessLevel(request, env, now); }
+  catch (error) { console.error("access not checked", error?.name); return refuse(503); }
+  if (level < needed) return /\.js$/i.test(pathname) ? refuse(403)
+    : new Response(null, { status: 302, headers: { Location: `${origin}/account.html?need=${planFor(needed)}#subscription`, "Cache-Control": "no-store" } });
+  const file = await env.ASSETS.fetch(request), headers = new Headers(file.headers);
+  headers.set("Cache-Control", "private, no-cache");
+  return new Response(file.body, { status: file.status, headers });
+}
+
 export default {
-  async fetch(request, env) {
-    return new URL(request.url).pathname.startsWith("/api/") ? handleApi(request, env) : env.ASSETS.fetch(request);
-  }
+  fetch: (request, env) => new URL(request.url).pathname.startsWith("/api/") ? handleApi(request, env) : handleFile(request, env)
 };

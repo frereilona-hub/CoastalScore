@@ -2,7 +2,7 @@
 import { cpSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 
 const PAGES = ["index.html", "property-finder.html", "parcels.html", "legal.html", "account.html"];
-const FILES = ["site.css", "coast.svg", "en.js", "offer.js", "footer.js", "compare.js", "listings.js", "parcels.js", "legal.js", "account.js", "session.js", "page-language.js"];
+const FILES = ["site.css", "coast.svg", "en.js", "offer.js", "footer.js", "compare.js", "listings.js", "parcels.js", "legal.js", "account.js", "session.js", "access.js", "home-tools.js", "page-language.js"];
 rmSync("dist", { recursive: true, force: true });
 mkdirSync("dist/v2", { recursive: true });
 for (const name of [...PAGES, ...FILES, "images", "src/core"]) cpSync(name, "dist/" + name, { recursive: true });

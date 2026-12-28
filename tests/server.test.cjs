@@ -4,7 +4,9 @@ const { DatabaseSync } = require("node:sqlite");
 const { createHmac } = require("node:crypto");
 const { pathToFileURL } = require("node:url");
 const path = require("node:path");
-const { handleApi } = { handleApi: async (...args) => (await import(pathToFileURL(path.join(__dirname, "../server/worker.js")))).handleApi(...args) };
+const server = (name) => import(pathToFileURL(path.join(__dirname, "../server", name)));
+const handleApi = async (...args) => (await server("worker.js")).handleApi(...args);
+const handleFile = async (...args) => (await server("worker.js")).handleFile(...args);
 
 const SITE = "https://coastalscore.test", NOW = Date.UTC(2027, 0, 5, 12);
 
@@ -174,4 +176,65 @@ test("shows the prices that Stripe charges", async (t) => {
   const { ask } = setup({ STRIPE_SECRET_KEY: "sk_test_prices", STRIPE_PRICE_AGENT: undefined });
   fakeStripe(t);
   assert.deepEqual((await ask("offer")).plans, { discovery: { amount: 19, currency: "USD", interval: "month" }, investor: { amount: 49.5, currency: "USD", interval: "month" } });
+});
+
+/** Opens files as the visitor of `setup` and gives their status, or the page they are sent to. */
+function visitor({ env, jar }) {
+  env.ASSETS = { fetch: async () => new Response("file", { headers: { "Cache-Control": "public" } }) };
+  return async (name, now = NOW) => {
+    const response = await handleFile(new Request(SITE + name, { headers: { Cookie: jar() } }), env, now);
+    return response.headers.get("Location")?.slice(SITE.length) || response.status;
+  };
+}
+const SAMPLES = ["/", "/account.html", "/v2/", "/parcels.html", "/compare.js", "/v2/src/domain/property-tax.js", "/v2/client.html", "/v2/src/domain/client-page.js"];
+const opened = async (open) => { const results = []; for (const name of SAMPLES) results.push(await open(name) === 200 ? 1 : 0); return results.join(""); };
+
+test("gives each plan its own tools, and those of the plans before", async () => {
+  const site = setup(), open = visitor(site);
+  assert.equal(await opened(open), "11000000");
+  assert.deepEqual([await open("/v2/"), await open("/v2/client.html"), await open("/compare.js")], ["/account.html?need=discovery#subscription", "/account.html?need=agent#subscription", 403]);
+  await site.signIn();
+  assert.equal(await opened(open), "11000000", "an account is not a plan");
+  const set = (plan, status = "active") => site.sqlite.prepare("UPDATE users SET plan = ?, status = ?").run(plan, status);
+  for (const [plan, status, expected, level] of [["discovery", "active", "11110000", 1], ["investor", "active", "11111100", 2], ["agent", "active", "11111111", 3], ["agent", "past_due", "11111111", 3], ["agent", "canceled", "11000000", 0], ["agent", "unpaid", "11000000", 0], [null, "active", "11111111", 3]]) {
+    set(plan, status);
+    assert.equal(await opened(open), expected, `${plan} ${status}`);
+    assert.equal((await site.ask("access")).level, level);
+  }
+});
+
+test("closes nothing before sales open, and Discovery only when it has a price", async () => {
+  assert.equal(await opened(visitor(setup({ SALES_OPEN: "no" }))), "11111111");
+  const free = setup({ STRIPE_PRICE_DISCOVERY: undefined });
+  assert.equal(await opened(visitor(free)), "11110000");
+  assert.equal((await free.ask("access")).level, 1);
+});
+
+test("cannot be gone around with another spelling of the path", async () => {
+  const open = visitor(setup());
+  for (const name of ["/v2", "/v2/index", "/v2/index.html", "/V2/", "/v2/client", "/v2/client/", "/v2/Client.HTML", "/v2/./client.html", "/v2/src/../client.html", "/v2/%63lient.html", "//v2/client.html", "/v2//client.html", "/v2/client%2Ehtml", "/v2/src/domain/client-page%2Ejs", "/v2/client.html?x=1", "/v2%2Fclient.html"]) {
+    assert.notEqual(await open(name), 200, name);
+  }
+});
+
+test("locks only files that exist and are published", async () => {
+  const fs = require("node:fs"), { levelNeeded } = await server("access.js"), root = path.join(__dirname, "..");
+  const names = ["v2/index.html", "parcels.html", "parcels.js", "property-finder.html", "listings.js", "compare.js", "v2/client.html", "v2/client-compare.html", "v2/src/app.js", "v2/src/client.js", "v2/src/client-compare.js", "v2/src/domain/financial.js", "v2/src/domain/property-tax.js", "v2/src/domain/client-page.js"];
+  for (const name of names) assert.ok(levelNeeded("/" + name) && fs.existsSync(path.join(root, name)), name);
+  assert.equal((fs.readFileSync(path.join(root, "server/access.js"), "utf8").match(/^ {2}"v2".*|^ {2}"compare.*|^ {2}"v2\/client".*/gm) || []).join().match(/: [A-Z]+/g).length, names.length);
+});
+
+test("checks at Stripe when the paid period is over, and keeps subscribers on an older price", async (t) => {
+  const site = setup({ STRIPE_PRICE_AGENT: "price_new, price_old" }), open = visitor(site), stripe = fakeStripe(t);
+  await site.signIn();
+  await site.ask("checkout", { plan: "agent", accepted: true });
+  assert.equal(stripe.calls.at(-1).body.get("line_items[0][price]"), "price_new");
+  stripe.add("active", "price_old");
+  assert.equal((await site.ask("refresh", {})).user.plan, "agent");
+  const count = () => stripe.count("GET subscriptions"), before = count(), later = NOW + 2 * 86_400_000;
+  assert.equal(await open("/v2/client.html"), 200);
+  assert.equal(count(), before, "Stripe is not asked at each page");
+  stripe.subscriptions[0].status = "canceled";
+  assert.equal(await open("/v2/client.html", later), "/account.html?need=agent#subscription");
+  assert.equal(count(), before + 1);
 });

@@ -106,7 +106,7 @@ function subscription() {
   const day = user.periodEnd && new Date(user.periodEnd).toLocaleDateString(language() === "en" ? "en-US" : "fr-FR", { day: "numeric", month: "long", year: "numeric" });
   const text = ["past_due", "unpaid", "incomplete", "paused"].includes(user.status) ? t("Le dernier paiement n’a pas abouti. Vérifiez votre carte.", "The last payment did not go through. Check your card.")
     : !day ? "" : user.ending ? t("Arrêt prévu le ", "Ends on ") + day + "." : t("Prochain renouvellement le ", "Next renewal on ") + day + ".";
-  return [make("p", "plan-name", user.plan ? t(...PLANS[user.plan]) : t("Abonnement", "Subscription")), make("p", "", text), make("p", "sub", t("Carte, factures et arrêt de l’abonnement se gèrent sur la page sécurisée de Stripe.", "Card, invoices and cancellation are managed on Stripe’s secure page.")), make("div", "backup-actions", manage)];
+  return [make("p", "plan-name", user.plan ? t(...PLANS[user.plan]) : t("Abonnement", "Subscription")), make("p", "", text), make("p", "sub", t("Carte, factures, changement et arrêt de l’abonnement se gèrent sur la page sécurisée de Stripe.", "Card, invoices, plan changes and cancellation are managed on Stripe’s secure page.")), make("div", "backup-actions", manage)];
 }
 
 function account() {
@@ -145,6 +145,13 @@ export async function startSession() {
   if (payment) history.replaceState(null, "", location.pathname + location.hash);
   if (payment) where = "planStatus";
   if (payment === "stopped") say(["Paiement annulé. Rien n’a été prélevé.", "Payment cancelled. Nothing was charged."]);
+  const need = new URLSearchParams(location.search).get("need");
+  if (Object.hasOwn(PLANS, need)) {
+    where = "planStatus";
+    const [french, english] = PLANS[need];
+    say(state.user ? [`Cet outil demande l’abonnement ${french}.`, `This tool needs the ${english} plan.`]
+      : [`Cet outil demande l’abonnement ${french}. Connectez-vous pour le choisir ou le retrouver.`, `This tool needs the ${english} plan. Sign in to choose it or get it back.`]);
+  }
   render();
   if (payment === "done" && state.user) {
     // Stripe may need a few seconds to confirm.

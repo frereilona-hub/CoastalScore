@@ -1,8 +1,5 @@
 import { addressFromListingUrl } from "./domain/listing-link.js";
-import { CLIENT_PAGE_KEY, buildClientSnapshot } from "./domain/client-page.js";
 import { floridaZip, listingLinks } from "./domain/listing-search.js";
-import { TAX_YEAR, estimatePropertyTax, taxRate } from "./domain/property-tax.js";
-import { calculateOperatingScenario } from "./domain/financial.js";
 import { createEvidenceRecord, EvidenceStatus } from "./domain/quality.js";
 import { lookupFemaPoint } from "./domain/fema.js";
 import { addParcelZones } from "./domain/parcel-flood.js";
@@ -19,6 +16,17 @@ import { mapBackgrounds, hasSharpPhotos } from "./domain/satellite.js";
 import { refinePalmBeachLocation, addPalmBeachRooms } from "./domain/palm-beach.js";
 import { buildSavedAnalysis, propertyKey, readSavedAnalyses, saveAnalysis } from "./domain/saved-property.js";
 import { buildClimateDashboard } from "./domain/climate-dashboard.js";
+import { AGENT, INVESTOR, loadAccess, lock, lockNotice } from "../../access.js";
+
+// Tools of a plan are loaded only when it opens them: the server refuses these files otherwise.
+const accessLevel = await loadAccess();
+const loadTool = (level, path) => accessLevel >= level ? import(path).catch(() => null) : null;
+const [finance, propertyTax, clientPage] = await Promise.all([
+  loadTool(INVESTOR, "./domain/financial.js"), loadTool(INVESTOR, "./domain/property-tax.js"), loadTool(AGENT, "./domain/client-page.js")
+]);
+const investorTools = Boolean(finance && propertyTax);
+const { calculateOperatingScenario } = finance || { calculateOperatingScenario: () => ({ ok: false, errors: ["locked"] }) };
+const { TAX_YEAR, estimatePropertyTax, taxRate } = propertyTax || { TAX_YEAR: null, estimatePropertyTax: () => null, taxRate: () => null };
 
 const byId = (id) => document.getElementById(id);
 const money = (value) => new Intl.NumberFormat("en-US", {
@@ -484,7 +492,7 @@ function currentProfile() {
 function openClientPage() {
   const inputs = currentFinancialInputs();
   try {
-    localStorage.setItem(CLIENT_PAGE_KEY, JSON.stringify(buildClientSnapshot({
+    localStorage.setItem(clientPage.CLIENT_PAGE_KEY, JSON.stringify(clientPage.buildClientSnapshot({
       address: analyzedAddress, record: propertyRecord?.status === "found" ? propertyRecord : null, ...confirmedPlace,
       profile: currentProfile(),
       evidence: climateEvidenceRecords, inputs, scenario: calculateOperatingScenario(inputs),
@@ -1060,9 +1068,9 @@ function renderReport(){
   ["Expected storm damage (FEMA)",climate.annualLossPer100k===null?"Not assessed":[money(climate.annualLossPer100k)+" ","per year, per $100,000 of building"]],
   ["Hurricane",climate.wind.detail],["Extreme heat",climate.heat.detail],["Sea-level rise & coastal exposure",climate.coastal.detail],
   ["Neighborhood context",neighborhoodSnapshot?.status === "estimated" ? `${neighborhoodSnapshot.geographyName} · ACS ${neighborhoodSnapshot.dataPeriod} · median rent ${neighborhoodSnapshot.metrics.medianGrossRent.value == null ? "not available" : money(neighborhoodSnapshot.metrics.medianGrossRent.value)}` : "Not available — confirm the property location"],
-  ["Financial scenario",sc.ok?("NOI "+money(sc.netOperatingIncome)+" · annual cash flow "+money(sc.cashFlowAfterDebtService)+" · NOI yield "+sc.noiYieldPct.toFixed(2)+"%"):"Incomplete assumptions"],
+  ...(!investorTools?[]:[["Financial scenario",sc.ok?("NOI "+money(sc.netOperatingIncome)+" · annual cash flow "+money(sc.cashFlowAfterDebtService)+" · NOI yield "+sc.noiYieldPct.toFixed(2)+"%"):"Incomplete assumptions"],
   ["Downside case",sc.ok?("NOI "+money(sc.stress.netOperatingIncome)+" · cash flow "+money(sc.stress.cashFlowAfterDebtService)):"Not assessed"],
-  ["Renovation estimate",money((Number(byId("renoBudget").value)||0)*(1+(Number(byId("renoContingency").value)||0)/100))]
+  ["Renovation estimate",money((Number(byId("renoBudget").value)||0)*(1+(Number(byId("renoContingency").value)||0)/100))]])
  ];
  for(const [k,v] of rows){const el=document.createElement("div");el.className="evidence-item";const strong=document.createElement("strong");strong.textContent=k;const small=document.createElement("small");setText(small,v);el.append(strong,small);host.append(el);}
  const disclaimer=document.createElement("p");disclaimer.className="sub";disclaimer.textContent="CoastalScore pilot report. User-entered assumptions and incomplete source coverage. Not an appraisal, insurance quote, survey, legal opinion or investment recommendation. Verify all details independently.";host.append(disclaimer);
@@ -1102,6 +1110,23 @@ renderReport();
 });
 
 refreshFinancials();
+closeLockedTools();
+
+/** Explains, where each closed tool stands, which plan opens it. */
+function closeLockedTools() {
+  if (!investorTools) {
+    lock(byId("panel-finances"), INVESTOR, "Rentabilité et taxe foncière estimée", "Returns and estimated property tax");
+    byId("financialRiskScore").closest(".figure").hidden = true;
+    byId("comparisonPanel").hidden = true;
+    byId("saveProperty").hidden = true;
+    document.querySelector('#keyFigures a[href="../#compare"]').hidden = true;
+  }
+  if (clientPage) return;
+  for (const id of ["clientPage", "clientPageReport"]) byId(id).hidden = true;
+  byId("savePropertyStatus").after(investorTools
+    ? lockNotice(AGENT, "Page client à votre nom", "Client page with your name")
+    : lockNotice(INVESTOR, "Rentabilité, comparaison et remarques", "Returns, comparison and remarks"));
+}
 
 byId("planView").addEventListener("click", () => setMapView(false));
 byId("satelliteView").addEventListener("click", () => setMapView(true));

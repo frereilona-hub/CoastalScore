@@ -1,5 +1,5 @@
 // Compare page: the analyses saved from v2/, side by side.
-import { readSavedAnalyses, removeAnalysis } from "./v2/src/domain/saved-property.js";
+import { FOLLOW_UP_STATUSES, NOTE_LENGTH, readSavedAnalyses, removeAnalysis, saveFollowUp } from "./v2/src/domain/saved-property.js";
 import { MAX_FILE_BYTES, backupFileName, buildBackup, mergeBackup, readBackup } from "./v2/src/domain/backup.js";
 
 const host = document.getElementById("savedAnalyses");
@@ -38,7 +38,35 @@ function seaCell({ seaLevel }) {
   return [text(seaLevel.result === "water" ? "Eau dès une hausse de" : "Pas d’eau jusqu’à une hausse de"), ` ${seaLevel.feet} ft`];
 }
 
+const STATUS_NAMES = { toVisit: "À visiter", visited: "Visité", offer: "Offre faite", bought: "Acheté", dropped: "Écarté" };
+
+function keep(item, changes) {
+  try { saveFollowUp(localStorage, item.id, changes); } catch { window.toast?.("Le stockage du navigateur est indisponible."); }
+}
+
+function statusCell(item) {
+  const select = make("select", ...["", ...FOLLOW_UP_STATUSES].map((value) => {
+    const option = make("option", STATUS_NAMES[value] || "À choisir");
+    option.value = value;
+    return option;
+  }));
+  select.value = item.followUp?.status || "";
+  select.addEventListener("change", () => keep(item, { status: select.value }));
+  return [select];
+}
+
+function noteCell(item) {
+  const note = make("textarea");
+  note.rows = 4;
+  note.maxLength = NOTE_LENGTH;
+  note.value = item.followUp?.note || "";
+  note.addEventListener("input", () => keep(item, { note: note.value }));
+  return [note];
+}
+
 const ROWS = [
+  ["Suivi", statusCell],
+  ["Mes remarques", noteCell, "Visibles par vous seul"],
   ["Zone inondable (FEMA)", floodCell],
   ["Dégâts de tempête par an, pour 100 000 $ de bâtiment", (item) => typeof item.stormLossPer100k === "number" ? [money(item.stormLossPer100k)] : none()],
   ["Altitude du sol", (item) => typeof item.elevationFt === "number" ? [item.elevationFt.toFixed(1) + " ft"] : none()],
@@ -65,7 +93,7 @@ function render() {
   }
   const corner = make("th", "Bien");
   corner.scope = "col";
-  const head = make("tr", corner, ...items.map((item) => {
+  const head = make("tr", corner, ...items.map((item, column) => {
     const open = make("a", "Ouvrir");
     open.className = "btn small";
     open.href = "./v2/?address=" + encodeURIComponent(item.address);
@@ -73,18 +101,27 @@ function render() {
     remove.className = "btn small";
     remove.type = "button";
     remove.addEventListener("click", () => {
+      const written = readSavedAnalyses(localStorage).find((saved) => saved.id === item.id)?.followUp?.note.trim();
+      const question = "Supprimer ce bien et vos remarques ?";
+      if (written && !window.confirm(document.documentElement.lang === "en" ? window.COASTAL_EN[question] : question)) return;
       try { removeAnalysis(localStorage, item.id); render(); } catch { window.toast?.("Le stockage du navigateur est indisponible."); }
     });
     const actions = make("div", open, remove);
     actions.className = "cell-actions";
     const cell = make("th", make("strong", item.address), actions);
     cell.scope = "col";
+    cell.id = `compare-property-${column}`;
     return cell;
   }));
-  const body = make("tbody", ...ROWS.map(([label, cell]) => {
-    const name = make("th", label);
+  const body = make("tbody", ...ROWS.map(([label, cell, hint], row) => {
+    const name = make("th", label, ...(hint ? [make("small", hint)] : []));
     name.scope = "row";
-    return make("tr", name, ...items.map((item) => make("td", ...cell(item))));
+    name.id = `compare-row-${row}`;
+    return make("tr", name, ...items.map((item, column) => {
+      const content = make("td", ...cell(item));
+      content.querySelector("select,textarea")?.setAttribute("aria-labelledby", `${name.id} compare-property-${column}`);
+      return content;
+    }));
   }));
   const table = make("table", make("thead", head), body);
   table.className = "compare-table";
@@ -125,5 +162,8 @@ document.getElementById("backupFile").addEventListener("change", async ({ target
 });
 
 render();
-window.addEventListener("storage", render);
+// A change made in another tab must not interrupt someone who is writing here.
+let waiting = false;
+window.addEventListener("storage", () => { if (host.contains(document.activeElement)) waiting = true; else render(); });
+host.addEventListener("focusout", ({ relatedTarget }) => { if (waiting && !host.contains(relatedTarget)) { waiting = false; render(); } });
 window.addEventListener("pageshow", render);

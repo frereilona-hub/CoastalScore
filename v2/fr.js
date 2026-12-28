@@ -60,6 +60,8 @@ window.COASTAL_FR = {
     "Save for comparison": "Enregistrer pour comparer",
     "Compare my properties": "Comparer mes biens",
     "Saved. Sea-level data is still loading: stay on this page a moment.": "Enregistré. La montée des eaux charge encore : restez un instant sur cette page.",
+    "The county does not count it as an ordinary market sale.": "Le comté ne la compte pas comme une vente ordinaire.",
+    "Broward County tax roll · Florida Department of Revenue": "Registre fiscal du comté de Broward · Florida Department of Revenue",
     "Saved in this browser.": "Enregistré dans ce navigateur.",
     "See it in Compare and add my remarks": "Voir dans Comparer et noter mes remarques",
     "Figures changed: save again to update the comparison.": "Chiffres modifiés : enregistrez à nouveau pour mettre à jour la comparaison.",

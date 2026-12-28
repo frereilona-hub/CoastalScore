@@ -14,6 +14,7 @@ import { loadPropertyRecord, splitUnit, findUnit } from "./domain/property-recor
 import { loadHazardIndex, loadCoastalEvidence } from "./domain/climate-hazards.js";
 import { fetchCensusJsonp } from "./domain/census-jsonp.js";
 import { refineMiamiDadeLocation } from "./domain/miami-dade-address.js";
+import { refineBrowardLocation } from "./domain/broward-address.js";
 import { buildSavedAnalysis, propertyKey, readSavedAnalyses, saveAnalysis } from "./domain/saved-property.js";
 import { buildClimateDashboard } from "./domain/climate-dashboard.js";
 
@@ -244,7 +245,8 @@ function publicRecordRows(record) {
       ? ["Assessed value (tax)", record.assessedValue ? money(record.assessedValue) + (record.assessedValueYear ? ` (${record.assessedValueYear})` : "") : "Not available"]
       : ["Official market value", record.marketValue ? money(record.marketValue) + (record.marketValueYear ? ` (${record.marketValueYear})` : "") : "Not available"],
     ["Last recorded sale", record.lastSale ? [money(record.lastSale.price) + (record.lastSale.date ? ` (${record.lastSale.date})` : ""),
-      ...(record.lastSale.severalUnits ? [" ", "This sale covered several units: the price is the total."] : [])] : "Not available"],
+      ...(record.lastSale.severalUnits ? [" ", "This sale covered several units: the price is the total."] : []),
+      ...(record.lastSale.unusual ? [" ", "The county does not count it as an ordinary market sale."] : [])] : "Not available"],
     ["Parcel number", record.parcelId || "Not available"],
     ["Source", record.source]
   ];
@@ -440,7 +442,7 @@ function openClientPage() {
 // Starts the calculator from real figures; insurance and upkeep have no public source.
 function prefillFinancials() {
   const sale = propertyRecord?.lastSale;
-  const recentSale = sale?.date && !sale.severalUnits && new Date().getFullYear() - Number(sale.date.slice(0, 4)) <= 5 ? sale.price : null;
+  const recentSale = sale?.date && !sale.severalUnits && !sale.unusual && new Date().getFullYear() - Number(sale.date.slice(0, 4)) <= 5 ? sale.price : null;
   // A whole building or a street parcel says nothing about the price of one unit.
   const wrongScope = requestedUnit && !propertyRecord?.unit;
   const [value, valueNote, source] = propertyRecord?.marketValue && !wrongScope
@@ -550,7 +552,7 @@ async function createPropertyDraft() {
     requestedUnit = parts.unit;
     const located = await preparePropertyLocation({
       address: parts.address, censusProxyUrl: proxyUrl, censusLookup: fetchCensusJsonp,
-      refineLocation: (geocode) => refineMiamiDadeLocation(geocode, fetchWithRetry),
+      refineLocation: async (geocode) => await refineBrowardLocation(geocode, fetchWithRetry) || refineMiamiDadeLocation(geocode, fetchWithRetry),
       parcelLookup: (geocode) => findParcelPin(geocode, fetchWithRetry)
     });
     if (lookup !== lookupNumber) return;

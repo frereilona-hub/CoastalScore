@@ -67,3 +67,10 @@ Run the V2 domain tests from this folder with `node --test tests/*.test.cjs`. Th
 - NOAA's Sea Level Rise Viewer is linked as a manual screening resource. NOAA explicitly cautions that its maps show the scale of potential flooding, not exact locations, and omit some local factors.
 - The printable property report now includes the FEMA and NWS evidence summaries when available.
 - NWS alerts work without a relay. To use the optional one, deploy `v2/nws-alerts-worker.js` as a separate Cloudflare Worker and set a monitored `CONTACT_EMAIL` secret/variable before configuring its URL in Data connections. Do not query the NWS alerts service more frequently than its published guidance.
+
+
+## Real property and hazard data
+- `src/domain/property-record.js`: outline, official market value, last sale, year, living area and lot size from the Florida Department of Revenue statewide cadastre; bedrooms and bathrooms from the Miami-Dade Property Appraiser. Owner names are never requested. Condo units sharing one footprint are reported as ambiguous.
+- `src/domain/climate-hazards.js`: FEMA National Risk Index event frequencies and building loss rates (hurricane, heat, coastal flooding) for the Census tract, USGS ground elevation and NOAA sea-level-rise depth maps at the pin.
+- NOAA's "low-lying areas" layer returns the same polygon everywhere, and the depth map is sometimes blank over water. Only the depth map is used, and a blank counts as dry only when every level answered and the elevation agrees.
+- The calculator starts from the official market value and the tract median rent. No public source gives insurance, tax or maintenance, so no financial score is shown until insurance and tax are entered.

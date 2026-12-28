@@ -4,6 +4,8 @@ import { createEvidenceRecord, EvidenceStatus } from "./domain/quality.js";
 import { preparePropertyLocation, assessConfirmedPropertyLocation } from "./domain/property-analysis.js";
 import { calculateFinancialRiskScore, assessFloodScreening } from "./domain/scores.js";
 import { loadNeighborhoodSnapshot } from "./domain/neighborhood.js";
+import { loadPropertyRecord } from "./domain/property-record.js";
+import { loadHazardIndex, loadCoastalEvidence } from "./domain/climate-hazards.js";
 import { fetchCensusJsonp } from "./domain/census-jsonp.js";
 import { refineMiamiDadeLocation } from "./domain/miami-dade-address.js";
 import { buildClimateDashboard } from "./domain/climate-dashboard.js";
@@ -124,6 +126,13 @@ function refreshFinancials() {
     : scenario.resilience === "sensitive"
       ? "Sensitive to downside scenario"
       : "Negative under base scenario";
+  if (!Number(byId("insurance").value) || !Number(byId("tax").value)) {
+    // At $0 for insurance and tax, any score would look better than reality.
+    byId("financialRiskScore").textContent = "—";
+    byId("financialRiskLabel").textContent = "Add insurance and property tax";
+    byId("financialRiskDrivers").textContent = "Without these two costs the result would look better than it really is.";
+    return;
+  }
   const financialRisk = calculateFinancialRiskScore(scenario);
   byId("financialRiskScore").textContent = String(financialRisk.score);
   byId("financialRiskLabel").textContent = financialRisk.label;
@@ -168,40 +177,85 @@ async function fetchWithRetry(url, options = {}) {
   }
 }
 
-let parcelLayer = null;
-let parcelRequest = 0;
-
-// Also invalidates any request still in flight, so a late reply cannot redraw an old outline.
-function clearParcel() {
-  parcelRequest += 1;
-  if (parcelLayer) { parcelLayer.remove(); parcelLayer = null; }
-  byId("parcelStatus").textContent = "";
+// Text may come in pieces so that each one can be translated.
+function setText(element, content) {
+  element.replaceChildren(...[].concat(content).map((part) => document.createTextNode(part)));
 }
 
-// Parcel outline from the Miami-Dade Property Appraiser (Miami-Dade County only).
-async function showParcel({ latitude, longitude }) {
-  clearParcel();
-  const request = parcelRequest;
-  const url = new URL("https://gisfs.miamidade.gov/mdarcgis/rest/services/MD_PA_PropertySearch/MapServer/1/query");
-  url.search = new URLSearchParams({
-    geometry: `${longitude},${latitude}`, geometryType: "esriGeometryPoint", inSR: "4326",
-    spatialRel: "esriSpatialRelIntersects", outFields: "FOLIO", outSR: "4326", f: "geojson"
-  });
-  try {
-    const response = await fetchWithRetry(url);
-    const data = await response.json();
-    if (request !== parcelRequest) return;
-    if (!response.ok || !Array.isArray(data.features)) throw new Error();
-    if (!data.features.length) {
-      byId("parcelStatus").textContent = "No parcel found under this pin. Outlines cover Miami-Dade County only; if the property is there, move the pin onto the building and confirm again.";
-      return;
-    }
-    parcelLayer = window.L.geoJSON(data, { interactive: false }).addTo(map);
-    const folios = data.features.map((f) => f.properties?.FOLIO).filter(Boolean).join(", ");
-    byId("parcelStatus").textContent = `Parcel outline shown. Folio: ${folios || "data unavailable"}`;
-  } catch {
-    if (request === parcelRequest) byId("parcelStatus").textContent = "Parcel data unavailable.";
+const PROFILE_FIELDS = ["profileType", "profileBeds", "profileBaths", "profileArea", "profileYear", "profileLot"];
+let parcelLayer = null;
+let propertyRecord = null;
+let lookupNumber = 0;
+// Fields the user typed in are never overwritten by public data.
+const editedByUser = new Set();
+const EXAMPLE_PRICE = byId("price").defaultValue;
+const EXAMPLE_RENT = byId("rent").defaultValue;
+
+function clearParcel() {
+  // Also invalidates requests in flight, so a late reply cannot show another property.
+  lookupNumber += 1;
+  if (parcelLayer) { parcelLayer.remove(); parcelLayer = null; }
+  if (propertyRecord?.status === "found") {
+    PROFILE_FIELDS.slice(1).forEach((id) => { byId(id).value = ""; });
+    byId("profileStatus").textContent = "";
   }
+  propertyRecord = null;
+  byId("parcelStatus").textContent = "";
+  byId("publicRecord").replaceChildren();
+}
+
+function publicRecordRows(record) {
+  if (record?.status !== "found") return [];
+  return [
+    ["Official market value", record.marketValue ? money(record.marketValue) + (record.marketValueYear ? ` (${record.marketValueYear})` : "") : "Not available"],
+    ["Last recorded sale", record.lastSale ? money(record.lastSale.price) + (record.lastSale.date ? ` (${record.lastSale.date})` : "") : "Not available"],
+    ["Parcel number", record.parcelId || "Not available"],
+    ["Source", record.source]
+  ];
+}
+
+function showPropertyRecord(record) {
+  propertyRecord = record;
+  if (record.outline && map) parcelLayer = window.L.geoJSON(record.outline, { interactive: false }).addTo(map);
+  if (record.status !== "found") {
+    byId("parcelStatus").textContent = record.reason;
+    return;
+  }
+  setText(byId("parcelStatus"), ["Parcel outline shown. Folio:", " " + (record.parcelId || "—")]);
+  byId("publicRecord").replaceChildren(...publicRecordRows(record).map(([label, value]) => {
+    const item = document.createElement("div");
+    item.className = "evidence-item";
+    const strong = document.createElement("strong");
+    strong.textContent = label;
+    const small = document.createElement("small");
+    small.textContent = value;
+    item.append(strong, small);
+    return item;
+  }));
+  const values = {
+    profileType: record.type, profileBeds: record.beds, profileBaths: record.baths,
+    profileArea: record.livingArea, profileYear: record.yearBuilt, profileLot: record.lotSize
+  };
+  for (const id of PROFILE_FIELDS) byId(id).value = values[id] ?? "";
+  byId("profileStatus").textContent = "Loaded from public records";
+}
+
+// Starts the calculator from real figures; insurance, tax and upkeep have no public source.
+function prefillFinancials() {
+  const value = propertyRecord?.marketValue;
+  const rent = neighborhoodSnapshot?.metrics?.medianGrossRent?.value;
+  const notes = [];
+  if (!editedByUser.has("price")) {
+    byId("price").value = value ? Math.round(value) : EXAMPLE_PRICE;
+    notes.push(value ? "Price: official market value of this property." : "Price: example value, no official value found.", " ");
+  }
+  if (!editedByUser.has("rent")) {
+    byId("rent").value = rent ? Math.round(rent) : EXAMPLE_RENT;
+    notes.push(rent ? "Rent: median rent of the Census tract, not of this property." : "Rent: example value, no local figure found.", " ");
+  }
+  notes.push("Enter your own insurance, tax and maintenance figures: no public source gives them.");
+  setText(byId("financialSources"), notes);
+  refreshFinancials();
 }
 
 function showMap(coordinates) {
@@ -263,6 +317,7 @@ async function createPropertyDraft() {
   byId("locationPanel").classList.add("hidden");
   byId("evidencePanel").classList.add("hidden");
   clearParcel();
+  editedByUser.clear();
   neighborhoodSnapshot = null;
   climateEvidenceRecords = [];
   renderClimateDashboard([]);
@@ -368,11 +423,15 @@ function renderClimateDashboard(records = []) {
     const detail = byId("climate" + prefix + "Detail");
     if (state) state.textContent = item.status === "verified" ? "Verified source" :
       item.status === "estimated" ? "Estimated source" :
-      item.status === "unavailable" ? "Unavailable" : key === "coastal" ? "Manual screening" : "Not assessed";
-    if (detail) detail.textContent = item.detail;
+      item.status === "unavailable" ? "Unavailable" : "Not assessed";
+    if (detail) setText(detail, item.detail);
   }
   const notice = byId("climateScoreNotice");
-  if (notice) notice.textContent = dashboard.explanation + " Climate Risk Score: not calculated.";
+  if (notice) notice.textContent = dashboard.explanation;
+  const loss = dashboard.annualLossPer100k;
+  byId("climateRiskScore").textContent = loss !== null ? money(loss) : records.length ? "—" : "Pending";
+  byId("climateRiskLabel").textContent = loss !== null ? "per year, per $100,000 of building"
+    : records.length ? "Unavailable" : "Confirm a property to load FEMA data";
   const alertsHost = byId("climateAlertList");
   if (alertsHost) {
     alertsHost.replaceChildren();
@@ -419,7 +478,8 @@ function renderEvidence(records) {
       ? "FEMA flood-zone point lookup"
       : record.metric === "nws_active_hazard_alerts"
         ? "NWS active hazard alerts"
-        : record.metric;
+        : record.metric === "fema_national_risk_index" ? "FEMA National Risk Index"
+        : record.metric === "coastal_elevation_sea_level" ? "Elevation and sea-level rise" : record.metric;
     const status = document.createElement("div");
     status.textContent = `Status: ${record.status}`;
     const detail = document.createElement("small");
@@ -430,7 +490,8 @@ function renderEvidence(records) {
     } else if (record.metric === "nws_active_hazard_alerts" && record.value) {
       detail.textContent = record.value.count + " active alert(s) in forecast zone " + record.value.zoneId + ".";
     } else {
-      detail.textContent = (record.limitations || []).join(" ");
+      if (record.metric === "coastal_elevation_sea_level" && record.value) setText(detail, buildClimateDashboard([record]).coastal.detail);
+      else detail.textContent = (record.limitations || []).join(" ");
     }
     item.append(title, status, detail);
     if (record.sourceUrl) {
@@ -450,17 +511,29 @@ function renderEvidence(records) {
   }
 }
 
+const usableCount = (records) => records.filter((item) => ["verified", "estimated"].includes(item.status)).length;
+
 // Keeps the summary cards and the printable report in step with the latest lookup.
 function refreshSummary() {
   const total = climateEvidenceRecords.length;
-  const usable = climateEvidenceRecords.filter((item) => item.status === "verified").length;
+  const usable = climateEvidenceRecords.filter((item) => ["verified", "estimated"].includes(item.status)).length;
   byId("climateState").textContent = !total ? "Not assessed"
     : usable === total ? "Evidence retrieved" : usable ? "Partial evidence" : "No source answered";
-  byId("climateNote").textContent = usable ? "Flood zone and current alerts only" : "No verified hazard result";
+  byId("climateNote").textContent = usable ? "Official sources" : "No verified hazard result";
   byId("sourceCoverage").textContent = total ? `${usable} / ${total}` : "Not yet evaluated";
   byId("geoPrecision").textContent = !total ? "Address not geocoded" : "Confirmed map pin";
   byId("dataFreshness").textContent = usable ? new Date().toLocaleString() : "Not available";
   renderReport();
+}
+
+function showEvidence(evidence) {
+  climateEvidenceRecords = evidence;
+  renderEvidence(evidence);
+  refreshSummary();
+  const coverage = usableCount(evidence) + " / " + evidence.length;
+  byId("evidenceState").textContent = coverage;
+  byId("dataConfidence").textContent = coverage;
+  byId("dataConfidenceDetail").textContent = "Usable source results for this screening; not a statistical confidence percentage.";
 }
 
 async function confirmPropertyLocation() {
@@ -468,7 +541,7 @@ async function confirmPropertyLocation() {
   byId("confirmLocation").disabled = true;
   byId("locationState").textContent = "Checking sources…";
   byId("addressStatus").textContent =
-    "Location confirmed. Requesting FEMA and NWS evidence…";
+    "Location confirmed. Loading official data…";
   const confirmedLocation = {
     ...preparedLocation,
     geocode: {
@@ -477,40 +550,43 @@ async function confirmPropertyLocation() {
       matchType: "user_confirmed_map_pin"
     }
   };
+  clearParcel();
+  const lookup = lookupNumber;
+  const coordinates = { ...selectedCoordinates };
   try {
-    const result = await assessConfirmedPropertyLocation({
+    const coastalLookup = loadCoastalEvidence(coordinates, { fetchImpl: fetchWithRetry });
+    const [result, neighborhood, record, hazardIndex] = await Promise.all([assessConfirmedPropertyLocation({
       preparedLocation: confirmedLocation,
       confirmed: true,
       femaWorkerUrl: byId("femaWorkerUrl").value.trim(),
       nwsWorkerUrl: byId("nwsWorkerUrl").value.trim(),
       fetchImpl: fetchWithRetry
-    });
+    }), loadNeighborhoodSnapshot({
+      coordinates,
+      censusWorkerUrl: byId("censusProxyUrl").value.trim(),
+      censusLookup: fetchCensusJsonp,
+      fetchImpl: fetchWithRetry
+    }), loadPropertyRecord(coordinates, fetchWithRetry),
+    loadHazardIndex(coordinates, fetchWithRetry)]);
+    if (lookup !== lookupNumber) return;
     byId("evidencePanel").classList.remove("hidden");
-    climateEvidenceRecords = result.climateEvidence;
-    try {
-      neighborhoodSnapshot = await loadNeighborhoodSnapshot({
-        coordinates: selectedCoordinates,
-        censusWorkerUrl: byId("censusProxyUrl").value.trim(),
-        censusLookup: fetchCensusJsonp,
-        fetchImpl: fetchWithRetry
-      });
-    } catch (error) {
-      neighborhoodSnapshot = { status: "unavailable", reason: error?.message || "Neighborhood data could not be retrieved." };
-    }
+    const evidence = [...result.climateEvidence, hazardIndex];
+    neighborhoodSnapshot = neighborhood;
+    showPropertyRecord(record);
+    prefillFinancials();
     renderNeighborhood(neighborhoodSnapshot);
-    refreshSummary();
-    byId("evidenceState").textContent = result.status;
-    renderEvidence(result.climateEvidence);
+    showEvidence(evidence);
     const floodScreen = assessFloodScreening(result.climateEvidence.find(item => item.metric === "fema_nfhl_point_lookup"));
     byId("floodScreenScore").textContent = floodScreen.score === null ? "—" : String(floodScreen.score);
     byId("floodScreenLabel").textContent = floodScreen.label;
     byId("floodScreenDetail").textContent = floodScreen.explanation;
-    const usableSources = result.climateEvidence.filter(item => ["verified", "estimated", "user_input"].includes(item.status)).length;
-    byId("dataConfidence").textContent = usableSources + " / " + result.climateEvidence.length;
-    byId("dataConfidenceDetail").textContent = "Usable source results for this screening; not a statistical confidence percentage.";
     byId("locationState").textContent = "Location confirmed";
     byId("addressStatus").textContent =
-      "Location confirmed. Review each source, its date and limitations below; no composite climate score is calculated.";
+      "Location confirmed. Results are below, each with its source.";
+    // NOAA is the slowest source: show everything else first.
+    byId("climateCoastalState").textContent = "Loading…";
+    const coastal = await coastalLookup;
+    if (lookup === lookupNumber) showEvidence([...evidence, coastal]);
   } catch (error) {
     byId("locationState").textContent = "Lookup incomplete";
     byId("addressStatus").textContent = error?.message || "Hazard lookup could not be completed.";
@@ -660,19 +736,20 @@ function renderReport(){
  const address=byId("address").value.trim()||"Address not entered";
  const p={};for(const id of ["profileType","profileBeds","profileBaths","profileArea","profileYear","profileLot"])p[id]=byId(id).value;
  const sc=calculateOperatingScenario(currentFinancialInputs());
+ const climate=buildClimateDashboard(climateEvidenceRecords);
  const rows=[
-  ["Property",address],["Property type",p.profileType||"Not supplied"],["Bedrooms / bathrooms",(p.profileBeds||"—")+" / "+(p.profileBaths||"—")],
+  ["Property",address],...publicRecordRows(propertyRecord),["Property type",p.profileType||"Not supplied"],["Bedrooms / bathrooms",(p.profileBeds||"—")+" / "+(p.profileBaths||"—")],
   ["Living area",p.profileArea?p.profileArea+" sq ft":"Not supplied"],["Year built",p.profileYear||"Not supplied"],
-  ["Climate risk",buildClimateDashboard(climateEvidenceRecords).explanation],
-  ["FEMA flood evidence",buildClimateDashboard(climateEvidenceRecords).flood.detail],
-  ["Current NWS alerts",buildClimateDashboard(climateEvidenceRecords).alerts.detail],
-  ["Historical wind / heat / coastal", "Not assessed — validated historical datasets are not yet connected"],
+  ["FEMA flood evidence",climate.flood.detail],
+  ["Current NWS alerts",climate.alerts.detail],
+  ["Expected storm damage (FEMA)",climate.annualLossPer100k===null?"Not assessed":[money(climate.annualLossPer100k)+" ","per year, per $100,000 of building"]],
+  ["Hurricane",climate.wind.detail],["Extreme heat",climate.heat.detail],["Sea-level rise & coastal exposure",climate.coastal.detail],
   ["Neighborhood context",neighborhoodSnapshot?.status === "estimated" ? `${neighborhoodSnapshot.geographyName} · ACS ${neighborhoodSnapshot.dataPeriod} · median rent ${neighborhoodSnapshot.metrics.medianGrossRent.value == null ? "not available" : money(neighborhoodSnapshot.metrics.medianGrossRent.value)}` : "Not available — confirm the property location"],
   ["Financial scenario",sc.ok?("NOI "+money(sc.netOperatingIncome)+" · annual cash flow "+money(sc.cashFlowAfterDebtService)+" · NOI yield "+sc.noiYieldPct.toFixed(2)+"%"):"Incomplete assumptions"],
   ["Downside case",sc.ok?("NOI "+money(sc.stress.netOperatingIncome)+" · cash flow "+money(sc.stress.cashFlowAfterDebtService)):"Not assessed"],
   ["Renovation estimate",money((Number(byId("renoBudget").value)||0)*(1+(Number(byId("renoContingency").value)||0)/100))]
  ];
- for(const [k,v] of rows){const el=document.createElement("div");el.className="evidence-item";const strong=document.createElement("strong");strong.textContent=k;const small=document.createElement("small");small.textContent=v;el.append(strong,small);host.append(el);}
+ for(const [k,v] of rows){const el=document.createElement("div");el.className="evidence-item";const strong=document.createElement("strong");strong.textContent=k;const small=document.createElement("small");setText(small,v);el.append(strong,small);host.append(el);}
  const disclaimer=document.createElement("p");disclaimer.className="sub";disclaimer.textContent="CoastalScore pilot report. User-entered assumptions and incomplete source coverage. Not an appraisal, insurance quote, survey, legal opinion or investment recommendation. Verify all details independently.";host.append(disclaimer);
 }
 byId("saveProfile").addEventListener("click",saveProfile);
@@ -687,17 +764,14 @@ byId("analyze").addEventListener("click", createPropertyDraft);
 byId("address").addEventListener("keydown", (event) => {
   if (event.key === "Enter") createPropertyDraft();
 });
-byId("confirmLocation").addEventListener("click", async () => {
-  await confirmPropertyLocation();
-  if (selectedCoordinates && map) await showParcel(selectedCoordinates);
-});
+byId("confirmLocation").addEventListener("click", confirmPropertyLocation);
 byId("cancelLocation").addEventListener("click", cancelLocation);
 byId("saveScenario").addEventListener("click", saveFinancialScenario);
 renderSavedScenarios();
 renderComparison();
 renderReport();
 ["price", "rent", "insurance", "tax", "maintenance", "vacancy", "hoa", "management", "downPayment", "interestRate", "loanTerm", "closingCosts"].forEach((id) => {
-  byId(id).addEventListener("input", refreshFinancials);
+  byId(id).addEventListener("input", () => { editedByUser.add(id); refreshFinancials(); });
 });
 
 refreshFinancials();

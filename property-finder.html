@@ -3,23 +3,21 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CoastalScore · Property Finder</title>
-<style>
-:root{--navy:#10243a;--teal:#087f8c;--ink:#15283b;--muted:#708093;--line:#e4eaf0;--paper:#f5f7fa}
-*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif}.wrap{max-width:960px;margin:0 auto;padding:42px 22px}.brand{font-weight:800;color:var(--navy);letter-spacing:-.4px}.eyebrow{margin-top:48px;color:var(--teal);font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase}h1{font-size:clamp(30px,5vw,46px);line-height:1.1;letter-spacing:-1.5px;margin:10px 0}.intro{color:var(--muted);max-width:680px}.panel{margin-top:28px;background:white;border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:0 12px 32px #10243a0a}.label{display:block;font-size:12px;font-weight:750;margin:16px 0 8px}input{width:100%;padding:14px;border:1px solid #d5dfe6;border-radius:9px;font:inherit}input:focus{outline:3px solid #087f8c18;border-color:var(--teal)}button{margin-top:16px;padding:12px 18px;border:0;border-radius:8px;background:var(--navy);color:white;font-weight:750;font:inherit;cursor:pointer}button:disabled{opacity:.5;cursor:wait}.hint{font-size:12px;color:var(--muted);margin:9px 0 0}.result{display:none;margin-top:20px;padding:16px;border-radius:10px;background:#f1f6f7;border:1px solid #dce9e9;white-space:pre-wrap}.result.show{display:block}.result strong{display:block;margin-bottom:5px}.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}.step{background:white;border:1px solid var(--line);border-radius:12px;padding:16px}.step b{display:block;margin-bottom:5px}.step span{font-size:12px;color:var(--muted)}.note{margin-top:22px;padding:14px;border-left:3px solid #c58b35;background:#fffaf0;color:#735a32;font-size:12px;border-radius:7px}a{color:var(--teal)}.source{font-size:11px;color:var(--muted);margin-top:18px}.source a{margin-right:12px}@media(max-width:650px){.steps{grid-template-columns:1fr}.wrap{padding-top:26px}.panel{padding:18px}}
-.brand-row{display:flex;justify-content:space-between;align-items:center}.language-switch{display:inline-flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:8px;background:#fff}.language-switch button{margin:0;border:0;background:transparent;color:var(--muted);font-size:11px;font-weight:800;padding:6px 9px;border-radius:5px;cursor:pointer}.language-switch button.active{background:var(--navy);color:#fff}
-</style>
+<link rel="stylesheet" href="./site.css">
 </head>
-<body><main class="wrap">
-<div class="brand-row"><div class="brand">CoastalScore</div><div class="language-switch" role="group" aria-label="Language"><button type="button" id="langFR" class="active">FR</button><button type="button" id="langEN">EN</button></div></div>
-<div class="eyebrow">Module · Recherche immobilière & parcellaire</div>
-<h1>Recherche de bien</h1>
-<p class="intro">Collez le lien d'une annonce Zillow, Redfin ou Realtor. CoastalScore y lit l'adresse, puis ouvre l'analyse avec la carte et, à Miami-Dade, la parcelle et son numéro (Folio).</p>
+<body class="inner">
+<header class="hero"><img class="scene" src="./coast.svg" alt=""><div class="wrap"><div class="top"><a class="brand" href="./">CoastalScore</a>
+<nav class="nav" aria-label="Menu"><a href="./v2/">Analyser un bien</a><a href="./#compare">Comparer</a><a href="./#investment">Simulations</a><a href="./#methodology">Méthode</a></nav>
+<div class="switch language-switch" role="group" aria-label="Language"><button type="button" id="langEN">EN</button><button type="button" id="langFR" class="active">FR</button></div></div></div></header>
+<main class="wrap content">
+<h1 class="h-title">Partir d’une annonce</h1>
+<p class="sub">Collez le lien d'une annonce Zillow, Redfin ou Realtor. CoastalScore y lit l'adresse, puis ouvre l'analyse avec la carte et, à Miami-Dade, la parcelle et son numéro (Folio).</p>
 <section class="panel">
 <label class="label" for="listingUrl">1 · Lien de l'annonce</label>
 <input id="listingUrl" type="url" placeholder="https://www.zillow.com/homedetails/..." autocomplete="url">
 <label class="label" for="addressCandidate">2 · Ou adresse complète (facultatif si elle est dans le lien)</label>
 <input id="addressCandidate" type="text" placeholder="Ex. 111 NW 1st St, Miami, FL 33128" autocomplete="street-address">
-<button id="analyze" type="button">Rechercher l'adresse et la parcelle</button>
+<button class="btn primary" id="analyze" type="button">Rechercher l'adresse et la parcelle</button>
 <p class="hint">Indiquez le numéro, la rue, la ville, FL et le code postal. Le contour de parcelle couvre uniquement le comté de Miami-Dade.</p>
 <div class="result" id="result" role="status" aria-live="polite"></div>
 </section>
@@ -29,8 +27,9 @@
 <div class="step"><b>3 · Parcelle</b><span>Contour et Folio de la parcelle dans les données officielles du comté de Miami-Dade.</span></div>
 </div>
 <div class="source">Sources officielles : <a href="https://www.miamidadepa.gov/pa/real-estate/property-search.page" target="_blank" rel="noopener">Miami-Dade Property Appraiser</a><a href="https://gisfs.miamidade.gov/mdarcgis/rest/services/MD_PA_PropertySearch/MapServer/layers" target="_blank" rel="noopener">Service GIS parcellaire</a><a href="https://www.zillowgroup.com/developers/terms/" target="_blank" rel="noopener">Conditions API Zillow</a></div>
-<p class="hint"><a href="./index.html">← Retour à l’aperçu CoastalScore</a></p>
 </main>
+<footer><div class="wrap"><nav class="links" aria-label="Footer"><a href="./v2/">Analyser un bien</a><a href="./property-finder.html">Partir d’une annonce</a><a href="./#analysis">Fiche rapide FEMA</a><a href="./#portfolio">Portefeuille immobilier</a><a href="./#ai">Assistant (démonstration)</a><a href="./#methodology">Méthodologie et sources</a></nav>
+<p>Les chiffres d’exemple sont illustratifs. Vérifiez indépendamment les données immobilières, climatiques, assurantielles et financières.</p></div></footer>
 <script>
 const input=document.getElementById("listingUrl");
 const addressInput=document.getElementById("addressCandidate");
@@ -60,7 +59,7 @@ button.addEventListener("click", async () => {
 });
 </script><script>
 (()=> {
- const translations={"Recherche de bien":"Property Finder","Module · Recherche immobilière & parcellaire":"Module · Property and parcel search","Collez le lien d'une annonce Zillow, Redfin ou Realtor. CoastalScore y lit l'adresse, puis ouvre l'analyse avec la carte et, à Miami-Dade, la parcelle et son numéro (Folio).":"Paste a Zillow, Redfin or Realtor listing link. CoastalScore reads the address in it, then opens the analysis with the map and, in Miami-Dade, the parcel and its number (Folio).","1 · Lien de l'annonce":"1 · Listing link","2 · Ou adresse complète (facultatif si elle est dans le lien)":"2 · Or full address (optional if included in the link)","Ex. 111 NW 1st St, Miami, FL 33128":"e.g. 111 NW 1st St, Miami, FL 33128","Rechercher l'adresse et la parcelle":"Find address and parcel","Indiquez le numéro, la rue, la ville, FL et le code postal. Le contour de parcelle couvre uniquement le comté de Miami-Dade.":"Enter the street number, street, city, FL and ZIP code. Parcel outlines cover Miami-Dade County only.","1 · Annonce":"1 · Listing","L'adresse est lue dans le lien lui-même. La page de l'annonce n'est jamais consultée.":"The address is read from the link itself. The listing page is never fetched.","2 · Adresse officielle":"2 · Official address","Recherche dans le service d'adresses du U.S. Census Bureau, puis confirmation du repère sur la carte.":"Lookup in the U.S. Census Bureau address service, then pin confirmation on the map.","3 · Parcelle":"3 · Parcel","Contour et Folio de la parcelle dans les données officielles du comté de Miami-Dade.":"Parcel outline and Folio from Miami-Dade County official data.","← Retour à l’aperçu CoastalScore":"← Back to CoastalScore overview","Lien ou adresse manquants":"Missing link or address","Collez le lien d'une annonce ou saisissez une adresse.":"Paste a listing link or enter an address.","Adresse introuvable dans ce lien":"No address found in this link","Saisissez l'adresse complète dans le deuxième champ.":"Enter the full address in the second field."};
+ const translations={"Partir d’une annonce":"Start from a listing","Analyser un bien":"Analyze a property","Comparer":"Compare","Simulations":"Simulations","Méthode":"Method","Fiche rapide FEMA":"Quick FEMA record","Portefeuille immobilier":"Property portfolio","Assistant (démonstration)":"Assistant (demo)","Méthodologie et sources":"Methodology and sources","Les chiffres d’exemple sont illustratifs. Vérifiez indépendamment les données immobilières, climatiques, assurantielles et financières.":"Example figures are illustrative. Independently verify property, climate, insurance and financial data.","Module · Recherche immobilière & parcellaire":"Module · Property and parcel search","Collez le lien d'une annonce Zillow, Redfin ou Realtor. CoastalScore y lit l'adresse, puis ouvre l'analyse avec la carte et, à Miami-Dade, la parcelle et son numéro (Folio).":"Paste a Zillow, Redfin or Realtor listing link. CoastalScore reads the address in it, then opens the analysis with the map and, in Miami-Dade, the parcel and its number (Folio).","1 · Lien de l'annonce":"1 · Listing link","2 · Ou adresse complète (facultatif si elle est dans le lien)":"2 · Or full address (optional if included in the link)","Ex. 111 NW 1st St, Miami, FL 33128":"e.g. 111 NW 1st St, Miami, FL 33128","Rechercher l'adresse et la parcelle":"Find address and parcel","Indiquez le numéro, la rue, la ville, FL et le code postal. Le contour de parcelle couvre uniquement le comté de Miami-Dade.":"Enter the street number, street, city, FL and ZIP code. Parcel outlines cover Miami-Dade County only.","1 · Annonce":"1 · Listing","L'adresse est lue dans le lien lui-même. La page de l'annonce n'est jamais consultée.":"The address is read from the link itself. The listing page is never fetched.","2 · Adresse officielle":"2 · Official address","Recherche dans le service d'adresses du U.S. Census Bureau, puis confirmation du repère sur la carte.":"Lookup in the U.S. Census Bureau address service, then pin confirmation on the map.","3 · Parcelle":"3 · Parcel","Contour et Folio de la parcelle dans les données officielles du comté de Miami-Dade.":"Parcel outline and Folio from Miami-Dade County official data.","← Retour à l’aperçu CoastalScore":"← Back to CoastalScore overview","Lien ou adresse manquants":"Missing link or address","Collez le lien d'une annonce ou saisissez une adresse.":"Paste a listing link or enter an address.","Adresse introuvable dans ce lien":"No address found in this link","Saisissez l'adresse complète dans le deuxième champ.":"Enter the full address in the second field."};
  let lang="fr";const originals=new WeakMap();
  function translate(node){
   if(!originals.has(node))originals.set(node,node.nodeValue);
@@ -80,7 +79,7 @@ button.addEventListener("click", async () => {
  observer.observe(document.body,{subtree:true,childList:true,characterData:true});
  document.getElementById("langFR").addEventListener("click",()=>apply("fr"));document.getElementById("langEN").addEventListener("click",()=>apply("en"));
  try{if(localStorage.getItem("coastalscore-finder-language")==="en")apply("en")}catch(e){}
- document.getElementById("langFR").addEventListener("click",()=>{try{localStorage.setItem("coastalscore-finder-language","fr")}catch(e){}});
- document.getElementById("langEN").addEventListener("click",()=>{try{localStorage.setItem("coastalscore-finder-language","en")}catch(e){}});
+ document.getElementById("langFR").addEventListener("click",()=>{try{["coastalscore-language","coastalscore-finder-language","coastalscore-v2-language"].forEach(k=>localStorage.setItem(k,"fr"))}catch(e){}});
+ document.getElementById("langEN").addEventListener("click",()=>{try{["coastalscore-language","coastalscore-finder-language","coastalscore-v2-language"].forEach(k=>localStorage.setItem(k,"en"))}catch(e){}});
 })();
 </script></body></html>

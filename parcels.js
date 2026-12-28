@@ -1,7 +1,7 @@
 // Parcel map page: click a lot, get its official address.
 import { loadParcels, loadParcelsAt, contains, describeParcels } from "./v2/src/domain/parcel-map.js";
 import { officialRecordUrl } from "./v2/src/domain/property-record.js";
-import { NATIONAL_PHOTOS, COUNTY_PHOTOS, palmBeachPhotoUrl, hasSharpPhotos } from "./v2/src/domain/satellite.js";
+import { mapBackgrounds, hasSharpPhotos } from "./v2/src/domain/satellite.js";
 import { listingLinks, floridaZip } from "./v2/src/domain/listing-search.js";
 
 const byId = (id) => document.getElementById(id);
@@ -170,12 +170,8 @@ try { setLanguage(localStorage.getItem(LANGUAGE_KEYS[0]) === "en"); } catch { se
 const map = window.L ? L.map("parcelMap").setView([25.7617, -80.1918], 11) : null;
 if (!map) say("La carte n’a pas chargé. Vérifiez la connexion et rechargez la page.", "The map did not load. Check the connection and reload the page.");
 else {
-  const plan = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 20, maxNativeZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(map);
-  const PalmBeachPhotos = L.TileLayer.extend({ getTileUrl(coords) { return palmBeachPhotoUrl({ x: coords.x, y: coords.y, z: this._getZoomForUrl() }); } });
-  const photos = L.layerGroup([NATIONAL_PHOTOS, ...COUNTY_PHOTOS].map(({ url, sharpest, bounds }) => {
-    const options = { maxZoom: 20, maxNativeZoom: sharpest, attribution: "Photos: USGS, Miami-Dade, Broward, Palm Beach", ...(bounds ? { bounds: [[bounds[0], bounds[1]], [bounds[2], bounds[3]]], minZoom: 12 } : {}) };
-    return url ? L.tileLayer(url, options) : new PalmBeachPhotos("", options);
-  }));
+  const { plan, photos } = mapBackgrounds(L);
+  plan.addTo(map);
   const setView = (next) => {
     satellite = next;
     map.removeLayer(satellite ? plan : photos);

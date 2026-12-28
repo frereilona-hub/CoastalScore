@@ -15,6 +15,7 @@ import { loadHazardIndex, loadCoastalEvidence } from "./domain/climate-hazards.j
 import { fetchCensusJsonp } from "./domain/census-jsonp.js";
 import { refineMiamiDadeLocation } from "./domain/miami-dade-address.js";
 import { refineBrowardLocation } from "./domain/broward-address.js";
+import { mapBackgrounds, hasSharpPhotos } from "./domain/satellite.js";
 import { refinePalmBeachLocation, addPalmBeachRooms } from "./domain/palm-beach.js";
 import { buildSavedAnalysis, propertyKey, readSavedAnalyses, saveAnalysis } from "./domain/saved-property.js";
 import { buildClimateDashboard } from "./domain/climate-dashboard.js";
@@ -172,19 +173,53 @@ function updateCoordinateReadout() {
     `Selected pin: ${selectedCoordinates.latitude.toFixed(6)}, ${selectedCoordinates.longitude.toFixed(6)}. Drag the marker or click the map to adjust it.`;
 }
 
+let backgrounds = null;
+let satellite = false;
+// Dark photos need a light outline.
+const outlineStyle = () => ({ color: satellite ? "#ffe066" : "#3388ff" });
+
+function setMapView(next) {
+  satellite = next;
+  for (const [id, active] of [["planView", !satellite], ["satelliteView", satellite]]) {
+    byId(id).classList.toggle("active", active);
+    byId(id).setAttribute("aria-pressed", String(active));
+  }
+  if (map) {
+    map.removeLayer(backgrounds[satellite ? "plan" : "photos"]);
+    map.addLayer(backgrounds[satellite ? "photos" : "plan"]);
+    parcelLayer?.setStyle(outlineStyle());
+  }
+  showPhotoNote();
+}
+
+function showPhotoNote() {
+  const center = map?.getCenter();
+  byId("photoNote").classList.toggle("hidden", !satellite || !center || hasSharpPhotos({ latitude: center.lat, longitude: center.lng }));
+}
+
 function initializeMap() {
   if (!window.L || map) return;
   map = window.L.map("propertyMap", { scrollWheelZoom: true }).setView([25.7617, -80.1918], 11);
-  window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-  }).addTo(map);
+  backgrounds = mapBackgrounds(window.L);
+  backgrounds[satellite ? "photos" : "plan"].addTo(map);
+  map.on("moveend", showPhotoNote);
   map.on("click", (event) => {
     if (preparedLocation) moveMarker(event.latlng.lat, event.latlng.lng);
   });
 }
 
 // Public data services drop connections now and then: retry before giving up.
+/** Address services normally answer within a second: a silent one is asked again soon. */
+async function fetchQuickly(url) {
+  const ask = () => fetch(url, { signal: AbortSignal.timeout(4000) });
+  try {
+    const response = await ask();
+    if (response.status < 500) return response;
+  } catch { /* asked again below */ }
+  return ask();
+}
+const lookUpCensus = (target) => fetchCensusJsonp(target, { timeoutMs: 4000 }).catch(() => fetchCensusJsonp(target, { timeoutMs: 8000 }));
+
 async function fetchWithRetry(url, options = {}) {
   const attempts = 4;
   for (let attempt = 1; ; attempt++) {
@@ -255,7 +290,7 @@ function publicRecordRows(record) {
 }
 
 function showPropertyRecord(record) {
-  if (record.outline && map) parcelLayer = window.L.geoJSON(record.outline, { interactive: false }).addTo(map);
+  if (record.outline && map) parcelLayer = window.L.geoJSON(record.outline, { interactive: false, style: outlineStyle() }).addTo(map);
   if (record.status === "units") {
     showUnitPicker(record);
     return;
@@ -571,8 +606,8 @@ async function createPropertyDraft() {
     const parts = splitUnit(address);
     requestedUnit = parts.unit;
     const located = knownPin?.address === address ? pinnedLocation(knownPin) : await preparePropertyLocation({
-      address: parts.address, censusProxyUrl: proxyUrl, censusLookup: fetchCensusJsonp,
-      refineLocation: async (geocode) => await refineBrowardLocation(geocode, fetchWithRetry) || await refinePalmBeachLocation(geocode, fetchWithRetry) || refineMiamiDadeLocation(geocode, fetchWithRetry),
+      address: parts.address, censusProxyUrl: proxyUrl, censusLookup: lookUpCensus,
+      refineLocation: async (geocode) => await refineBrowardLocation(geocode, fetchQuickly) || await refinePalmBeachLocation(geocode, fetchQuickly) || refineMiamiDadeLocation(geocode, fetchQuickly),
       parcelLookup: (geocode) => findParcelPin(geocode, fetchWithRetry)
     });
     if (lookup !== lookupNumber) return;
@@ -1065,6 +1100,9 @@ renderReport();
 });
 
 refreshFinancials();
+
+byId("planView").addEventListener("click", () => setMapView(false));
+byId("satelliteView").addEventListener("click", () => setMapView(true));
 
 // Other CoastalScore pages open this one with ?address=…
 const requestedAddress = new URLSearchParams(location.search).get("address");

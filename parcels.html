@@ -9,6 +9,7 @@
 <body class="inner">
 <header class="hero"><img class="scene" src="./coast.svg" alt=""><div class="wrap"><div class="top"><a class="brand" href="./">CoastalScore</a>
 <nav class="nav" aria-label="Menu"><a href="./v2/" data-en="Analyze">Analyser</a><a href="./property-finder.html" data-en="Listings">Annonces</a><a href="./parcels.html" class="active" aria-current="page" data-en="Parcels">Parcellaire</a><a href="./#compare" data-en="Compare">Comparer</a><a href="./#investment" class="wide-only" data-en="Simulations">Simulations</a><a href="./#methodology" class="wide-only" data-en="Method">Méthode</a></nav>
+<a class="account-link" href="./account.html"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg><span data-en="My account">Mon compte</span></a>
 <div class="switch language-switch" role="group" aria-label="Language"><button type="button" id="langEN">EN</button><button type="button" id="langFR" class="active">FR</button></div></div></div></header>
 <main class="wrap content">
 <h1 class="h-title" data-en="Find a property’s exact address">Trouver l’adresse exacte d’un bien</h1>
@@ -20,7 +21,8 @@
 <section class="panel parcel-result" id="parcelResult" aria-live="polite" hidden></section>
 <p class="hint" data-en="Outlines and addresses: Florida Department of Revenue, Miami-Dade, Broward and Palm Beach counties. Aerial photos: the same counties, taken in 2025 and 2026, and USGS elsewhere. Outlines are for tax purposes and do not replace a survey. Owner names are not requested.">Contours et adresses : Florida Department of Revenue, comtés de Miami-Dade, de Broward et de Palm Beach. Photos aériennes : les mêmes comtés, prises en 2025 et 2026, et l’USGS ailleurs. Les contours servent à l’impôt et ne remplacent pas un relevé de géomètre. Le nom des propriétaires n’est pas demandé.</p>
 </main>
-<footer><div class="wrap"><nav class="links" aria-label="Footer"><a href="./v2/" data-en="Analyze a property">Analyser un bien</a><a href="./property-finder.html" data-en="Homes for sale">Annonces à vendre</a><a href="./#investment" data-en="Simulations">Simulations</a><a href="./#methodology" data-en="Methodology and sources">Méthodologie et sources</a></nav></div></footer>
+<footer><div class="wrap"><nav class="site-links" id="siteLinks"></nav></div></footer>
+<script src="./footer.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script type="module" src="./parcels.js"></script>
 </body></html>

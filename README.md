@@ -80,3 +80,11 @@ This check does not replace browser testing or live verification of external ser
 **Stage 1 — Prototype demonstration and user validation.**
 
 No payment feature or subscription should be added until the product's data coverage, reliability, and user demand have been validated.
+
+## Presentation, plans, terms and account
+
+- `index.html` presents the tools and the three planned plans. Its screenshots are in `images/`, one per language.
+- `offer.js` is the only file to change for the prices and the company details. Empty fields are shown as still to be completed.
+- `legal.html` holds the seven documents in French and English. They are drafts and need a lawyer's review before any sale.
+- `account.html` shows what this browser keeps. There is no sign-in and no payment yet, so plans restrict nothing.
+- `footer.js` writes the links at the bottom of every page.

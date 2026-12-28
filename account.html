@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CoastalScore · Mon compte</title>
+<link rel="stylesheet" href="./site.css">
+</head>
+<body class="inner">
+<header class="hero"><img class="scene" src="./coast.svg" alt=""><div class="wrap"><div class="top"><a class="brand" href="./">CoastalScore</a>
+<nav class="nav" aria-label="Menu"><a href="./v2/" data-en="Analyze">Analyser</a><a href="./property-finder.html" data-en="Listings">Annonces</a><a href="./parcels.html" data-en="Parcels">Parcellaire</a><a href="./#compare" data-en="Compare">Comparer</a><a href="./#investment" class="wide-only" data-en="Simulations">Simulations</a><a href="./#methodology" class="wide-only" data-en="Method">Méthode</a></nav>
+<a class="account-link active" aria-current="page" href="./account.html"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg><span data-en="My account">Mon compte</span></a>
+<div class="switch language-switch" role="group" aria-label="Language"><button type="button" id="langEN">EN</button><button type="button" id="langFR" class="active">FR</button></div></div></div></header>
+<main class="wrap content">
+<h1 class="h-title" data-en="My account">Mon compte</h1>
+<p class="sub" data-en="Your profile, your properties and your subscription.">Votre profil, vos biens et votre abonnement.</p>
+<div class="notice"><strong data-en="Online sign-in is not open yet.">La connexion en ligne n’est pas encore ouverte.</strong> <span data-en="For now, this space works without a password and only shows what is saved on this device.">Pour l’instant, cet espace fonctionne sans mot de passe et montre seulement ce qui est enregistré sur cet appareil.</span></div>
+<div class="account">
+<section id="subscription"><h2 data-en="My subscription">Mon abonnement</h2><p class="plan-name" data-en="Trial version">Version d’essai</p><p data-en="Every tool is open, free of charge. No card is on file and nothing will be charged.">Tous les outils sont ouverts, gratuitement. Aucune carte n’est enregistrée et rien ne sera prélevé.</p><div class="backup-actions"><a class="btn" href="./#tarifs" data-en="See the planned plans">Voir les abonnements prévus</a></div></section>
+<section id="profile"><h2 data-en="My profile">Mon profil</h2><p class="sub" data-en="Used on your client sheets. It is not sent anywhere.">Utilisé sur vos fiches client. Rien n’est envoyé.</p>
+<form id="profileForm"><label><span data-en="Name">Nom</span><input id="name" autocomplete="name" maxlength="80"></label><label><span data-en="Phone or email">Téléphone ou e-mail</span><input id="contact" maxlength="120"></label>
+<div class="logo-row"><img id="logo" alt="Logo" hidden><label class="btn file-button"><input type="file" id="logoFile" accept="image/*"><span data-en="Choose a logo">Choisir un logo</span></label><button type="button" class="btn" id="removeLogo" data-en="Remove logo" hidden>Retirer le logo</button></div>
+<button class="btn primary" data-en="Save">Enregistrer</button></form><p class="backup-status" id="profileStatus" role="status"></p></section>
+<section id="properties" class="wide"><h2 data-en="My properties">Mes biens</h2><div id="propertyList"></div></section>
+<section id="data" class="wide"><h2 data-en="My data">Mes données</h2><p class="sub" data-en="Your properties are kept only in this browser. Download a file so you do not lose them. To open it again, use “Open a backup” on the Compare page.">Vos biens sont gardés seulement dans ce navigateur. Téléchargez un fichier pour ne pas les perdre. Pour le rouvrir, utilisez « Ouvrir une sauvegarde » dans Comparer.</p>
+<div class="backup-actions"><button class="btn" type="button" id="download" data-en="Download my properties">Télécharger mes biens</button><a class="btn" href="./#compare" data-en="Open a backup">Ouvrir une sauvegarde</a><button class="btn danger" type="button" id="erase"></button></div><p class="backup-status" id="dataStatus" role="status"></p></section>
+</div>
+</main>
+<footer><div class="wrap"><nav class="site-links" id="siteLinks"></nav></div></footer>
+<script src="./footer.js"></script><script src="./offer.js"></script>
+<script type="module" src="./account.js"></script>
+</body></html>

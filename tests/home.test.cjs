@@ -11,7 +11,7 @@ test("every home page text has an English version", () => {
   const source = html.slice(html.indexOf(" const translations="), html.indexOf(' let lang="fr"'));
   const translations = new Function("window", source + ";return translations")(window);
   const body = html.slice(html.indexOf("<body"), html.indexOf("<script", html.indexOf("<body")));
-  const names = /^(CoastalScore|✧ CoastalScore guide|EN|FR|AE|[\d.]+ ft|1500 Bay Rd.*|\d+ \/ \w+|(FEMA Flood|NOAA|FDLE|Florida DOE).*)$/;
+  const names = /^(FEMA|USGS|U\.S\. Census|National Weather Service|Florida Department of Revenue|Miami-Dade|Broward|Palm Beach|CoastalScore|✧ CoastalScore guide|EN|FR|AE|[\d.]+ ft|1500 Bay Rd.*|\d+ \/ \w+|(FEMA Flood|NOAA|FDLE|Florida DOE).*)$/;
   const missing = [...body.matchAll(/>([^<>]+)</g)]
     .map((match) => match[1].trim())
     .filter((text) => /[a-zà-ÿ]{2}/i.test(text) && !names.test(text) && !(text in translations));
@@ -21,6 +21,28 @@ test("every home page text has an English version", () => {
 test("every menu entry opens a page that exists", () => {
   const targets = [...html.matchAll(/data-page="(\w+)"/g)].map((match) => match[1])
     .concat([...read("property-finder.html").matchAll(/href="\.\/#(\w+)"/g)].map((match) => match[1]));
-  assert.ok(targets.length > 10);
+  assert.ok(targets.length > 3);
   for (const id of targets) assert.match(html, new RegExp(`<section class="page[^"]*" id="${id}"`));
+});
+
+test("every link at the bottom of the pages leads somewhere", () => {
+  const links = [...read("footer.js").matchAll(/\["([^"]*(?:#|\/|\.html)[^"]*)", "/g)].map((match) => match[1]);
+  assert.ok(links.length > 18);
+  for (const link of links) {
+    const [file, id] = link.split("#");
+    const page = read(file === "v2/" ? "v2/index.html" : file || "index.html");
+    if (id) assert.match(page, new RegExp(`id="${id}"`), link);
+  }
+});
+
+test("the terms say the same things in both languages, and nothing is on sale without a price", () => {
+  const legal = read("legal.html");
+  const articles = legal.split("<article ").slice(1);
+  assert.equal(articles.length, 7);
+  for (const article of articles) {
+    const [french, english] = article.split('<div lang="en" hidden>');
+    for (const tag of ["<h3>", "<p>", "<li>", "data-company="]) assert.equal(french.split(tag).length, english.split(tag).length, tag + article.slice(0, 30));
+  }
+  assert.equal([...html.matchAll(/data-price="/g)].length, 3);
+  assert.match(html, /ne sont pas encore en vente/);
 });

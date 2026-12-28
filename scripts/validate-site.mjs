@@ -57,7 +57,10 @@ for (const file of [
   "v2/src/domain/backup.js",
   "v2/src/domain/broward-address.js",
   "v2/src/domain/palm-beach.js",
-  "v2/src/domain/parcel-address.js"
+  "v2/src/domain/parcel-address.js",
+  "v2/src/domain/parcel-map.js",
+  "parcels.html",
+  "parcels.js"
 ]) {
   if (!existsSync(file)) throw new Error("Required V2 module is missing: " + file);
 }

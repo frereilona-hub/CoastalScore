@@ -337,3 +337,40 @@ test("links to the county page of a parcel only where one is known", async () =>
   assert.equal(officialRecordUrl({ countyNumber: 39, parcelId: "1829245VW000000003010A" }), null);
   assert.equal(officialRecordUrl({ countyNumber: 60, parcelId: "'><x" }), null);
 });
+
+test("gives the official address of the lot under a point", async () => {
+  const { contains, loadParcels, describeParcels } = await load("parcel-map.js");
+  const square = (x, y, size) => [[x, y], [x + size, y], [x + size, y + size], [x, y + size], [x, y]];
+  const ringed = { type: "Polygon", coordinates: [square(0, 0, 10), square(4, 4, 2)] };
+  assert.equal(contains(ringed, { latitude: 1, longitude: 1 }), true);
+  assert.equal(contains(ringed, { latitude: 5, longitude: 5 }), false, "inside the hole");
+  assert.equal(contains(null, { latitude: 1, longitude: 1 }), false);
+  const row = (PHY_ADDR1, more) => ({ CO_NO: 23, PARCEL_ID: "0141150062910", DOR_UC: "001", PHY_ADDR1, PHY_ADDR2: " ", PHY_CITY: "Miami", PHY_ZIPCD: 33145, ...more });
+  const describe = async (...rows) => (await describeParcels(rows.map((item) => ({ id: item.PARCEL_ID, county: null, row: item })))).addresses;
+  assert.deepEqual(await describe(row("2531 SW 24 ST")), ["2531 SW 24 ST, Miami, FL 33145"]);
+  assert.deepEqual(await describe(row(" ")), []);
+  assert.deepEqual(await describe(row("0 SW 24 ST")), []);
+  assert.deepEqual(await describe(row("345 BAYSHORE BLVD 301", { DOR_UC: "004" }), row("345 BAYSHORE BLVD 302", { DOR_UC: "004" })), ["345 BAYSHORE BLVD, Miami, FL 33145"]);
+  const urls = [];
+  const fetchImpl = async (url) => {
+    urls.push(decodeURIComponent(url).replace(/\+/g, " "));
+    return json({ features: String(url).includes("Cadastral") ? [{ properties: row("4280 GALT OCEAN DR", { DOR_UC: "004", PHY_ADDR2: "#22J", PHY_CITY: "FORT LAUDERDALE", PHY_ZIPCD: 33308 }) }] : [{ geometry: ringed, properties: { FOLIO: "494319AM0000" } }] });
+  };
+  const parcels = await loadParcels({ south: 26.18, north: 26.182, west: -80.098, east: -80.096 }, fetchImpl);
+  const tower = await describeParcels(parcels, fetchImpl);
+  assert.deepEqual([tower.addresses, tower.condo, tower.countyNumber], [["4280 GALT OCEAN DR, FORT LAUDERDALE, FL 33308"], true, 16]);
+  assert.match(urls.at(-1), /CO_NO=16 AND PARCEL_ID LIKE '494319AM%'/);
+  const miami = async (address) => {
+    const asked = [];
+    const answer = async (url) => {
+      asked.push(String(url));
+      return json({ features: String(url).includes("Cadastral") ? [{ properties: row("1340 LINCOLN RD") }] : [{ geometry: ringed, properties: { FOLIO: "0141150071580", TRUE_SITE_ADDR_NO_UNIT: address, TRUE_SITE_CITY: "Miami", TRUE_SITE_ZIP_CODE: "33145-1234" } }] });
+    };
+    const found = await describeParcels(await loadParcels({ south: 25.745, north: 25.747, west: -80.237, east: -80.235 }, answer), answer);
+    urls.push(...asked);
+    return [found.addresses[0], asked.length];
+  };
+  assert.deepEqual(await miami("2510 SW 24 TER"), ["2510 SW 24 TER, Miami, FL 33145", 1]);
+  assert.deepEqual(await miami(""), ["1340 LINCOLN RD, Miami, FL 33145", 2]);
+  for (const url of urls) assert.doesNotMatch(url, /OWN|NAME_LINE|PADDR|MAILING/i);
+});

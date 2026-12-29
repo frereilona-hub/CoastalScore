@@ -8,6 +8,8 @@ window.COASTAL_FR = {
   texts: {
     "CoastalScore V2 — Property Intelligence": "CoastalScore V2 — Analyse immobilière",
     // Workspace
+    "The risks have not been checked yet. Enter an address, then confirm the location.": "Les risques n’ont pas encore été vérifiés. Saisissez une adresse, puis confirmez l’emplacement.",
+    "Check the risks now": "Vérifier les risques",
     "Rental cash flow": "Trésorerie locative",
     "FOR PROPERTY INVESTORS": "POUR LES INVESTISSEURS",
     "FOR REAL ESTATE AGENTS": "POUR LES AGENTS IMMOBILIERS",

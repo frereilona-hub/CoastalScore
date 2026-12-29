@@ -209,7 +209,7 @@ function showPhotoNote() {
 
 function initializeMap() {
   if (!window.L || map) return;
-  map = window.L.map("propertyMap", { scrollWheelZoom: true }).setView([25.7617, -80.1918], 11);
+  map = window.L.map("propertyMap", { scrollWheelZoom: false }).setView([25.7617, -80.1918], 11);
   backgrounds = mapBackgrounds(window.L);
   backgrounds[satellite ? "photos" : "plan"].addTo(map);
   map.on("moveend", showPhotoNote);

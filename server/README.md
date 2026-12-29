@@ -2,13 +2,19 @@
 
 Le serveur (`server/worker.js`) tourne chez Cloudflare, avec le site. Tant que les réglages ci-dessous manquent, la connexion et la vente restent fermées et le site fonctionne comme avant.
 
-**Ne mettez jamais une clé secrète dans GitHub ni dans une conversation.** Elles se collent seulement dans Cloudflare.
+**Ne mettez jamais une clé secrète dans un fichier du dépôt ni dans une conversation.** La clé de Cloudflare va dans les secrets de GitHub (étape 1), toutes les autres dans Cloudflare.
 
 ## 1. Mettre le site chez Cloudflare
 
-1. Cloudflare → **Workers & Pages** → **Create** → importer un dépôt GitHub → `CoastalScore`.
-2. Nom : `coastalscore`. Commande de déploiement : `npx wrangler deploy`. Rien d'autre à remplir.
-3. La base de données `DB` est créée au premier déploiement. Chaque changement de `main` est ensuite publié tout seul.
+GitHub envoie le site (`.github/workflows/cloudflare.yml`). Il lui faut une clé.
+
+1. https://dash.cloudflare.com/profile/api-tokens → **Create Token** → modèle **Edit Cloudflare Workers** → **Use template**.
+2. Dans **Permissions**, ajoutez **Account – D1 – Edit** si la ligne n'y est pas : le site crée sa base de données au premier envoi.
+3. **Account Resources** : votre compte. **Zone Resources** : *All zones from an account*, votre compte. Puis **Continue to summary** → **Create Token** → **Copy**.
+4. https://github.com/frereilona-hub/CoastalScore/settings/secrets/actions/new → nom `CLOUDFLARE_API_TOKEN`, collez la clé → **Add secret**.
+5. GitHub → **Actions** → **Deploy to Cloudflare** → **Run workflow**. Ensuite, chaque changement de `main` est publié tout seul.
+
+Ne reliez pas aussi le dépôt depuis Cloudflare : le site serait envoyé deux fois.
 
 ## 2. Domaine et e-mails
 

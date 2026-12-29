@@ -1,0 +1,46 @@
+name: Deploy to Cloudflare
+
+# Sends the site to Cloudflare after each change on main.
+# Needs one repository secret, CLOUDFLARE_API_TOKEN: see server/README.md.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare
+  cancel-in-progress: false
+
+jobs:
+  cloudflare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Look for the Cloudflare key
+        id: key
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -n "$TOKEN" ]; then echo "present=yes" >> "$GITHUB_OUTPUT"
+          else echo "::notice::No CLOUDFLARE_API_TOKEN secret yet: nothing was sent to Cloudflare."; fi
+      - name: Check out repository
+        if: steps.key.outputs.present
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        if: steps.key.outputs.present
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run the tests
+        if: steps.key.outputs.present
+        run: node --test tests/*.test.cjs v2/tests/*.test.cjs
+      - name: Send the site
+        if: steps.key.outputs.present
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: "false"
+        run: npx --yes wrangler@4.177.0 deploy

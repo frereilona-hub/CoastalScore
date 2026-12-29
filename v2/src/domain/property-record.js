@@ -136,7 +136,7 @@ export function officialRecordUrl(record) {
   return null;
 }
 
-const UNIT_PATTERN = /[\s,]*(?:#|\b(?:apt|apartment|unit|suite|ste|ph)\b\.?\s*#?)\s*([a-z0-9]+(?:-[a-z0-9]+)?)(?=[\s,]|$)/i;
+const UNIT_PATTERN = /[\s,]*(?:#|\b(?:apt|apartment|unit|suite|ste|penthouse|ph)\b\.?\s*#?)\s*([a-z0-9]+(?:-[a-z0-9]+)?)(?=[\s,]|$)/i;
 
 /** Splits "1000 Venetian Way Apt 1001, Miami, FL" into the building address and "1001". */
 export function splitUnit(address) {
@@ -144,7 +144,7 @@ export function splitUnit(address) {
   // Requires a digit or a single letter, so "Unit Miami" is not read as a unit.
   const match = text.match(UNIT_PATTERN);
   if (!match || !/\d|^[a-z]$/i.test(match[1])) return { address: text, unit: null };
-  const penthouse = /\bph\b/i.test(match[0]) ? "PH" : "";
+  const penthouse = /\b(?:ph|penthouse)\b/i.test(match[0]) ? "PH" : "";
   return { address: (text.slice(0, match.index) + text.slice(match.index + match[0].length)).trim(), unit: penthouse + match[1].toUpperCase() };
 }
 

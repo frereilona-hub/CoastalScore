@@ -6,7 +6,8 @@ export function addressFromListingUrl(input) {
   for (let i = 0; i < parts.length; i++) {
     const text = parts[i].replace(/[-_+]+/g, " ").trim();
     // Zillow / Realtor: the whole address sits in one segment, ending with "FL 33101".
-    const full = text.match(/^(\d+ .+? FL \d{5})(?: M.*)?$/i);
+    // At least a street and a city after the number: "400 Miami FL" only names a city.
+    const full = text.match(/^(\d+ \S+ .+? FL \d{5})(?: M.*)?$/i);
     if (full) return full[1];
     // Redfin: /FL/City/123-Street-Name-33101/
     if (/^FL$/i.test(parts[i]) && parts[i + 2]) {

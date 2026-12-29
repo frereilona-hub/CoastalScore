@@ -8,6 +8,7 @@ import { createDatabase } from "./database.js";
 import { codeMessage } from "./messages.js";
 import { levelNeeded, levelOf, planFor, trialDays, trialEnd } from "./access.js";
 import { readDecision, readReview } from "./reviews.js";
+import { paymentMode, preparePayments, withPayments } from "./payments.js";
 import { PLANS, isPaying, planPrices, priceOnSale, readEvent, stripe, stopCheckouts, syncCustomer } from "./billing.js";
 
 const MINUTE = 60_000, DAY = 24 * 60 * MINUTE;
@@ -103,9 +104,9 @@ async function freshUser(request, env, db, now) {
 }
 
 /** What the visitor may open, from 0 (nothing) to 3 (everything). Trying needs an account; until sales open, an account opens everything. */
-async function accessOf(request, env, now) {
-  if (!accountsOpen(env)) return { level: 3, guest: false };
-  const user = await freshUser(request, env, await createDatabase(env.DB), now);
+async function accessOf(request, settings, now) {
+  if (!accountsOpen(settings)) return { level: 3, guest: false };
+  const db = await createDatabase(settings.DB), env = await withPayments(settings, db), user = await freshUser(request, env, db, now);
   if (!user) return { level: 0, guest: true };
   return { level: salesOpen(env) ? levelOf(user, { discoveryIsPaid: Boolean(priceOnSale(env, "discovery")), trialUntil: trialEnd(user, env), now }) : 3, guest: false };
 }
@@ -163,7 +164,7 @@ async function checkout(request, env, db, now, origin) {
 async function portal(request, env, db, now, origin) {
   const user = await signedIn(request, db, now);
   if (!user.customer || !env.STRIPE_SECRET_KEY) throw new Refusal(400, "no_subscription");
-  const session = await stripe(env, "POST", "billing_portal/sessions", { customer: user.customer, return_url: origin + "/account.html#subscription" });
+  const session = await stripe(env, "POST", "billing_portal/sessions", { customer: user.customer, configuration: env.STRIPE_PORTAL, return_url: origin + "/account.html#subscription" });
   return json({ url: session.url });
 }
 
@@ -199,6 +200,17 @@ async function newsletter(request, db, now) {
 async function subscribers(request, env, db, now) {
   await ownerOnly(request, env, db, now);
   return json({ total: await db.countUsers(), newsletter: await db.newsletter() });
+}
+
+const paymentState = (env, manual) => ({ key: Boolean(env.STRIPE_SECRET_KEY), mode: paymentMode(env), ready: Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET), open: salesOpen(env), manual });
+
+/** `settings` are the ones written in Cloudflare, without those that this function saves. */
+async function prepare(request, settings, db, now, origin) {
+  await ownerOnly(request, settings, db, now);
+  if (!settings.STRIPE_SECRET_KEY || settings.STRIPE_WEBHOOK_SECRET) throw new Refusal(409, settings.STRIPE_SECRET_KEY ? "set_by_hand" : "no_key");
+  await limit(db, "prepare-payments", 10, 60 * MINUTE, now);
+  await preparePayments(settings, db, origin);
+  return json(paymentState(await withPayments(settings, db), false));
 }
 
 async function saveReview(request, env, db, now) {
@@ -242,14 +254,14 @@ async function webhook(request, env, db, now) {
   return json({ received: true });
 }
 
-export async function handleApi(request, env, now = Date.now()) {
+export async function handleApi(request, settings, now = Date.now()) {
   const { pathname, origin } = new URL(request.url), route = request.method + " " + pathname.slice(5);
   try {
-    if (route === "GET access") return json(await accessOf(request, env, now));
+    if (route === "GET access") return json(await accessOf(request, settings, now));
     if (route === "GET fema") return await fema.fetch(request);
+    const db = settings.DB ? await createDatabase(settings.DB) : null, env = db ? await withPayments(settings, db) : settings;
     if (route === "GET offer") return json({ accounts: accountsOpen(env), sales: salesOpen(env), trialDays: salesOpen(env) ? trialDays(env) : null, plans: salesOpen(env) ? await planPrices(env, now) : {} });
-    if (!env.DB) throw new Refusal(503, "not_ready");
-    const db = await createDatabase(env.DB);
+    if (!db) throw new Refusal(503, "not_ready");
     if (route === "POST stripe-webhook") return await webhook(request, env, db, now);
     if (route === "GET me") return json(view(accountsOpen(env) ? await freshUser(request, env, db, now) : null, env));
     // Another site must not be able to act in the name of a signed-in visitor.
@@ -268,6 +280,8 @@ export async function handleApi(request, env, now = Date.now()) {
       case "POST review-decision": return await decideReview(request, env, db, now);
       case "GET subscribers": return await subscribers(request, env, db, now);
       case "POST refresh": return await refresh(request, env, db, now);
+      case "GET payments": await ownerOnly(request, env, db, now); return json(paymentState(env, Boolean(settings.STRIPE_WEBHOOK_SECRET)));
+      case "POST prepare-payments": return await prepare(request, settings, db, now, origin);
       case "POST checkout": return await checkout(request, env, db, now, origin);
       case "POST portal": return await portal(request, env, db, now, origin);
       case "POST delete-account": return await removeAccount(request, env, db, now);

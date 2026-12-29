@@ -71,6 +71,8 @@ for (const file of [
   "logo-180.png",
   "home-tools.js",
   "reviews.js",
+  "owner-payment.js",
+  "server/payments.js",
   "home-reviews.js",
   "server/reviews.js",
   "server/access.js",

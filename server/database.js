@@ -9,6 +9,7 @@ const TABLES = [
     newsletter INTEGER NOT NULL DEFAULT 0, newsletter_at INTEGER, trial_at INTEGER)`,
   `CREATE TABLE IF NOT EXISTS reviews (id TEXT NOT NULL UNIQUE, user_id TEXT PRIMARY KEY, stars INTEGER NOT NULL, text TEXT NOT NULL, name TEXT NOT NULL,
     role TEXT NOT NULL, status TEXT NOT NULL, reason TEXT, written_at INTEGER NOT NULL)`,
+  "CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS codes (email TEXT PRIMARY KEY, hash TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, expires_at INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL)",
   "CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id)",
@@ -25,6 +26,8 @@ export async function createDatabase(d1) {
   const ask = (sql, ...values) => d1.prepare(sql).bind(...values);
   return {
     reviews: reviewStore(ask),
+    setting: async (name) => (await ask("SELECT value FROM settings WHERE name = ?1", name).first())?.value ?? null,
+    saveSetting: (name, value) => ask("INSERT OR REPLACE INTO settings (name, value) VALUES (?1, ?2)", name, value).run(),
     async countTry(key, now, period) {
       const row = await ask(`INSERT INTO tries (key, count, ends_at) VALUES (?1, 1, ?3) ON CONFLICT (key) DO UPDATE SET
         count = CASE WHEN ends_at <= ?2 THEN 1 ELSE count + 1 END, ends_at = CASE WHEN ends_at <= ?2 THEN ?3 ELSE ends_at END RETURNING count`, key, now, now + period).first();

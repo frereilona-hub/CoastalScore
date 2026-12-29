@@ -25,15 +25,18 @@ Dès que `ACCOUNTS_OPEN` vaut `yes`, il faut un compte pour essayer les outils :
 
 ## 3. Paiement, d'abord en mode test
 
-1. Dans Stripe (mode test), créez trois produits avec un prix par mois ou par an.
-2. Activez le portail client : changer de carte, voir les factures, arrêter l'abonnement et passer d'un abonnement à l'autre.
-3. Créez un webhook vers `https://votre-domaine.com/api/stripe-webhook`, version d'API `2025-06-30.basil`, avec : `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`.
-4. Ajoutez au Worker :
-   - secrets : `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`
-   - variables : `STRIPE_PRICE_DISCOVERY`, `STRIPE_PRICE_INVESTOR`, `STRIPE_PRICE_AGENT` (elles commencent par `price_`)
-   - `SALES_OPEN` : `yes`
-5. Faites un essai complet : payer, voir l'abonnement, l'arrêter, supprimer le compte.
-6. Avant de passer aux vraies clés, supprimez les comptes d'essai : les clients du mode test n'existent pas en mode réel.
+1. Créez un compte sur https://stripe.com et restez en mode test.
+2. Copiez la clé secrète de test (elle commence par `sk_test_`) et collez-la **seulement dans Cloudflare** : le Worker → **Settings → Variables and Secrets**, nom `STRIPE_SECRET_KEY`, type **Secret**.
+3. Sur le site, connectez-vous avec l'e-mail `OWNER_EMAIL`, puis « Mon compte » → « Paiement en ligne » → **Préparer le paiement**. Le bouton crée dans Stripe les trois abonnements, leurs prix, la page client (carte, factures, changement, arrêt) et les messages envoyés au site.
+4. Dans Cloudflare, ajoutez la variable `SALES_OPEN` : `yes`.
+5. Faites un essai complet avec la carte de test `4242 4242 4242 4242` : payer, voir l'abonnement, l'arrêter, supprimer le compte.
+6. Pour les vrais paiements : supprimez les comptes d'essai, remplacez la clé par la vraie (`sk_live_`), puis cliquez de nouveau sur **Préparer le paiement**. Tant que la clé de test est en place, n'importe qui peut s'abonner avec la carte de test : ne faites pas connaître le site avant.
+
+Si l'adresse du site change, cliquez encore sur le bouton.
+
+**Changer un prix :** modifiez-le dans `server/billing.js` et dans `offer.js`, puis cliquez sur « Mettre à jour les prix dans Stripe ». Les abonnés gardent leur ancien prix.
+
+**Réglage à la main (au lieu du bouton) :** secret `STRIPE_WEBHOOK_SECRET` et variables `STRIPE_PRICE_DISCOVERY`, `STRIPE_PRICE_INVESTOR`, `STRIPE_PRICE_AGENT`. Le bouton disparaît alors.
 
 ## Ce que chaque abonnement ouvre
 
@@ -46,8 +49,7 @@ Dès que `ACCOUNTS_OPEN` vaut `yes`, il faut un compte pour essayer les outils :
 - La règle est dans `server/access.js`. Le serveur refuse les fichiers des outils fermés. Le simulateur de l'accueil et les fiches rapides FEMA sont seulement cachés, car ils font partie de la page d'accueil.
 - Rien n'est bloqué tant que `ACCOUNTS_OPEN` ne vaut pas `yes`.
 - Une fois les ventes ouvertes, chaque compte a 7 jours d'essai avec tous les outils. `TRIAL_DAYS` change cette durée (`0` : pas d'essai).
-- Pour laisser Découverte gratuit pour tous les comptes, ne créez pas `STRIPE_PRICE_DISCOVERY`.
-- Pour changer un prix, mettez le nouveau devant l'ancien, séparés par une virgule : `price_nouveau,price_ancien`. Les abonnés à l'ancien prix gardent leur accès.
+- Pour laisser Découverte gratuit pour tous les comptes, il faut le réglage à la main, sans `STRIPE_PRICE_DISCOVERY`.
 
 ## Avant la vraie ouverture
 

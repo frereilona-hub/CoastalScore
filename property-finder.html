@@ -86,7 +86,8 @@ button.addEventListener("click", async () => {
  const observer=new MutationObserver(rs=>{observer.disconnect();rs.forEach(r=>{r.addedNodes.forEach(n=>{if(n.nodeType===Node.TEXT_NODE)translate(n);else if(n.nodeType===Node.ELEMENT_NODE)walk(n);});if(r.type==="characterData")translate(r.target);});observer.observe(document.body,{subtree:true,childList:true,characterData:true});});
  observer.observe(document.body,{subtree:true,childList:true,characterData:true});
  document.getElementById("langFR").addEventListener("click",()=>apply("fr"));document.getElementById("langEN").addEventListener("click",()=>apply("en"));
- try{if(localStorage.getItem("coastalscore-finder-language")==="en")apply("en")}catch(e){}
+ let chosen=null;try{chosen=localStorage.getItem("coastalscore-finder-language")}catch(e){}
+ if(chosen?chosen==="en":!navigator.language.toLowerCase().startsWith("fr"))apply("en");
  document.getElementById("langFR").addEventListener("click",()=>{try{["coastalscore-language","coastalscore-finder-language","coastalscore-v2-language"].forEach(k=>localStorage.setItem(k,"fr"))}catch(e){}});
  document.getElementById("langEN").addEventListener("click",()=>{try{["coastalscore-language","coastalscore-finder-language","coastalscore-v2-language"].forEach(k=>localStorage.setItem(k,"en"))}catch(e){}});
 })();

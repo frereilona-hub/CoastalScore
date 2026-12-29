@@ -56,3 +56,14 @@ test("the video exists in both languages, with captions and an image, small enou
     assert.equal(read(`videos/coastalscore-${language}.vtt`).split(" --> ").length, 9);
   }
 });
+
+test("a first visit is in French for a French browser and in English for everyone else", async () => {
+  const source = read("page-language.js");
+  const start = async (language, chosen) => {
+    globalThis.localStorage = { getItem: () => chosen };
+    Object.defineProperty(globalThis, "navigator", { value: { language }, configurable: true });
+    return (await import("data:text/javascript," + encodeURIComponent(source + `//${language}${chosen}`))).startsInEnglish();
+  };
+  assert.deepEqual([await start("en-US", null), await start("es-US", null), await start("fr-CA", null), await start("en-US", "fr"), await start("fr-FR", "en")], [true, true, false, false, true]);
+  delete globalThis.localStorage;
+});

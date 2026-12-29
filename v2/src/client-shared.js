@@ -59,7 +59,7 @@ export async function shrink(file, width, height, type) {
  */
 export function createClientTools({ texts, date, ready, onRender, beforePrint }) {
   const all = { ...COMMON_TEXTS, ...texts };
-  let lang = read("coastalscore-language") || (navigator.language.startsWith("en") ? "en" : "fr");
+  let lang = read("coastalscore-language") || (navigator.language.toLowerCase().startsWith("fr") ? "fr" : "en");
   let fileMessage = "";
   const text = (name) => all[name][lang === "fr" ? 0 : 1];
 

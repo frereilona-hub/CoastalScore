@@ -1,8 +1,13 @@
 // Language of the simple pages: French in the page, English in data-en and data-en-label.
 const KEYS = ["coastalscore-language", "coastalscore-finder-language", "coastalscore-v2-language"];
 const byId = (id) => document.getElementById(id);
-let english = false;
-try { english = localStorage.getItem(KEYS[0]) === "en"; } catch { /* storage is blocked: French is shown */ }
+/** First visit: French for a browser in French, English for everyone else, because the site is about Florida. */
+export function startsInEnglish() {
+  let chosen = null;
+  try { chosen = localStorage.getItem(KEYS[0]); } catch { /* storage is blocked: the browser decides */ }
+  return chosen ? chosen === "en" : !navigator.language.toLowerCase().startsWith("fr");
+}
+let english = startsInEnglish();
 export const t = (french, inEnglish) => english ? inEnglish : french;
 
 export function startLanguage(render = () => {}) {

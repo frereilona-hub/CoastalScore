@@ -57,7 +57,7 @@ export default {
       try {
         const upstream = await fetch(endpoint + "?" + params.toString(), {
           headers: { "Accept": "application/json", "User-Agent": "CoastalScore/1.0 (FEMA NFHL screening)" },
-          signal: AbortSignal.timeout(2000)
+          signal: AbortSignal.timeout(endpoint === FEMA_QUERIES[0] ? 4000 : 2000)
         });
         if (!upstream.ok) {
           upstreamErrors.push(new URL(endpoint).pathname + " returned HTTP " + upstream.status);
@@ -138,7 +138,7 @@ export default {
       const districtUrl = "https://geoweb.sfwmd.gov/agsext2/rest/services/EmergencyManagement/FEMA_FloodZones/FeatureServer/1/query";
       const districtResponse = await fetch(districtUrl + "?" + params.toString(), {
         headers: { "Accept": "application/json" },
-        signal: AbortSignal.timeout(6000)
+        signal: AbortSignal.timeout(5000)
       });
       if (!districtResponse.ok) throw new Error("HTTP " + districtResponse.status);
       const districtData = await districtResponse.json();

@@ -16,6 +16,8 @@ import { mapBackgrounds, hasSharpPhotos } from "./domain/satellite.js";
 import { refinePalmBeachLocation, addPalmBeachRooms } from "./domain/palm-beach.js";
 import { buildSavedAnalysis, propertyKey, readSavedAnalyses, saveAnalysis } from "./domain/saved-property.js";
 import { buildClimateDashboard } from "./domain/climate-dashboard.js";
+import { calculateOverallScore } from "./domain/overall-score.js";
+import { loadNearbySchools } from "./domain/schools.js";
 import { AGENT, INVESTOR, loadAccess, lock, lockNotice } from "../../access.js";
 
 // Tools of a plan are loaded only when it opens them: the server refuses these files otherwise.
@@ -103,7 +105,33 @@ function currentFinancialInputs() {
   };
 }
 
+function renderOverall() {
+  const records = climateEvidenceRecords;
+  const climate = buildClimateDashboard(records);
+  const financial = byId("financialRiskScore");
+  const flood = records.find((item) => item?.metric === "fema_nfhl_point_lookup");
+  const copy = flood?.status === "estimated"; // the county or ArcGIS copy of the FEMA map
+  const result = calculateOverallScore({
+    floodRisk: assessFloodScreening(copy ? { ...flood, status: "verified" } : flood).score,
+    annualLossPer100k: climate.annualLossPer100k,
+    seaLevel: records.find((item) => item?.metric === "coastal_elevation_sea_level")?.value?.seaLevel,
+    financialRisk: financial.closest(".figure").hidden || !/^\d+$/.test(financial.textContent) ? null : Number(financial.textContent)
+  });
+  byId("overallScore").textContent = result.score === null ? "—" : String(result.score);
+  byId("overallLabel").textContent = !records.length ? "Confirm a property to get its score" : result.label;
+  if (result.score === null) return setText(byId("overallDetail"), "Out of 100, higher is better. Our own method, not an official rating.");
+  const names = { flood: "Flood zone", storm: "Storm damage", sea: "Sea level", finance: "Returns" };
+  setText(byId("overallDetail"), Object.entries(names).flatMap(([key, name]) =>
+    result.points[key] === null ? [name, ": ", "not counted", ". "] : [name, ": " + result.points[key] + ". "])
+    .concat(copy ? "Flood zone read from a copy of the FEMA map: check the official map." : []));
+}
+
 function refreshFinancials() {
+  showFinancials();
+  renderOverall();
+}
+
+function showFinancials() {
   const scenario = calculateOperatingScenario(currentFinancialInputs());
   if (!scenario.ok) {
     byId("gross").textContent = "Not assessed";
@@ -611,6 +639,8 @@ async function createPropertyDraft() {
   renderClimateDashboard([]);
   refreshSummary();
   renderNeighborhood({ status: "unavailable", reason: "Confirm the property pin to load Census neighborhood estimates." });
+  renderSchools(null);
+  renderOverall();
 
   try {
     const parts = splitUnit(address);
@@ -705,6 +735,24 @@ function renderNeighborhood(snapshot) {
   host.append(note);
 }
 
+
+function renderSchools(result) {
+  const list = byId("schoolList");
+  list.replaceChildren();
+  byId("schoolsState").textContent = !result ? "Confirm a property pin to list the public schools within 2 miles."
+    : result.status !== "found" ? "The school list could not be loaded. Confirm the location again."
+    : result.schools.length ? "Public schools within 2 miles, closest first." : "No public school found within 2 miles.";
+  for (const school of result?.schools || []) {
+    const item = document.createElement("article");
+    item.className = "evidence-item";
+    const name = document.createElement("strong");
+    name.textContent = school.name;
+    const detail = document.createElement("small");
+    detail.textContent = school.miles.toFixed(1) + " mi · " + school.address;
+    item.append(name, detail);
+    list.append(item);
+  }
+}
 
 function renderClimateDashboard(records = []) {
   byId("climateStart").classList.toggle("hidden", records.length > 0);
@@ -826,6 +874,7 @@ function refreshSummary() {
 
 function showEvidence(evidence) {
   climateEvidenceRecords = evidence;
+  renderOverall();
   renderEvidence(evidence);
   refreshSummary();
   const coverage = usableCount(evidence) + " / " + evidence.length;
@@ -855,6 +904,8 @@ async function confirmPropertyLocation() {
   const coordinates = { ...selectedCoordinates };
   try {
     const coastalLookup = loadCoastalEvidence(coordinates, { fetchImpl: fetchWithRetry });
+    renderSchools(null);
+    loadNearbySchools(coordinates, fetchWithRetry).then((found) => { if (lookup === lookupNumber) renderSchools(found); });
     const [result, neighborhood, record, hazardIndex] = await Promise.all([assessConfirmedPropertyLocation({
       preparedLocation: confirmedLocation,
       confirmed: true,
@@ -885,10 +936,11 @@ async function confirmPropertyLocation() {
     restoreSavedInputs();
     renderNeighborhood(neighborhoodSnapshot);
     showEvidence(evidence);
-    const floodScreen = assessFloodScreening(flood);
+    const floodScreen = assessFloodScreening(flood?.status === "estimated" ? { ...flood, status: "verified" } : flood);
     byId("floodScreenScore").textContent = floodScreen.score === null ? "—" : String(floodScreen.score);
     byId("floodScreenLabel").textContent = floodScreen.label;
-    byId("floodScreenDetail").textContent = floodScreen.explanation;
+    setText(byId("floodScreenDetail"), flood?.status === "estimated" && floodScreen.score !== null
+      ? [floodScreen.explanation, " ", "Flood zone read from a copy of the FEMA map: check the official map."] : floodScreen.explanation);
     byId("floodFigure").dataset.level = floodScreen.score >= 70 ? "high" : "";
     document.body.classList.add("located");
     byId(window.matchMedia("(max-width:900px)").matches ? "keyFigures" : "locationPanel").scrollIntoView({ block: "start" });
@@ -1064,6 +1116,7 @@ function renderReport(){
  const rows=[
   ["Property",address],...publicRecordRows(propertyRecord),["Property type",p.profileType||"Not supplied"],["Bedrooms / bathrooms",(p.profileBeds||"—")+" / "+(p.profileBaths||"—")],
   ["Living area",p.profileArea?p.profileArea+" sq ft":"Not supplied"],["Year built",p.profileYear||"Not supplied"],
+  ["CoastalScore",byId("overallScore").textContent==="—"?"Not assessed":[byId("overallScore").textContent+" / 100 · ",byId("overallLabel").textContent]],
   ["FEMA flood evidence",climate.flood.detail],
   ["Current NWS alerts",climate.alerts.detail],
   ["Expected storm damage (FEMA)",climate.annualLossPer100k===null?"Not assessed":[money(climate.annualLossPer100k)+" ","per year, per $100,000 of building"]],

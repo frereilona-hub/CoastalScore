@@ -209,7 +209,7 @@ function showPhotoNote() {
 
 function initializeMap() {
   if (!window.L || map) return;
-  map = window.L.map("propertyMap", { scrollWheelZoom: true }).setView([25.7617, -80.1918], 11);
+  map = window.L.map("propertyMap", { scrollWheelZoom: false }).setView([25.7617, -80.1918], 11);
   backgrounds = mapBackgrounds(window.L);
   backgrounds[satellite ? "photos" : "plan"].addTo(map);
   map.on("moveend", showPhotoNote);
@@ -707,6 +707,7 @@ function renderNeighborhood(snapshot) {
 
 
 function renderClimateDashboard(records = []) {
+  byId("climateStart").classList.toggle("hidden", records.length > 0);
   const dashboard = buildClimateDashboard(records);
   const items = [
     ["flood", "Flood"], ["alerts", "Alerts"], ["wind", "Wind"],
@@ -1088,6 +1089,15 @@ byId("address").addEventListener("keydown", (event) => {
   if (event.key === "Enter" && !byId("analyze").disabled) createPropertyDraft();
 });
 byId("confirmLocation").addEventListener("click", confirmPropertyLocation);
+// From the Climate tab: take the visitor to the step that is still missing.
+byId("climateStartButton").addEventListener("click", () => {
+  byId("tab-property").click();
+  if (preparedLocation && selectedCoordinates) byId("locationPanel").scrollIntoView({ block: "start" });
+  else {
+    byId("propertySearch").scrollIntoView({ block: "center" });
+    byId("address").focus();
+  }
+});
 byId("unitSelect").addEventListener("change", chooseUnit);
 byId("cancelLocation").addEventListener("click", cancelLocation);
 byId("saveScenario").addEventListener("click", saveFinancialScenario);

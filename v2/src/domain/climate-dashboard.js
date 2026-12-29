@@ -74,6 +74,6 @@ export function buildClimateDashboard(records = []) {
       ? { status: "estimated", detail: coastalParts }
       : { status: stateOf(coast), detail: reasonOf(coast, "Confirm the property pin to load elevation and sea-level data.") },
     annualLossPer100k,
-    explanation: "Evidence availability is not hazard severity. No composite Climate Risk Score is calculated."
+    explanation: "Evidence availability is not hazard severity. A missing result is not a low-risk result."
   };
 }

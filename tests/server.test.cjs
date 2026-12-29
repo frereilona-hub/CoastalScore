@@ -333,3 +333,76 @@ test("sends a video in parts, as Safari asks", async () => {
   assert.deepEqual(await ask("bytes=-3"), [206, "bytes 7-9/10", "789"]);
   assert.deepEqual(await ask("bytes=10-"), [416, "bytes */10", ""]);
 });
+
+/** The parts of Stripe used to prepare payments. */
+function shop(t) {
+  const calls = [], prices = [], hooks = [], customers = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    const { pathname, searchParams } = new URL(url), route = options.method + " " + pathname.slice(4), body = new URLSearchParams(options.body || "");
+    calls.push({ route, body });
+    const reply = (data, status = 200) => new Response(JSON.stringify(data), { status });
+    if (route === "GET prices") return reply({ data: prices.filter((price) => price.lookup_key === searchParams.get("lookup_keys[0]")) });
+    if (route === "POST products") return reply({ id: "prod_" + body.get("metadata[plan]") });
+    if (route === "POST prices") {
+      for (const price of prices) if (price.lookup_key === body.get("lookup_key")) price.lookup_key = null;
+      prices.push({ id: "price_" + (prices.length + 1), product: body.get("product"), active: true, unit_amount: Number(body.get("unit_amount")), currency: body.get("currency"), recurring: { interval: body.get("recurring[interval]"), interval_count: 1 }, lookup_key: body.get("lookup_key") });
+      return reply(prices.at(-1));
+    }
+    if (route.startsWith("GET prices/")) return reply(prices.find(({ id }) => route.endsWith("/" + id)));
+    if (route.startsWith("POST billing_portal/configurations")) return reply({ id: "bpc_1" });
+    if (route === "POST webhook_endpoints") { hooks.push({ id: "we_" + (hooks.length + 1), url: body.get("url"), status: "enabled" }); return reply({ ...hooks.at(-1), secret: "whsec_made" }); }
+    if (route.startsWith("GET webhook_endpoints/")) { const hook = hooks.find(({ id }) => route.endsWith(id)); return hook ? reply(hook) : reply({ error: { type: "invalid_request_error" } }, 404); }
+    if (route === "POST customers") { customers.push(1); return reply({ id: "cus_1" }); }
+    if (route === "GET subscriptions" || route === "GET checkout/sessions") return reply({ data: [] });
+    if (route === "POST checkout/sessions") return reply({ url: "https://checkout.stripe.test/1" });
+    if (route === "POST billing_portal/sessions") return reply({ url: "https://billing.stripe.test/1" });
+    return reply({ error: { type: "unknown " + route } }, 400);
+  });
+  return { calls, prices, hooks, count: (route) => calls.filter((call) => call.route === route).length };
+}
+const BARE = { OWNER_EMAIL: "patron@exemple.com", STRIPE_SECRET_KEY: "sk_test_owner", STRIPE_WEBHOOK_SECRET: undefined, STRIPE_PRICE_DISCOVERY: undefined, STRIPE_PRICE_INVESTOR: undefined, STRIPE_PRICE_AGENT: undefined };
+const bare = (more) => { const site = setup({ ...BARE, ...more }); for (const key of Object.keys(site.env)) if (site.env[key] === undefined) delete site.env[key]; return site; };
+
+test("one button prepares Stripe, then a client can pay the price shown on the home page", async (t) => {
+  const site = bare(), stripe = shop(t);
+  assert.equal((await site.ask("offer")).sales, false);
+  await site.signIn("client@exemple.com");
+  assert.equal((await site.ask("payments")).error, "owner_only");
+  assert.equal((await site.ask("prepare-payments", {})).error, "owner_only");
+  const client = site.jar();
+  await site.signIn("patron@exemple.com");
+  assert.deepEqual({ ...await site.ask("payments"), status: 0, cookie: 0 }, { status: 0, cookie: 0, key: true, mode: "test", ready: false, open: false, manual: false });
+  const done = await site.ask("prepare-payments", {});
+  assert.deepEqual([done.ready, done.open, JSON.stringify(done).includes("whsec")], [true, true, false]);
+  const window = {};
+  new Function("window", "document", "location", "Intl", "MutationObserver", require("node:fs").readFileSync(path.join(__dirname, "../offer.js"), "utf8").split("(() =>")[0])(window);
+  const { plans } = await site.ask("offer");
+  assert.deepEqual(Object.fromEntries(Object.entries(plans).map(([plan, { amount, currency, interval }]) => [plan, [amount, currency, interval]])),
+    Object.fromEntries(Object.entries(window.COASTAL_OFFER.plans).map(([plan, amount]) => [plan, [amount, window.COASTAL_OFFER.currency, "month"]])));
+  assert.equal(stripe.hooks[0].url, SITE + "/api/stripe-webhook");
+  await site.ask("prepare-payments", {});
+  assert.deepEqual([stripe.prices.length, stripe.hooks.length], [3, 1], "a second click makes no doubles");
+  site.use(client);
+  assert.equal((await site.ask("checkout", { plan: "agent", accepted: true })).url, "https://checkout.stripe.test/1");
+  assert.equal(stripe.calls.at(-1).body.get("line_items[0][price]"), stripe.prices.find(({ product }) => product === "prod_agent").id);
+  await site.ask("portal", {});
+  assert.equal(stripe.calls.at(-1).body.get("configuration"), "bpc_1");
+  const raw = JSON.stringify({ type: "customer.subscription.updated", data: { object: { customer: "cus_1" } } }), time = NOW / 1000;
+  const headers = { "Stripe-Signature": `t=${time},v1=${createHmac("sha256", "whsec_made").update(time + "." + raw).digest("hex")}` };
+  assert.equal((await site.ask("stripe-webhook", undefined, { raw, headers })).received, true);
+});
+
+test("a new price keeps the people who pay the old one, and test settings never serve real payments", async (t) => {
+  const site = bare(), stripe = shop(t);
+  stripe.prices.push({ id: "price_old", product: "prod_agent", active: true, unit_amount: 5000, currency: "usd", recurring: { interval: "month", interval_count: 1 }, lookup_key: "coastalscore_agent" });
+  await site.signIn("patron@exemple.com");
+  await site.ask("prepare-payments", {});
+  const { value } = site.sqlite.prepare("SELECT value FROM settings").get();
+  assert.match(JSON.parse(value).env.STRIPE_PRICE_AGENT, /^price_\d,price_old$/);
+  assert.equal(stripe.count("POST products"), 2);
+  site.env.STRIPE_SECRET_KEY = "sk_live_owner";
+  const real = await site.ask("payments");
+  assert.deepEqual([real.mode, real.ready, real.open], ["live", false, false]);
+  site.env.STRIPE_WEBHOOK_SECRET = "whsec_hand";
+  assert.equal((await site.ask("prepare-payments", {})).error, "set_by_hand");
+});

@@ -2,7 +2,7 @@
 // A null price shows "Price to come"; an empty company field shows "To be completed before sales open".
 window.COASTAL_OFFER = {
   currency: "USD",
-  plans: { discovery: null, investor: null, agent: null }, // price per month, for example 29
+  plans: { discovery: 19, investor: 39, agent: 79 }, // price per month; also in server/billing.js
   company: { name: "", form: "", address: "", registration: "", manager: "", email: "", phone: "", law: "" }
 };
 (() => {
@@ -14,7 +14,7 @@ window.COASTAL_OFFER = {
       const { amount: price, money, interval } = live[node.dataset.price] || { amount: plans[node.dataset.price], money: currency, interval: "month" };
       const period = interval === "year" ? (english ? " / year" : " / an") : english ? " / month" : " / mois";
       node.textContent = typeof price === "number"
-        ? new Intl.NumberFormat(english ? "en-US" : "fr-FR", { style: "currency", currency: money, minimumFractionDigits: price % 1 ? 2 : 0 }).format(price) + period
+        ? new Intl.NumberFormat(english ? "en-US" : "fr-FR", { style: "currency", currency: money, currencyDisplay: "narrowSymbol", minimumFractionDigits: price % 1 ? 2 : 0 }).format(price) + period
         : english ? "Price to come" : "Prix à venir";
     }
     for (const node of document.querySelectorAll("[data-company]")) {

@@ -1,6 +1,9 @@
 // Stripe keeps the cards, invoices and payments. This file only asks it questions.
 export const PLANS = ["discovery", "investor", "agent"];
-const VERSION = "2025-06-30.basil"; // fixed, so that a change at Stripe cannot surprise the site
+/** Price per month; the same amounts are shown by offer.js. */
+export const AMOUNTS = { discovery: 19, investor: 39, agent: 79 };
+export const CURRENCY = "USD";
+export const VERSION = "2025-06-30.basil"; // fixed, so that a change at Stripe cannot surprise the site
 const SIGNATURE_LIFE = 300_000;
 const PRICE_LIFE = 300_000;
 
@@ -56,6 +59,7 @@ export async function stopCheckouts(env, customer) {
 }
 
 let prices = null;
+export const forgetPrices = () => { prices = null; };
 /** The amounts shown are the ones that Stripe will charge. */
 export async function planPrices(env, now) {
   if (prices && prices.key === env.STRIPE_SECRET_KEY && now - prices.at < PRICE_LIFE) return prices.plans;

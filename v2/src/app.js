@@ -1089,6 +1089,24 @@ byId("address").addEventListener("keydown", (event) => {
   if (event.key === "Enter" && !byId("analyze").disabled) createPropertyDraft();
 });
 byId("confirmLocation").addEventListener("click", confirmPropertyLocation);
+// The presentation video of the home page, in the language of the page.
+byId("watchVideo").addEventListener("click", () => {
+  const video = byId("videoDialog").querySelector("video");
+  const lang = document.documentElement.lang === "fr" ? "fr" : "en";
+  const file = "../videos/coastalscore-" + lang;
+  if (video.getAttribute("src") !== file + ".mp4") {
+    video.poster = file + ".webp";
+    video.src = file + ".mp4";
+    const track = video.querySelector("track");
+    track.src = file + ".vtt";
+    track.srclang = lang;
+    track.label = lang === "fr" ? "Français" : "English";
+  }
+  byId("videoDialog").showModal();
+  video.play().catch(() => { /* the play button stays available */ });
+});
+byId("closeVideo").addEventListener("click", () => byId("videoDialog").close());
+byId("videoDialog").addEventListener("close", () => byId("videoDialog").querySelector("video").pause());
 // From the Climate tab: take the visitor to the step that is still missing.
 byId("climateStartButton").addEventListener("click", () => {
   byId("tab-property").click();

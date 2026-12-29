@@ -25,7 +25,7 @@ function corsHeaders(origin) {
 function json(data, status, origin) {
   return new Response(JSON.stringify(data), {
     status: status || 200,
-    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=300", ...corsHeaders(origin) }
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": (status || 200) === 200 ? "public, max-age=300" : "no-store", ...corsHeaders(origin) }
   });
 }
 export default {

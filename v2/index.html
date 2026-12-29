@@ -112,6 +112,7 @@ footer summary{color:#fff}footer .three{margin-bottom:18px}footer .mini strong{f
 
 @media(max-width:900px){.overview,.two{grid-template-columns:minmax(0,1fr)}.hazard,.hazard:nth-child(n+4){grid-column:span 3}.hazard:last-child{grid-column:1/-1}}
 .brand img{flex:none}@media(max-width:600px){.brand{gap:6px;font-size:19px}.brand img{width:28px;height:28px}.account-link{padding:6px 10px}.account-link span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.search{flex-direction:column}.search input{flex:none}#propertyMap{height:320px}.hazard,.hazard:nth-child(n+4){grid-column:1/-1}.formgrid{gap:12px}.value{font-size:34px}.hero .switch.mode{display:flex}.switch.mode button{flex:1}.tabs button{padding:0 13px}.tabs button:first-child{margin-left:-13px}}
+#videoDialog{width:min(920px,94vw);padding:12px;border:0;border-radius:16px}#videoDialog::backdrop{background:#041c2bcc}#videoDialog video{display:block;width:100%;aspect-ratio:16/9;margin-bottom:10px;border-radius:10px;background:#0b3148}
 @media print{.hero,.overview,.tabs,.panel:not(#panel-report),footer,#printReport,#comparisonPanel{display:none!important}#panel-report{display:block!important}@page{margin:12mm}body{font-size:12px;line-height:1.35}.panels{padding:0}#panel-report>.sub{display:none}#panel-report .evidence-item{break-inside:avoid;padding:4px 0}#reportSummary strong,#reportSummary small,#reportSummary .sub{font-size:12px}.print-brand{display:block!important}}
 </style>
 </head>
@@ -129,7 +130,8 @@ footer summary{color:#fff}footer .three{margin-bottom:18px}footer .mini strong{f
 <h1 id="workspaceTitle">Understand a property before you invest.</h1>
 <p class="lead" id="workspaceDescription">Check its location, explore climate evidence and estimate rental returns — all in one place.</p>
 <div class="switch mode" role="group" aria-label="Choose a workspace"><button type="button" class="active" id="investorMode" aria-pressed="true">I invest</button><button type="button" id="agentMode" aria-pressed="false">I am an agent</button></div>
-<div class="search" id="propertySearch"><input id="address" aria-label="Property address" placeholder="Florida address or listing link"><button class="btn" id="analyze">Analyze this property</button></div>
+<div class="search" id="propertySearch"><input id="address" aria-label="Property address" placeholder="Florida address or listing link"><button class="btn" id="analyze">Analyze this property</button><button class="btn secondary" type="button" id="watchVideo">Watch the video</button></div>
+<dialog id="videoDialog" aria-label="CoastalScore video"><video controls playsinline preload="none"><track kind="captions"></video><button class="btn" type="button" id="closeVideo">Close</button></dialog>
 <p id="addressStatus" aria-live="polite">No property selected. Enter an address to start a property analysis.</p>
 </div></header>
 <main>

@@ -131,31 +131,31 @@ export default {
         upstreamErrors.push("Miami-Dade County GIS fallback: " + (countyError && countyError.message ? countyError.message : "request failed"));
       }
     }
-    // Outside Miami-Dade, or if the county is silent: the FEMA map published by the
-    // South Florida Water Management District. It only covers part of Florida, so an
-    // empty answer here proves nothing and is reported as a failure.
+    // Outside Miami-Dade, or if the county is silent: the national copy of the
+    // FEMA map hosted on ArcGIS. It is a reduced set, so an empty answer here proves
+    // nothing and is reported as a failure.
     try {
-      const districtUrl = "https://geoweb.sfwmd.gov/agsext2/rest/services/EmergencyManagement/FEMA_FloodZones/FeatureServer/1/query";
-      const districtResponse = await fetch(districtUrl + "?" + params.toString(), {
+      const copyUrl = "https://services.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/USA_Flood_Hazard_Reduced_Set_gdb/FeatureServer/0/query";
+      const copyResponse = await fetch(copyUrl + "?" + params.toString(), {
         headers: { "Accept": "application/json" },
         signal: AbortSignal.timeout(5000)
       });
-      if (!districtResponse.ok) throw new Error("HTTP " + districtResponse.status);
-      const districtData = await districtResponse.json();
-      if (districtData.error) throw new Error(districtData.error.message || "query failed");
-      if (!Array.isArray(districtData.features) || !districtData.features.length) throw new Error("no mapped zone at this point");
+      if (!copyResponse.ok) throw new Error("HTTP " + copyResponse.status);
+      const copyData = await copyResponse.json();
+      if (copyData.error) throw new Error(copyData.error.message || "query failed");
+      if (!Array.isArray(copyData.features) || !copyData.features.length) throw new Error("no mapped zone at this point");
       return json({
-        source: "South Florida Water Management District — FEMA flood-zone layer",
-        sourceNote: "District-hosted FEMA flood-zone data; verify the current designation with FEMA.",
-        layer: 1,
+        source: "ArcGIS Living Atlas — copy of the FEMA flood-zone map",
+        sourceNote: "ArcGIS-hosted copy of FEMA flood-zone data; verify the current designation with FEMA.",
+        layer: 0,
         queriedAt: new Date().toISOString(),
         coordinates: { lat, lon },
-        features: districtData.features,
-        exceededTransferLimit: Boolean(districtData.exceededTransferLimit),
+        features: copyData.features,
+        exceededTransferLimit: Boolean(copyData.exceededTransferLimit),
         fallback: true
       }, 200, origin);
-    } catch (districtError) {
-      upstreamErrors.push("Water Management District fallback: " + (districtError && districtError.message ? districtError.message : "request failed"));
+    } catch (copyError) {
+      upstreamErrors.push("ArcGIS copy fallback: " + (copyError && copyError.message ? copyError.message : "request failed"));
     }
     return json({ error: "FEMA NFHL endpoints failed: " + upstreamErrors.join(" | ") }, 502, origin);
   }

@@ -11,7 +11,7 @@ import { createEvidenceRecord, EvidenceStatus } from "./quality.js";
 const FEMA_SOURCE = "FEMA National Flood Hazard Layer";
 const COUNTY_SOURCE = "Miami-Dade County GIS — FEMA-derived flood-zone layer";
 
-const DISTRICT_SOURCE = "South Florida Water Management District — FEMA flood-zone layer";
+const COPY_SOURCE = "ArcGIS Living Atlas — copy of the FEMA flood-zone map";
 
 export function buildFemaLookupUrl(workerBaseUrl, latitude, longitude) {
   const base = String(workerBaseUrl || "").trim();
@@ -62,7 +62,7 @@ export function normalizeFemaResponse(payload, requestedCoordinates = {}) {
 
   const source = payload.source === FEMA_SOURCE ? FEMA_SOURCE
     : payload.source === COUNTY_SOURCE ? COUNTY_SOURCE
-    : payload.source === DISTRICT_SOURCE ? DISTRICT_SOURCE : null;
+    : payload.source === COPY_SOURCE ? COPY_SOURCE : null;
 
   if (!source || !payload.queriedAt || !Array.isArray(payload.features)) {
     return createEvidenceRecord({
@@ -90,7 +90,7 @@ export function normalizeFemaResponse(payload, requestedCoordinates = {}) {
     source,
     sourceUrl: isOfficialFema
       ? "https://hazards.fema.gov/femaportal/"
-      : source === DISTRICT_SOURCE ? "https://geoweb.sfwmd.gov/" : "https://gisweb.miamidade.gov/",
+      : source === COPY_SOURCE ? "https://livingatlas.arcgis.com/" : "https://gisweb.miamidade.gov/",
     observedAt: payload.queriedAt,
     collectedAt: new Date().toISOString(),
     geography: {
@@ -101,7 +101,7 @@ export function normalizeFemaResponse(payload, requestedCoordinates = {}) {
     method: "Point intersection against the source flood-zone layer",
     limitations: [
       ...limitations,
-      ...(payload.fallback ? ["Public agency copy of the FEMA map; not a direct FEMA NFHL response."] : []),
+      ...(payload.fallback ? ["Copy of the FEMA map; not a direct FEMA NFHL response."] : []),
       ...(payload.exceededTransferLimit ? ["Source reported a transfer limit; results may be incomplete."] : []),
       ...(!attributes ? ["No mapped feature intersected this point; this does not mean the property has no flood risk."] : [])
     ]

@@ -4,6 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="CoastalScore V2 — property, climate and financial intelligence for Florida real estate.">
 <title>CoastalScore V2 — Property Intelligence</title>
+<link rel="icon" href="../logo.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../logo-180.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <style>
 :root{color-scheme:light;--sea:#0b3148;--ink:#12293b;--muted:#54697a;--line:#d9e2e8;--soft:#f1f5f7;--teal:#067a73;--foam:#d9f1ec;--coral:#d4492f;--sun:#ffb45c}
@@ -29,7 +30,7 @@ input,select{width:100%;min-height:46px;padding:9px 12px;border:1px solid #b9c8d
 .hero .wrap{position:relative;z-index:1;padding-block:20px clamp(120px,15vw,190px)}
 .scene{position:absolute;inset:auto 0 0;width:100%;height:clamp(150px,30vw,370px)}
 .top{display:flex;justify-content:space-between;align-items:center;gap:16px}
-.brand{color:#fff;text-decoration:none;font-size:23px;font-weight:800;letter-spacing:-.6px}
+.brand{display:flex;align-items:center;gap:9px;color:#fff;text-decoration:none;font-size:23px;font-weight:800;letter-spacing:-.6px}
 .switch{display:inline-flex;padding:3px;border-radius:11px;background:#ffffff24}
 .switch button{min-height:40px;padding:6px 14px;border:0;border-radius:8px;background:none;color:#fff;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
 .switch button.active{background:#fff;color:var(--sea)}.map-switch{margin-top:14px;background:var(--line)}.map-switch button{color:var(--ink)}
@@ -110,7 +111,7 @@ footer{padding-block:28px;background:var(--sea);color:#c3dbe4;font-size:14px}
 footer summary{color:#fff}footer .three{margin-bottom:18px}footer .mini strong{font-size:16px;color:#fff}footer .mini .sub{color:#c3dbe4}
 
 @media(max-width:900px){.overview,.two{grid-template-columns:minmax(0,1fr)}.hazard,.hazard:nth-child(n+4){grid-column:span 3}.hazard:last-child{grid-column:1/-1}}
-@media(max-width:600px){.account-link{padding:6px 10px}.account-link span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.search{flex-direction:column}.search input{flex:none}#propertyMap{height:320px}.hazard,.hazard:nth-child(n+4){grid-column:1/-1}.formgrid{gap:12px}.value{font-size:34px}.top{align-items:flex-start}.hero .switch.mode{display:flex}.switch.mode button{flex:1}.tabs button{padding:0 13px}.tabs button:first-child{margin-left:-13px}}
+.brand img{flex:none}@media(max-width:600px){.brand{gap:6px;font-size:19px}.brand img{width:28px;height:28px}.account-link{padding:6px 10px}.account-link span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.search{flex-direction:column}.search input{flex:none}#propertyMap{height:320px}.hazard,.hazard:nth-child(n+4){grid-column:1/-1}.formgrid{gap:12px}.value{font-size:34px}.hero .switch.mode{display:flex}.switch.mode button{flex:1}.tabs button{padding:0 13px}.tabs button:first-child{margin-left:-13px}}
 @media print{.hero,.overview,.tabs,.panel:not(#panel-report),footer,#printReport,#comparisonPanel{display:none!important}#panel-report{display:block!important}@page{margin:12mm}body{font-size:12px;line-height:1.35}.panels{padding:0}#panel-report>.sub{display:none}#panel-report .evidence-item{break-inside:avoid;padding:4px 0}#reportSummary strong,#reportSummary small,#reportSummary .sub{font-size:12px}.print-brand{display:block!important}}
 </style>
 </head>
@@ -124,7 +125,7 @@ footer summary{color:#fff}footer .three{margin-bottom:18px}footer .mini strong{f
 <path fill="#5cc0bd" d="M0 322q48-14 96 0t96 0 96 0 96 0 96 0 96 0 96 0 96 0 96 0 96 0 96 0 96 0 96 0 96 0 96 0v48H0Z"/>
 <path fill="#fff" d="M0 350q72-16 144 0t144 0 144 0 144 0 144 0 144 0 144 0 144 0 144 0 144 0v20H0Z"/>
 </svg><div class="wrap">
-<div class="top"><a class="brand" href="../">CoastalScore</a><a class="account-link" href="../account.html"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg><span>My account</span></a><div class="switch language-switch" role="group" aria-label="Language"><button type="button" id="langEN" class="active">EN</button><button type="button" id="langFR">FR</button></div></div>
+<div class="top"><a class="brand" href="../"><img src="../logo-light.svg" alt="" width="34" height="34">CoastalScore</a><a class="account-link" href="../account.html"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg><span>My account</span></a><div class="switch language-switch" role="group" aria-label="Language"><button type="button" id="langEN" class="active">EN</button><button type="button" id="langFR">FR</button></div></div>
 <h1 id="workspaceTitle">Understand a property before you invest.</h1>
 <p class="lead" id="workspaceDescription">Check its location, explore climate evidence and estimate rental returns — all in one place.</p>
 <div class="switch mode" role="group" aria-label="Choose a workspace"><button type="button" class="active" id="investorMode" aria-pressed="true">I invest</button><button type="button" id="agentMode" aria-pressed="false">I am an agent</button></div>
@@ -207,7 +208,7 @@ footer summary{color:#fff}footer .three{margin-bottom:18px}footer .mini strong{f
 <div class="evidence-list" id="neighborhoodList"><p class="sub">Confirm a property pin to request demographic and housing estimates for its Census tract.</p></div></div>
 </section>
 <section class="panel hidden" role="tabpanel" id="panel-report" aria-labelledby="tab-report">
-<div class="brand print-brand" style="display:none">CoastalScore</div><div class="row"><h2>Property report & comparison</h2><div class="actions" style="margin-top:0"><button class="btn" id="clientPageReport" type="button" disabled>Client page</button><button class="btn secondary" id="printReport" type="button">Print / save PDF report</button></div></div><p class="sub">Create a print-ready report or compare saved financial scenarios on this device.</p>
+<div class="brand print-brand" style="display:none"><img src="../logo.svg" alt="" width="34" height="34">CoastalScore</div><div class="row"><h2>Property report & comparison</h2><div class="actions" style="margin-top:0"><button class="btn" id="clientPageReport" type="button" disabled>Client page</button><button class="btn secondary" id="printReport" type="button">Print / save PDF report</button></div></div><p class="sub">Create a print-ready report or compare saved financial scenarios on this device.</p>
 <div id="reportSummary" class="evidence-list"><div class="evidence-item">Add a property address and complete the available sections to prepare your report.</div></div><div class="evidence-list" id="comparisonPanel"></div>
 </section>
 <section class="panel hidden" role="tabpanel" id="panel-sources" aria-labelledby="tab-sources">

@@ -135,6 +135,20 @@ test("joins condo units, matches them and flags sales covering several units", a
   assert.equal(findUnit(result.units, "999"), null);
 });
 
+test("lists a building's units when the county does not answer for its reference number", async () => {
+  const { loadPropertyRecord, normalizePropertyRecord } = await load("property-record.js");
+  const reference = { ...state, PARCEL_ID: "0232330790001", DOR_UC: "", JV: 0, SALE_PRC1: 0 };
+  const result = await loadPropertyRecord(pin, async (url) => {
+    const where = new URL(url).searchParams.get("where") || "";
+    if (String(url).includes("Cadastral")) return json({ features: [{ properties: reference }] });
+    if (where.startsWith("FOLIO=")) return json({ features: [] });
+    return json({ features: [{ properties: { ...county, FOLIO: "0232330790130", TRUE_SITE_UNIT: "1001", DOR_DESC: "CONDOMINIUM - RESIDENTIAL" } }] });
+  });
+  assert.equal(result.status, "units");
+  assert.equal(result.units[0].record.unit, "1001");
+  assert.equal(normalizePropertyRecord(reference, null).type, "Other");
+});
+
 test("lists units stacked under one pin outside Miami-Dade", async () => {
   const { loadPropertyRecord, findUnit } = await load("property-record.js");
   const row = (PARCEL_ID, PHY_ADDR1, PHY_ADDR2, DOR_UC = "004") => ({ properties: { ...state, CO_NO: 16, PARCEL_ID, DOR_UC, PHY_ADDR1, PHY_ADDR2, SALE_PRC1: 0 } });

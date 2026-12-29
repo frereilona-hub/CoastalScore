@@ -97,7 +97,8 @@ export function addBrowardDetails(record, row, { withSale = true } = {}) {
 }
 
 export function normalizePropertyRecord(state, county) {
-  const useCode = String(state?.DOR_UC || "").padStart(3, "0");
+  const code = String(state?.DOR_UC || "").trim();
+  const useCode = code && code.padStart(3, "0"); // an empty code is unknown, not "000" (land)
   const baths = county ? (Number(county.BATHROOM_COUNT) || 0) + (Number(county.HALF_BATHROOM_COUNT) || 0) / 2 : null;
   const countySale = positive(county?.PRICE_1) >= MINIMUM_MARKET_SALE;
   const stateSale = positive(state?.SALE_PRC1) >= MINIMUM_MARKET_SALE;
@@ -444,7 +445,9 @@ export async function loadPropertyRecord({ latitude, longitude }, fetchImpl = fe
       : Number(state.CO_NO) === MIAMI_DADE && /^\d{13}$/.test(String(state.PARCEL_ID)) ? await loadMiamiDadeRow(state.PARCEL_ID, { latitude, longitude }, fetchImpl) : null;
     // A condo is stored as stacked units, as one unit, or as a common area worth $0 to $100.
     const isCondo = parcels.length > 1 || state.DOR_UC === CONDO_USE || /REFERENCE|CONDO/i.test(String(county?.DOR_DESC || ""))
-      || (state.DOR_UC === "009" && !(positive(state.JV) > 1000));
+      || (state.DOR_UC === "009" && !(positive(state.JV) > 1000))
+      // A Miami-Dade building's reference number has no value, and the county does not always answer for it.
+      || (Number(state.CO_NO) === MIAMI_DADE && !county && !positive(state.JV) && /^\d{9}0001$/.test(String(state.PARCEL_ID)));
     if (isCondo) {
       let units = [];
       try {

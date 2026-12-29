@@ -57,7 +57,7 @@ export default {
       try {
         const upstream = await fetch(endpoint + "?" + params.toString(), {
           headers: { "Accept": "application/json", "User-Agent": "CoastalScore/1.0 (FEMA NFHL screening)" },
-          signal: AbortSignal.timeout(20000)
+          signal: AbortSignal.timeout(2000)
         });
         if (!upstream.ok) {
           upstreamErrors.push(new URL(endpoint).pathname + " returned HTTP " + upstream.status);
@@ -99,12 +99,14 @@ export default {
         const countyUrl = "https://gisweb.miamidade.gov/arcgis/rest/services/EnerGov/MD_LandMgtViewer/MapServer/63/query";
         const countyResponse = await fetch(countyUrl + "?" + countyParams.toString(), {
           headers: { "Accept": "application/json" },
-          signal: AbortSignal.timeout(20000)
+          signal: AbortSignal.timeout(4000)
         });
         if (!countyResponse.ok) throw new Error("Miami-Dade GIS HTTP " + countyResponse.status);
         const countyData = await countyResponse.json();
         if (countyData.error) throw new Error(countyData.error.message || "Miami-Dade GIS query failed");
         const countyFeatures = Array.isArray(countyData.features) ? countyData.features : [];
+        // The box above also covers part of Broward: an empty county answer is not an answer.
+        if (!countyFeatures.length) throw new Error("no mapped zone at this point");
         return json({
           source: "Miami-Dade County GIS — FEMA-derived flood-zone layer",
           sourceNote: "County-hosted FEMA flood-zone data; verify the current designation with FEMA or Miami-Dade County.",
@@ -128,6 +130,32 @@ export default {
       } catch (countyError) {
         upstreamErrors.push("Miami-Dade County GIS fallback: " + (countyError && countyError.message ? countyError.message : "request failed"));
       }
+    }
+    // Outside Miami-Dade, or if the county is silent: the FEMA map published by the
+    // South Florida Water Management District. It only covers part of Florida, so an
+    // empty answer here proves nothing and is reported as a failure.
+    try {
+      const districtUrl = "https://geoweb.sfwmd.gov/agsext2/rest/services/EmergencyManagement/FEMA_FloodZones/FeatureServer/1/query";
+      const districtResponse = await fetch(districtUrl + "?" + params.toString(), {
+        headers: { "Accept": "application/json" },
+        signal: AbortSignal.timeout(6000)
+      });
+      if (!districtResponse.ok) throw new Error("HTTP " + districtResponse.status);
+      const districtData = await districtResponse.json();
+      if (districtData.error) throw new Error(districtData.error.message || "query failed");
+      if (!Array.isArray(districtData.features) || !districtData.features.length) throw new Error("no mapped zone at this point");
+      return json({
+        source: "South Florida Water Management District — FEMA flood-zone layer",
+        sourceNote: "District-hosted FEMA flood-zone data; verify the current designation with FEMA.",
+        layer: 1,
+        queriedAt: new Date().toISOString(),
+        coordinates: { lat, lon },
+        features: districtData.features,
+        exceededTransferLimit: Boolean(districtData.exceededTransferLimit),
+        fallback: true
+      }, 200, origin);
+    } catch (districtError) {
+      upstreamErrors.push("Water Management District fallback: " + (districtError && districtError.message ? districtError.message : "request failed"));
     }
     return json({ error: "FEMA NFHL endpoints failed: " + upstreamErrors.join(" | ") }, 502, origin);
   }

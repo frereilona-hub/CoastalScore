@@ -4,6 +4,7 @@ import { officialRecordUrl } from "./v2/src/domain/property-record.js";
 import { joinPieces } from "./v2/src/domain/parcel-pin.js";
 import { mapBackgrounds, hasSharpPhotos } from "./v2/src/domain/satellite.js";
 import { listingLinks, floridaZip } from "./v2/src/domain/listing-search.js";
+import { startsInEnglish } from "./page-language.js";
 
 const byId = (id) => document.getElementById(id);
 const PARCEL_ZOOM = 17; // below this, too many lots would be asked at once
@@ -166,7 +167,7 @@ for (const [id, code] of [["langEN", "en"], ["langFR", "fr"]]) byId(id).addEvent
   try { LANGUAGE_KEYS.forEach((key) => localStorage.setItem(key, code)); } catch { /* the choice lasts for this page only */ }
   setLanguage(code === "en");
 });
-try { setLanguage(localStorage.getItem(LANGUAGE_KEYS[0]) === "en"); } catch { setLanguage(false); }
+setLanguage(startsInEnglish());
 
 const map = window.L ? L.map("parcelMap").setView([25.7617, -80.1918], 11) : null;
 if (!map) say("La carte n’a pas chargé. Vérifiez la connexion et rechargez la page.", "The map did not load. Check the connection and reload the page.");

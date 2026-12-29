@@ -699,7 +699,9 @@ details.textContent = 'Échec pendant l’étape : ' + failedAt + ': ' + (error 
  const observer=new MutationObserver(records=>{if(lang!=="en")return;observer.disconnect();records.forEach(record=>{const translate=n=>{if(n.nodeType===Node.TEXT_NODE){if(!n.__coastalOriginal)n.__coastalOriginal=n.nodeValue;const o=n.__coastalOriginal,k=o.trim(),lead=o.slice(0,o.length-o.trimStart().length),trail=o.slice(o.trimEnd().length);n.nodeValue=lead+(translations[k]||k)+trail;}else if(n.nodeType===Node.ELEMENT_NODE){const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);while(w.nextNode())translate(w.currentNode);}};if(record.type==="characterData")translate(record.target);record.addedNodes.forEach(translate);});observer.observe(document.body,{subtree:true,childList:true,characterData:true});});observer.observe(document.body,{subtree:true,childList:true,characterData:true});
  document.getElementById("langFR")?.addEventListener("click",()=>apply("fr"));
  document.getElementById("langEN")?.addEventListener("click",()=>apply("en"));
- try{if(localStorage.getItem("coastalscore-language")==="en")apply("en");}catch(e){}
+ // First visit: French for a browser in French, English for everyone else.
+ let chosen=null;try{chosen=localStorage.getItem("coastalscore-language");}catch(e){}
+ if(chosen?chosen==="en":!navigator.language.toLowerCase().startsWith("fr"))apply("en");
  document.getElementById("langFR")?.addEventListener("click",()=>{try{["coastalscore-language","coastalscore-finder-language","coastalscore-v2-language"].forEach(k=>localStorage.setItem(k,"fr"))}catch(e){}});
  document.getElementById("langEN")?.addEventListener("click",()=>{try{["coastalscore-language","coastalscore-finder-language","coastalscore-v2-language"].forEach(k=>localStorage.setItem(k,"en"))}catch(e){}});
 })();

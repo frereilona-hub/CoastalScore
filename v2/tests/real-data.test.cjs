@@ -116,7 +116,7 @@ test("reads the unit out of an address without mistaking other words", async () 
 
 test("joins condo units, matches them and flags sales covering several units", async () => {
   const { loadPropertyRecord, findUnit } = await load("property-record.js");
-  const unit = (FOLIO, TRUE_SITE_UNIT, extra) => ({ properties: { ...county, FOLIO, TRUE_SITE_UNIT, TRUE_SITE_ADDR_NO_UNIT: "1 BAY RD", DOR_DESC: "CONDOMINIUM - RESIDENTIAL", ASSESSED_VAL_CUR: 300000, ...extra } });
+  const unit = (FOLIO, TRUE_SITE_UNIT, extra) => ({ properties: { ...county, FOLIO, TRUE_SITE_UNIT, TRUE_SITE_ADDR: "1 BAY RD", DOR_DESC: "CONDOMINIUM - RESIDENTIAL", ASSESSED_VAL_CUR: 300000, ...extra } });
   const building = { FOLIO: "0232330790001", DOR_DESC: "REFERENCE FOLIO" };
   const result = await loadPropertyRecord(pin, async (url) => {
     const where = new URL(url).searchParams.get("where") || "";
@@ -422,14 +422,21 @@ test("asks Palm Beach photos by the corners of each map square", async () => {
 test("finds a condo's units by the state's street when the county gives no building record", async () => {
   const { loadPropertyRecord } = await load("property-record.js");
   const building = { CO_NO: 23, PARCEL_ID: "0141380740001", DOR_UC: "", JV: 0, PHY_ADDR1: "500 Brickell Ave" };
-  const unit = (folio, number) => ({ properties: { FOLIO: folio, TRUE_SITE_UNIT: number, TRUE_SITE_ADDR_NO_UNIT: "500 BRICKELL AVE", ASSESSED_VAL_CUR: 500000 } });
+  const unit = (folio, number) => ({ properties: { FOLIO: folio, TRUE_SITE_UNIT: number, TRUE_SITE_ADDR: `500 BRICKELL AVE UNIT ${number}`, ASSESSED_VAL_CUR: 500000 } });
   const record = await loadPropertyRecord(pin, async (url) => {
     const text = decodeURIComponent(String(url)).replace(/\+/g, " ");
     assert.doesNotMatch(text, /FOLIO LIKE/);
     if (text.includes("Cadastral")) return json({ features: [{ properties: building }] });
-    if (text.includes("TRUE_SITE_ADDR_NO_UNIT='500 BRICKELL AVE'")) return json({ features: [unit("0141380741000", "1810"), unit("0199999990001", "9")] });
+    if (text.includes("TRUE_SITE_ADDR LIKE '500 BRICKELL AVE%'")) return json({ features: [unit("0141380741000", "1810"), unit("0199999990001", "9")] });
     return json({ features: [] });
   });
   assert.equal(record.status, "units");
   assert.deepEqual(record.units.map((item) => item.label), ["1810"]);
+});
+
+test("never asks the county for the address field it does not have", () => {
+  for (const file of ["property-record.js", "miami-dade-address.js"]) {
+    const code = fs.readFileSync(path.join(__dirname, "../src/domain", file), "utf8").split("MIAMI_DADE_LOTS")[0];
+    assert.doesNotMatch(code, /TRUE_SITE_ADDR_NO_UNIT/);
+  }
 });

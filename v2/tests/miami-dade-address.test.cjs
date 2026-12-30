@@ -7,8 +7,8 @@ const source = fs.readFileSync(path.join(__dirname, "../src/domain/miami-dade-ad
 const load = () => import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
 const geocode = { matchedAddress: "111 NW 1ST ST, MIAMI, FL, 33128", coordinates: { latitude: 25.77508, longitude: -80.19633 } };
 const reply = (...sites) => async (url) => ({ ok: true, json: async () => ({
-  features: sites.map((site, i) => ({ site, geometry: { x: -80.19 - i, y: 25.77 } }))
-    .filter(({ site }) => new URL(url).searchParams.get("where") === `TRUE_SITE_ADDR_NO_UNIT='${site}'`)
+  features: sites.map((site, i) => ({ site, attributes: { TRUE_SITE_ADDR: site }, geometry: { x: -80.19 - i, y: 25.77 } }))
+    .filter(({ site }) => new URL(url).searchParams.get("where") === "TRUE_SITE_ADDR LIKE '111 NW 1 ST%'")
 }) });
 
 test("moves the pin from the street to the county's property point", async () => {

@@ -3,7 +3,7 @@
  * The maps of Miami-Dade, Broward and Palm Beach draw parcels faster than the state's.
  * Miami-Dade gives the address too; elsewhere it comes from the statewide cadastre. Owner names are never requested.
  */
-import { MIAMI_DADE_LOTS, nearMiamiDade, STATE_LAYER, BROWARD_LAYER, nearBroward, splitUnit, siteStreet } from "./property-record.js";
+import { MIAMI_DADE_LOTS, nearMiamiDade, STATE_LAYER, BROWARD_LAYER, nearBroward, splitUnit, siteStreet, COUNTY_LAYER } from "./property-record.js";
 import { PALM_BEACH_LAYER, nearPalmBeach } from "./palm-beach.js";
 
 const ADDRESS_FIELDS = "CO_NO,PARCEL_ID,DOR_UC,PHY_ADDR1,PHY_ADDR2,PHY_CITY,PHY_ZIPCD";
@@ -74,6 +74,17 @@ function streetAddress(row) {
   return `${street}${city ? ", " + city : ""}, FL${/^3[2-4]\d{3}$/.test(zip) ? " " + zip : ""}`;
 }
 
+// A Miami-Dade condo building's lot carries a reference number with no address: its units have it.
+async function miamiDadeUnitRows(ids, fetchImpl) {
+  const reference = ids.find((id) => /^\d{9}0001$/.test(id));
+  if (!reference) return [];
+  const found = await search(COUNTY_LAYER, {
+    where: `FOLIO LIKE '${reference.slice(0, 9)}%'`, resultRecordCount: "200", returnGeometry: "false",
+    outFields: "FOLIO,TRUE_SITE_ADDR,TRUE_SITE_UNIT,TRUE_SITE_CITY,TRUE_SITE_ZIP_CODE"
+  }, fetchImpl);
+  return found.map(({ properties: item }) => ({ CO_NO: 23, PARCEL_ID: item.FOLIO, PHY_ADDR1: siteStreet(item), PHY_CITY: item.TRUE_SITE_CITY, PHY_ZIPCD: String(item.TRUE_SITE_ZIP_CODE || "").slice(0, 5) }));
+}
+
 /** Official address of the parcels under one point: several for a condo with several houses. */
 export async function describeParcels(found, fetchImpl = fetch) {
   if (!found.length) return null;
@@ -86,6 +97,10 @@ export async function describeParcels(found, fetchImpl = fetch) {
     // Condo towers are drawn once in Broward: their units share the start of the parcel number.
     const where = prefix ? `PARCEL_ID LIKE '${prefix}%'` : `PARCEL_ID IN (${ids.slice(0, 60).map((item) => `'${item}'`).join()})`;
     rows = (await search(STATE_LAYER, { where: `CO_NO=${county.number} AND ${where}`, outFields: ADDRESS_FIELDS, returnGeometry: "false" }, fetchImpl)).map((feature) => feature.properties);
+  }
+  if (county?.number === 23 && !rows.some(streetAddress)) {
+    const units = await miamiDadeUnitRows(parcels.map((parcel) => parcel.id), fetchImpl);
+    if (units.length) rows = units;
   }
   const condo = rows.some((row) => row.DOR_UC === CONDO_USE) || new Set(rows.map((row) => row.PARCEL_ID)).size > 1;
   const addresses = [...new Set(rows.map(streetAddress).filter(Boolean))].sort((a, b) => a.localeCompare(b, "en", { numeric: true }));

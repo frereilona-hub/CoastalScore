@@ -440,3 +440,17 @@ test("never asks the county for the address field it does not have", () => {
     assert.doesNotMatch(code, /TRUE_SITE_ADDR_NO_UNIT/);
   }
 });
+
+test("takes a Miami-Dade condo building's address from its units", async () => {
+  const { describeParcels } = await load("parcel-map.js");
+  const county = { number: 23, condo: null };
+  const row = { CO_NO: 23, PARCEL_ID: "0141381440001", PHY_ADDR1: "0" };
+  const hit = { id: row.PARCEL_ID, county, row };
+  const unit = (number) => ({ properties: { FOLIO: "014138144" + number, TRUE_SITE_ADDR: `55 SE 6 ST UNIT ${number}`, TRUE_SITE_UNIT: number, TRUE_SITE_CITY: "Miami", TRUE_SITE_ZIP_CODE: "33131-1234" } });
+  const found = await describeParcels([hit], async (url) => {
+    const where = new URL(url).searchParams.get("where");
+    return json({ features: where.includes("FOLIO LIKE '014138144%'") ? [unit("2930"), unit("2940")] : [{ properties: row }] });
+  });
+  assert.deepEqual(found.addresses, ["55 SE 6 ST, Miami, FL 33131"]);
+  assert.equal(found.condo, true);
+});

@@ -20,7 +20,7 @@
 <p class="lead">Une adresse en Floride suffit : inondations, tempêtes, montée des eaux, fiche officielle et rentabilité locative.</p>
 <form class="search" action="./v2/" method="get"><input id="addressSearch" name="address" required aria-label="Address" placeholder="Adresse ou lien d’annonce"><button class="btn">Analyser ce bien</button></form>
 <p class="try"><span data-when="closed">Gratuit pendant la version d’essai, sans compte ni carte bancaire.</span><span data-when="accounts sales">Essai gratuit avec votre e-mail, sans carte bancaire.</span> <a href="./v2/?address=1500%20Bay%20Rd%2C%20Miami%20Beach%2C%20FL%2033139">Essayer avec un immeuble de Miami Beach</a></p></div>
-<figure class="film" id="film"><video preload="none" playsinline width="1920" height="1080" poster="./videos/coastalscore-fr.webp" src="./videos/coastalscore-fr.mp4"><track kind="captions" srclang="fr" label="Français" src="./videos/coastalscore-fr.vtt"></video><button type="button" id="playFilm"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8Z"/></svg><span>Voir la vidéo</span> <small>50 s</small></button></figure></div>
+<figure class="film" id="film"><video preload="none" playsinline width="1920" height="1080" poster="./videos/coastalscore-fr.webp" src="./videos/coastalscore-fr.mp4"><track kind="captions" srclang="fr" label="Français" src="./videos/coastalscore-fr.vtt"></video><button type="button" id="playFilm"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8Z"/></svg><span>Voir la vidéo</span> <small>23 s</small></button></figure></div>
 </div></header>
 <main class="wrap content">
   <section class="page active" id="overview">
@@ -148,7 +148,7 @@
 // Pages that are not ready stay out of the menus; their old links lead somewhere useful.
 const HIDDEN_PAGES={portfolio:'compare',ai:'overview'};
 // The video follows the language of the page.
-function setFilm(lang){const video=document.querySelector('#film video'),file='./videos/coastalscore-'+lang;if(video.getAttribute('src')===file+'.mp4')return;video.poster=file+'.webp';video.src=file+'.mp4';const track=video.querySelector('track');track.src=file+'.vtt';track.srclang=lang;track.label=lang==='en'?'English':'Français';document.querySelector('#film small').textContent=lang==='en'?'47 s':'50 s';video.controls=false;document.getElementById('film').classList.remove('started');}
+function setFilm(lang){const video=document.querySelector('#film video'),file='./videos/coastalscore-'+lang;if(video.getAttribute('src')===file+'.mp4')return;video.poster=file+'.webp';video.src=file+'.mp4';const track=video.querySelector('track');track.src=file+'.vtt';track.srclang=lang;track.label=lang==='en'?'English':'Français';document.querySelector('#film small').textContent='23 s';video.controls=false;document.getElementById('film').classList.remove('started');}
 document.getElementById('playFilm').addEventListener('click',()=>{const video=document.querySelector('#film video');video.controls=true;video.play();video.focus();});
 document.querySelector('#film video').addEventListener('play',()=>document.getElementById('film').classList.add('started'));
 function show(name){

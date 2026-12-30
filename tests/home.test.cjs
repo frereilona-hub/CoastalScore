@@ -51,9 +51,9 @@ test("the video exists in both languages, with captions and an image, small enou
   for (const language of ["fr", "en"]) {
     for (const type of ["mp4", "webp", "vtt"]) {
       const { size } = fs.statSync(path.join(__dirname, `../videos/coastalscore-${language}.${type}`));
-      assert.ok(size > 500 && size < 15e6, `${language}.${type}: ${size}`);
+      assert.ok(size > 300 && size < 15e6, `${language}.${type}: ${size}`);
     }
-    assert.equal(read(`videos/coastalscore-${language}.vtt`).split(" --> ").length, 9);
+    assert.equal(read(`videos/coastalscore-${language}.vtt`).split(" --> ").length, 5);
   }
 });
 

@@ -353,5 +353,18 @@ window.COASTAL_EN = {
   "Fonctions": "Features",
   "Tarifs": "Pricing",
   "Mon compte": "My account",
-  "Gratuit pendant la version d’essai, sans compte ni carte bancaire.": "Free during the trial version, no account or credit card."
+  "Gratuit pendant la version d’essai, sans compte ni carte bancaire.": "Free during the trial version, no account or credit card.",
+  "Ou collez le lien d’une annonce Zillow, Redfin ou Realtor.": "Or paste a Zillow, Redfin or Realtor listing link.",
+  "2 · Lisez le score": "2 · Read the score",
+  "Une note sur 100 : plus elle est haute, mieux c’est.": "Out of 100: the higher, the better.",
+  "3 · Regardez les risques": "3 · See the risks",
+  "Inondation, ouragans et montée des eaux, en mots simples.": "Flooding, hurricanes and sea-level rise, in plain words.",
+  "Pour aller plus loin": "Go further",
+  "Loyer, prêt, assurance et taxe foncière estimée.": "Rent, loan, insurance and estimated property tax.",
+  "Retrouver une adresse": "Find an address",
+  "L’annonce la cache ? Cliquez sur le terrain vu du ciel.": "The listing hides it? Click the lot seen from above.",
+  "Côte à côte, avec vos visites et vos remarques.": "Side by side, with your visits and remarks.",
+  "Préparer une fiche client": "Prepare a client sheet",
+  "Pour les agents : un PDF avec votre nom et votre logo.": "For agents: a PDF with your name and logo.",
+  "Voir le détail des abonnements": "See the plans in detail"
 };

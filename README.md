@@ -83,7 +83,7 @@ No payment feature or subscription should be added until the product's data cove
 
 ## Presentation, plans, terms and account
 
-- `index.html` presents the tools and the three planned plans. Its screenshots are in `images/`, one per language.
+- `index.html` presents the tools and the three planned plans.
 - `offer.js` is the only file to change for the prices and the company details. Empty fields are shown as still to be completed.
 - `legal.html` holds the seven documents in French and English. They are drafts and need a lawyer's review before any sale.
 - `account.html` shows what this browser keeps. On GitHub Pages there is no sign-in. On Cloudflare, `server/` adds sign-in by emailed code and Stripe subscriptions once they are switched on: see `server/README.md`. Once sales are open, `server/access.js` decides which files each plan opens; until then, and on GitHub Pages, every tool is open.

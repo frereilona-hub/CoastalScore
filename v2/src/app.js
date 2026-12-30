@@ -522,7 +522,7 @@ function openClientPage() {
   try {
     localStorage.setItem(clientPage.CLIENT_PAGE_KEY, JSON.stringify(clientPage.buildClientSnapshot({
       address: analyzedAddress, record: propertyRecord?.status === "found" ? propertyRecord : null, ...confirmedPlace,
-      profile: currentProfile(),
+      profile: currentProfile(), score: /^\d+$/.test(byId("overallScore").textContent) ? Number(byId("overallScore").textContent) : null,
       evidence: climateEvidenceRecords, inputs, scenario: calculateOperatingScenario(inputs),
       examples: [...exampleInputs], estimated: taxEstimated ? ["tax"] : [], edited: [...editedByUser], priceSource
     })));
@@ -1094,7 +1094,7 @@ function calculateRenovation(){
   const uplift=(rent-current)*12;
   byId("renoTotal").textContent=money(total);
   byId("renoAnnualRent").textContent=money(rent*12);
-  byId("renoPayback").textContent=uplift>0?((total/uplift).toFixed(1)+" years"):"Not calculable";
+  byId("renoPayback").textContent=current>0&&uplift>0?((total/uplift).toFixed(1)+" years"):"Not calculable";
   renderReport();
 }
 function renderComparison(){

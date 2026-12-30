@@ -6,6 +6,7 @@
  */
 window.COASTAL_FR = {
   texts: {
+    "CoastalScore is in its launch phase. Data can be incomplete. Check every result with official sources and qualified professionals.": "CoastalScore est en phase de lancement. Des données peuvent manquer. Vérifiez chaque résultat auprès des sources officielles et de professionnels qualifiés.",
     "Launch offer: 1 month free (30 days), no credit card. After that, a paid subscription starts at $19 per month.": "Offre de lancement : 1 mois gratuit (30 jours), sans carte bancaire. Ensuite, l’abonnement est payant, à partir de 19 $ par mois.",
     "The free month will start when subscriptions open.": "Le mois gratuit démarrera à l’ouverture des abonnements.",
     "Flood zone read from a copy of the FEMA map: check the official map.": "Zone inondable lue sur une copie de la carte FEMA : vérifiez la carte officielle.",

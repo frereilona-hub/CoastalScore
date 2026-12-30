@@ -17,6 +17,7 @@ import { refinePalmBeachLocation, addPalmBeachRooms } from "./domain/palm-beach.
 import { buildSavedAnalysis, propertyKey, readSavedAnalyses, saveAnalysis } from "./domain/saved-property.js";
 import { buildClimateDashboard } from "./domain/climate-dashboard.js";
 import { calculateOverallScore } from "./domain/overall-score.js";
+import { renovationPayback } from "./domain/renovation.js";
 import { loadNearbySchools } from "./domain/schools.js";
 import { AGENT, INVESTOR, loadAccess, lock, lockNotice } from "../../access.js";
 
@@ -215,6 +216,7 @@ function renderOverall() {
 }
 
 function refreshFinancials() {
+  calculateRenovation();
   showFinancials();
   renderOverall();
 }
@@ -505,7 +507,7 @@ function fillProperty(record) {
 
 // These costs belong to one property: they must not follow the user to the next one.
 function resetPropertyCosts() {
-  for (const id of ["insurance", "tax", "maintenance", "hoa"]) {
+  for (const id of ["insurance", "tax", "maintenance", "hoa", "renoBudget", "renoContingency"]) {
     byId(id).value = byId(id).defaultValue;
     editedByUser.delete(id);
   }
@@ -1229,17 +1231,24 @@ function saveProfile(){
   catch{byId("profileStatus").textContent="Browser storage unavailable";}
   renderReport();
 }
-function calculateRenovation(){
-  const budget=Math.max(0,Number(byId("renoBudget").value)||0);
-  const contingency=Math.max(0,Math.min(100,Number(byId("renoContingency").value)||0));
-  const rent=Math.max(0,Number(byId("renoRent").value)||0);
-  const current=Math.max(0,Number(byId("renoCurrentRent").value)||0);
-  const total=budget*(1+contingency/100);
-  const uplift=(rent-current)*12;
-  byId("renoTotal").textContent=money(total);
-  byId("renoAnnualRent").textContent=money(rent*12);
-  byId("renoPayback").textContent=current>0&&uplift>0?((total/uplift).toFixed(1)+" years"):"Not calculable";
-  renderReport();
+const RENOVATION_FIELDS = ["renoCurrentRent", "renoRent", "renoBudget", "renoContingency"];
+const EXAMPLE_RENT_INCREASE = 300; // a month, until the user enters the rent expected after the works
+const renovationInputs = () => ({
+  budget: byId("renoBudget").value, contingencyPct: byId("renoContingency").value, currentRent: byId("renoCurrentRent").value, rentAfter: byId("renoRent").value
+});
+const PAYBACK_MISSING = {
+  missing_rent: "Enter the current rent", missing_budget: "Enter the renovation budget", no_increase: "The rent does not go up: it does not repay the works"
+};
+
+/** Starts from the rent of the calculator above; anything the user typed is kept. */
+function calculateRenovation() {
+  if (!editedByUser.has("renoCurrentRent")) byId("renoCurrentRent").value = byId("rent").value;
+  if (!editedByUser.has("renoRent")) byId("renoRent").value = Number(byId("renoCurrentRent").value) ? Number(byId("renoCurrentRent").value) + EXAMPLE_RENT_INCREASE : "";
+  const result = renovationPayback(renovationInputs());
+  byId("renoTotal").textContent = money(result.total);
+  byId("renoExtraRent").textContent = result.extraPerYear > 0 && result.reason !== "missing_rent" ? money(result.extraPerYear) : "—";
+  byId("renoPayback").textContent = result.reason ? PAYBACK_MISSING[result.reason] : result.years.toFixed(1) + " years";
+  byId("renoExample").classList.toggle("hidden", editedByUser.has("renoBudget") && editedByUser.has("renoRent"));
 }
 function renderComparison(){
  const host=byId("comparisonPanel");host.replaceChildren();
@@ -1268,15 +1277,18 @@ function renderReport(){
   ["Neighborhood context",neighborhoodSnapshot?.status === "estimated" ? `${neighborhoodSnapshot.geographyName} · ACS ${neighborhoodSnapshot.dataPeriod} · median rent ${neighborhoodSnapshot.metrics.medianGrossRent.value == null ? "not available" : money(neighborhoodSnapshot.metrics.medianGrossRent.value)}` : "Not available — confirm the property location"],
   ...(!investorTools?[]:[["Financial scenario",sc.ok?("NOI "+money(sc.netOperatingIncome)+" · annual cash flow "+money(sc.cashFlowAfterDebtService)+" · NOI yield "+sc.noiYieldPct.toFixed(2)+"%"):"Incomplete assumptions"],
   ["Downside case",sc.ok?("NOI "+money(sc.stress.netOperatingIncome)+" · cash flow "+money(sc.stress.cashFlowAfterDebtService)):"Not assessed"],
-  ["Renovation estimate",money((Number(byId("renoBudget").value)||0)*(1+(Number(byId("renoContingency").value)||0)/100))]])
+  ...(editedByUser.has("renoBudget")?[["Renovation estimate",money(renovationPayback(renovationInputs()).total)]]:[])])
  ];
  for(const [k,v] of rows){const el=document.createElement("div");el.className="evidence-item";const strong=document.createElement("strong");strong.textContent=k;const small=document.createElement("small");setText(small,v);el.append(strong,small);host.append(el);}
  const disclaimer=document.createElement("p");disclaimer.className="sub";disclaimer.textContent="CoastalScore pilot report. User-entered assumptions and incomplete source coverage. Not an appraisal, insurance quote, survey, legal opinion or investment recommendation. Verify all details independently.";host.append(disclaimer);
 }
 byId("saveProfile").addEventListener("click",saveProfile);
 byId("profileYear").addEventListener("change",()=>{renderOverall();renderReport();});
-byId("calculateReno").addEventListener("click",calculateRenovation);
-["renoBudget","renoRent","renoMonths","renoContingency","renoCurrentRent"].forEach(id=>byId(id).addEventListener("input",calculateRenovation));
+RENOVATION_FIELDS.forEach((id) => byId(id).addEventListener("input", () => {
+  editedByUser.add(id);
+  calculateRenovation();
+  renderReport();
+}));
 byId("printReport").addEventListener("click",()=>{renderReport();window.print();});
 loadProfile();calculateRenovation();renderComparison();renderReport();
 

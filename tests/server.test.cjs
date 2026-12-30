@@ -282,7 +282,7 @@ test("gives each account one free trial, which starts once sales are open", asyn
   const DAY = 86_400_000, site = setup({ TRIAL_DAYS: undefined, SALES_OPEN: "no" }), open = visitor(site);
   assert.equal((await site.signIn()).user.trialEnd, null);
   site.env.SALES_OPEN = "yes";
-  const start = NOW + 20 * DAY, at = async (time) => (await site.ask("access", undefined, { now: time })).level;
+  const start = NOW + DAY, at = async (time) => (await site.ask("access", undefined, { now: time })).level;
   assert.equal(await at(start), 3);
   assert.equal((await site.ask("me", undefined, { now: start })).user.trialEnd, start + 30 * DAY);
   assert.equal(await at(start + 30 * DAY - 1), 3);

@@ -12,6 +12,13 @@ export function toCountyAddress(matchedAddress) {
   return String(matchedAddress || "").split(",")[0].trim().toUpperCase().replace(/\b(\d+)(ST|ND|RD|TH)\b/g, "$1");
 }
 
+// The county's address field can end with the unit number: keep the street only.
+function siteStreet(row) {
+  const unit = String(row?.TRUE_SITE_UNIT || "").trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const address = String(row?.TRUE_SITE_ADDR || "").trim();
+  return unit ? address.replace(new RegExp(`(?:\\s+(?:UNIT|APT|STE|NO)\\.?:?)?[\\s#]+${unit}$`, "i"), "") : address;
+}
+
 export async function refineMiamiDadeLocation(geocode, fetchImpl = fetch) {
   const { latitude, longitude } = geocode?.coordinates || {};
   const inCounty = latitude > 25.1 && latitude < 26 && longitude > -80.9 && longitude < -80;
@@ -20,14 +27,14 @@ export async function refineMiamiDadeLocation(geocode, fetchImpl = fetch) {
   const url = new URL(ADDRESS_LAYER);
   const r = SEARCH_RADIUS_DEGREES;
   url.search = new URLSearchParams({
-    where: `TRUE_SITE_ADDR_NO_UNIT='${address.replace(/'/g, "''")}'`,
+    where: `TRUE_SITE_ADDR LIKE '${address.replace(/'/g, "''")}%'`,
     geometry: [longitude - r, latitude - r, longitude + r, latitude + r].join(","),
     geometryType: "esriGeometryEnvelope", inSR: "4326", spatialRel: "esriSpatialRelIntersects",
-    outFields: "TRUE_SITE_ADDR_NO_UNIT", outSR: "4326", resultRecordCount: "1", f: "json"
+    outFields: "TRUE_SITE_ADDR,TRUE_SITE_UNIT", outSR: "4326", resultRecordCount: "50", f: "json"
   });
   const response = await fetchImpl(url.toString());
   if (!response.ok) return null;
-  const match = (await response.json())?.features?.[0];
+  const match = (await response.json())?.features?.find((item) => siteStreet(item.attributes).toUpperCase() === address);
   const x = match?.geometry?.x, y = match?.geometry?.y;
   if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
   return {

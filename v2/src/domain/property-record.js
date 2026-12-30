@@ -14,7 +14,7 @@ export const STATE_LAYER = "https://services9.arcgis.com/Gh9awoU677aKree0/arcgis
 export const MIAMI_DADE_LOTS = "https://services.arcgis.com/8Pc9XBTAsYuxx9Ny/arcgis/rest/services/PaParcelView_gdb/FeatureServer/0/query";
 const COUNTY_LAYER = "https://services.arcgis.com/8Pc9XBTAsYuxx9Ny/arcgis/rest/services/PaGISView_gdb/FeatureServer/0/query";
 const STATE_FIELDS = "CO_NO,PARCEL_ID,DOR_UC,JV,ASMNT_YR,ACT_YR_BLT,TOT_LVG_AR,LND_SQFOOT,SALE_PRC1,SALE_YR1,SALE_MO1,PHY_ADDR1,PHY_ADDR2,TAX_AUTH_C";
-const COUNTY_FIELDS = "FOLIO,TRUE_SITE_ADDR_NO_UNIT,TRUE_SITE_UNIT,TRUE_SITE_CITY,ASSESSED_VAL_CUR,ASSESSMENT_YEAR_CUR,DOR_DESC,BEDROOM_COUNT,BATHROOM_COUNT,HALF_BATHROOM_COUNT,BUILDING_HEATED_AREA,LOT_SIZE,YEAR_BUILT,DOS_1,PRICE_1";
+const COUNTY_FIELDS = "FOLIO,TRUE_SITE_ADDR,TRUE_SITE_UNIT,TRUE_SITE_CITY,ASSESSED_VAL_CUR,ASSESSMENT_YEAR_CUR,DOR_DESC,BEDROOM_COUNT,BATHROOM_COUNT,HALF_BATHROOM_COUNT,BUILDING_HEATED_AREA,LOT_SIZE,YEAR_BUILT,DOS_1,PRICE_1";
 const MIAMI_DADE = 23;
 /** A box around the county: its edges also hold a few places next to it. */
 export const nearMiamiDade = ({ latitude, longitude }) => latitude > 25.1 && latitude < 25.99 && longitude > -80.89 && longitude < -80.08;
@@ -170,6 +170,13 @@ function stateUnit(row) {
   return words.length > 3 && /\d/.test(words.at(-1)) ? words.at(-1).replace(/^#/, "") : null;
 }
 
+// The county's address field can end with the unit number: keep the street only.
+function siteStreet(row) {
+  const unit = String(row?.TRUE_SITE_UNIT || "").trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const address = String(row?.TRUE_SITE_ADDR || "").trim();
+  return unit ? address.replace(new RegExp(`(?:\\s+(?:UNIT|APT|STE|NO)\\.?:?)?[\\s#]+${unit}$`, "i"), "") : address;
+}
+
 /** One record per unit, from the county rows when there are any, else the state rows. */
 export function normalizeUnits(stateRows, countyRows = []) {
   const pairs = countyRows.length
@@ -179,7 +186,7 @@ export function normalizeUnits(stateRows, countyRows = []) {
     const record = normalizePropertyRecord(state, county);
     record.type = !county || /RESIDENTIAL/i.test(county.DOR_DESC || "") ? "Condo" : "Other";
     record.unit = county ? String(county.TRUE_SITE_UNIT).trim() : stateUnit(state);
-    record.address = String(county?.TRUE_SITE_ADDR_NO_UNIT || state?.PHY_ADDR1 || "").trim();
+    record.address = String(siteStreet(county) || state?.PHY_ADDR1 || "").trim();
     record.lotSize = null; // the land belongs to the whole building
     if (county && !state) record.source = "Miami-Dade Property Appraiser";
     return record;
@@ -215,19 +222,19 @@ const SLOW_QUERY_MS = 45000;
 
 async function loadCountyUnits(building, prefix, state, fetchImpl) {
   const text = (value) => String(value || "").trim().replace(/'/g, "''");
-  const address = text(building?.TRUE_SITE_ADDR_NO_UNIT);
+  const address = text(siteStreet(building));
   if (address) {
     const rows = await queryAll(COUNTY_LAYER, {
-      where: `TRUE_SITE_ADDR_NO_UNIT='${address}' AND TRUE_SITE_CITY='${text(building.TRUE_SITE_CITY)}'`, outFields: COUNTY_FIELDS
-    }, fetchImpl);
+      where: `TRUE_SITE_ADDR LIKE '${address}%' AND TRUE_SITE_CITY='${text(building.TRUE_SITE_CITY)}'`, outFields: COUNTY_FIELDS
+    }, fetchImpl).then((found) => found.filter((row) => text(siteStreet(row)).toUpperCase() === address.toUpperCase()));
     if (rows.some((row) => row.TRUE_SITE_UNIT)) return rows;
   }
   // The county does not always answer for the building: the state record also gives its street.
   const street = text(state?.PHY_ADDR1).toUpperCase();
   if (!address && street) {
     try {
-      const rows = (await queryAll(COUNTY_LAYER, { where: `TRUE_SITE_ADDR_NO_UNIT='${street}'`, outFields: COUNTY_FIELDS }, fetchImpl))
-        .filter((row) => String(row.FOLIO || "").startsWith(prefix));
+      const rows = (await queryAll(COUNTY_LAYER, { where: `TRUE_SITE_ADDR LIKE '${street}%'`, outFields: COUNTY_FIELDS }, fetchImpl))
+        .filter((row) => String(row.FOLIO || "").startsWith(prefix) && text(siteStreet(row)).toUpperCase() === street);
       if (rows.some((row) => row.TRUE_SITE_UNIT)) return rows;
     } catch { /* the search by parcel number below still applies */ }
   }

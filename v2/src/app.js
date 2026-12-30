@@ -262,7 +262,7 @@ async function fetchWithRetry(url, options = {}) {
   const attempts = 4;
   for (let attempt = 1; ; attempt++) {
     try {
-      const response = await fetch(url, { ...options, signal: AbortSignal.timeout(15000) });
+      const response = await fetch(url, { ...options, signal: AbortSignal.timeout(options.timeout || 15000) });
       if (response.status < 500 || attempt === attempts) return response;
     } catch (error) {
       if (attempt === attempts || error?.name === "TimeoutError") throw error;

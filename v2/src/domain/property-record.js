@@ -210,7 +210,10 @@ async function queryAll(layer, params, fetchImpl) {
   return rows;
 }
 
-async function loadCountyUnits(building, prefix, fetchImpl) {
+/** Listing a whole building by parcel number can take longer than other queries. */
+const SLOW_QUERY_MS = 45000;
+
+async function loadCountyUnits(building, prefix, state, fetchImpl) {
   const text = (value) => String(value || "").trim().replace(/'/g, "''");
   const address = text(building?.TRUE_SITE_ADDR_NO_UNIT);
   if (address) {
@@ -219,8 +222,18 @@ async function loadCountyUnits(building, prefix, fetchImpl) {
     }, fetchImpl);
     if (rows.some((row) => row.TRUE_SITE_UNIT)) return rows;
   }
+  // The county does not always answer for the building: the state record also gives its street.
+  const street = text(state?.PHY_ADDR1).toUpperCase();
+  if (!address && street) {
+    try {
+      const rows = (await queryAll(COUNTY_LAYER, { where: `TRUE_SITE_ADDR_NO_UNIT='${street}'`, outFields: COUNTY_FIELDS }, fetchImpl))
+        .filter((row) => String(row.FOLIO || "").startsWith(prefix));
+      if (rows.some((row) => row.TRUE_SITE_UNIT)) return rows;
+    } catch { /* the search by parcel number below still applies */ }
+  }
   // Some building records have no address. This search is slower.
-  return queryAll(COUNTY_LAYER, { where: `FOLIO LIKE '${prefix}%'`, outFields: COUNTY_FIELDS }, fetchImpl);
+  const patient = (url, options) => fetchImpl(url, { ...options, timeout: SLOW_QUERY_MS });
+  return queryAll(COUNTY_LAYER, { where: `FOLIO LIKE '${prefix}%'`, outFields: COUNTY_FIELDS }, patient);
 }
 
 const loadBrowardCondo = (prefix, fetchImpl) =>
@@ -338,7 +351,7 @@ async function loadUnits(state, building, stacked, fetchImpl) {
   if (county === PALM_BEACH) return loadPalmBeachUnits(prefix, fetchImpl);
   // The state file only holds the building itself for Miami-Dade condos.
   if (county === MIAMI_DADE) {
-    const units = normalizeUnits([], await loadCountyUnits(building, prefix, fetchImpl));
+    const units = normalizeUnits([], await loadCountyUnits(building, prefix, state, fetchImpl));
     // County rows do not name the taxing area; it is the same for the whole building.
     for (const { record } of units) record.taxCode = String(state.TAX_AUTH_C || "").trim() || null;
     return units;

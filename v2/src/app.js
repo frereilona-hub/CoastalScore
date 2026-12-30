@@ -105,6 +105,12 @@ function currentFinancialInputs() {
   };
 }
 
+const YEAR_NOTES = {
+  recent: "Built in 2002 or later, under the statewide building code: storm part raised.",
+  middle: "Built between 1995 and 2001: storm part unchanged.",
+  older: "Built before 1995: storm part lowered. Ask for the age of the roof and the wind mitigation report."
+};
+
 function renderOverall() {
   const records = climateEvidenceRecords;
   const climate = buildClimateDashboard(records);
@@ -115,7 +121,8 @@ function renderOverall() {
     floodRisk: assessFloodScreening(copy ? { ...flood, status: "verified" } : flood).score,
     annualLossPer100k: climate.annualLossPer100k,
     seaLevel: records.find((item) => item?.metric === "coastal_elevation_sea_level")?.value?.seaLevel,
-    financialRisk: financial.closest(".figure").hidden || !/^\d+$/.test(financial.textContent) ? null : Number(financial.textContent)
+    financialRisk: financial.closest(".figure").hidden || !/^\d+$/.test(financial.textContent) ? null : Number(financial.textContent),
+    yearBuilt: currentProfile().year
   });
   byId("overallScore").textContent = result.score === null ? "—" : String(result.score);
   byId("overallLabel").textContent = !records.length ? "Confirm a property to get its score" : result.label;
@@ -123,6 +130,7 @@ function renderOverall() {
   const names = { flood: "Flood zone", storm: "Storm damage", sea: "Sea level", finance: "Returns" };
   setText(byId("overallDetail"), Object.entries(names).flatMap(([key, name]) =>
     result.points[key] === null ? [name, ": ", "not counted", ". "] : [name, ": " + result.points[key] + ". "])
+    .concat(YEAR_NOTES[result.period] || "Year built unknown: not counted.", " ")
     .concat(copy ? "Flood zone read from a copy of the FEMA map: check the official map." : []));
 }
 
@@ -1130,6 +1138,7 @@ function renderReport(){
  const disclaimer=document.createElement("p");disclaimer.className="sub";disclaimer.textContent="CoastalScore pilot report. User-entered assumptions and incomplete source coverage. Not an appraisal, insurance quote, survey, legal opinion or investment recommendation. Verify all details independently.";host.append(disclaimer);
 }
 byId("saveProfile").addEventListener("click",saveProfile);
+byId("profileYear").addEventListener("change",()=>{renderOverall();renderReport();});
 byId("calculateReno").addEventListener("click",calculateRenovation);
 ["renoBudget","renoRent","renoMonths","renoContingency","renoCurrentRent"].forEach(id=>byId(id).addEventListener("input",calculateRenovation));
 byId("printReport").addEventListener("click",()=>{renderReport();window.print();});

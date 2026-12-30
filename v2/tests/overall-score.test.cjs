@@ -17,6 +17,24 @@ test("scores only with flood and storm data, and never treats unknown sea level 
   assert.equal(calculateOverallScore({ floodRisk: 20, annualLossPer100k: 29, seaLevel: { result: "dry" }, financialRisk: 80 }).score, 60);
 });
 
+test("the year built moves only the storm part, and an unknown year changes nothing", async () => {
+  const { calculateOverallScore, constructionPeriod } = await load("overall-score.js");
+  const home = { floodRisk: 20, annualLossPer100k: 200, seaLevel: { result: "dry" } };
+  const base = calculateOverallScore(home);
+  const recent = calculateOverallScore({ ...home, yearBuilt: "2022" });
+  const older = calculateOverallScore({ ...home, yearBuilt: "1965" });
+  assert.deepEqual([recent.points.storm, base.points.storm, older.points.storm], [65, 50, 35]);
+  assert.equal(recent.score - older.score, 9);
+  assert.equal(recent.points.flood, older.points.flood);
+  assert.equal(calculateOverallScore({ ...home, annualLossPer100k: 20, yearBuilt: 2022 }).points.storm, 100);
+  assert.equal(calculateOverallScore({ ...home, annualLossPer100k: 900, yearBuilt: 1965 }).points.storm, 0);
+  for (const year of ["", undefined, null, 0, "abc", 9999]) {
+    assert.equal(constructionPeriod(year), null);
+    assert.equal(calculateOverallScore({ ...home, yearBuilt: year }).score, base.score);
+  }
+  assert.deepEqual([1994, 1995, 2001, 2002].map(constructionPeriod), ["older", "middle", "middle", "recent"]);
+});
+
 test("lists nearby schools closest first and reports a failure", async () => {
   const { loadNearbySchools } = await load("schools.js");
   const pin = { latitude: 28.5, longitude: -81.4 };

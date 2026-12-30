@@ -15,7 +15,7 @@ const limits = (t) => t("Document d’information préparé avec CoastalScore à
 const dollars = (value) => (value < 0 ? "−$" : "$") + Math.round(Math.abs(value)).toLocaleString("en-US");
 
 /** Everything the page needs, as plain data that survives storage. */
-export function buildClientSnapshot({ address, record, profile = {}, coordinates, outline, evidence, inputs, scenario, examples = [], estimated = [], edited = [], priceSource = null, now = new Date() }) {
+export function buildClientSnapshot({ address, record, profile = {}, coordinates, outline, evidence, inputs, scenario, examples = [], estimated = [], edited = [], priceSource = null, score = null, now = new Date() }) {
   const usable = (metric) => evidence.find((item) => item?.metric === metric && ["verified", "estimated"].includes(item.status))?.value || null;
   const coast = usable("coastal_elevation_sea_level");
   const heat = usable("fema_national_risk_index")?.heat;
@@ -23,7 +23,7 @@ export function buildClientSnapshot({ address, record, profile = {}, coordinates
     address: propertyTitle(address, record?.unit), createdAt: now.toISOString(), coordinates, outline: outline || null, profile,
     record: record ? { marketValue: record.marketValue, marketValueYear: record.marketValueYear, assessedValue: record.assessedValue,
       assessedValueYear: record.assessedValueYear, lastSale: record.lastSale, parcelId: record.parcelId, type: record.type, source: record.source } : null,
-    flood: usable("fema_nfhl_point_lookup"),
+    score, flood: usable("fema_nfhl_point_lookup"),
     elevationFt: coast?.elevationFt ?? null, seaLevel: coast?.seaLevel ?? null,
     stormLossPer100k: buildClimateDashboard(evidence).annualLossPer100k,
     heatPerYear: heat?.eventsPerYear ?? null,
@@ -60,6 +60,7 @@ export function clientContent(data, lang = "fr") {
   const sale = record?.lastSale;
 
   const facts = [
+    [t("CoastalScore (notre méthode, pas une note officielle)", "CoastalScore (our method, not an official rating)"), typeof data.score === "number" ? data.score + " / 100" : null],
     [t("Type de bien", "Property type"), t(TYPES[profile.type] || profile.type, profile.type)],
     [t("Chambres / salles de bain", "Bedrooms / bathrooms"), profile.beds || profile.baths ? `${profile.beds || "—"} / ${profile.baths || "—"}` : null],
     [t("Surface habitable", "Living area"), surface(profile.area)],

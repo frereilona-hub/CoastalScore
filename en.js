@@ -221,6 +221,8 @@ window.COASTAL_EN = {
   "Contour du terrain, sur plan ou photo aérienne": "Lot outline, on a map or aerial photo",
   "Surface, année, valeur officielle et dernière vente": "Size, year built, official value and last sale",
   "Chambres et salles de bain à Miami-Dade, Broward et Palm Beach": "Bedrooms and bathrooms in Miami-Dade, Broward and Palm Beach",
+  "Écoles publiques à proximité, avec leur distance": "Public schools nearby, with their distance",
+  "Un CoastalScore sur 100, avec le détail du calcul": "A CoastalScore out of 100, with how it is worked out",
   "Fiche par appartement dans les copropriétés, quand elle existe": "Record for each condo unit, when there is one",
   "Analyser un bien": "Analyze a property",
   "Voir les risques climatiques": "See the climate risks",

@@ -157,11 +157,11 @@ footer summary{color:#fff}footer .three{margin-bottom:18px}footer .mini strong{f
 <section class="panel" role="tabpanel" id="panel-property" aria-labelledby="tab-property">
 <div class="two"><div id="propertyProfile"><h2>Official record</h2>
 <p class="sub" style="margin-top:6px">Filled from Florida public records when the pin is confirmed.</p>
-<label id="unitPicker" class="hidden">Apartment / unit<select id="unitSelect"></select></label><p class="sub" id="unitStatus" aria-live="polite"></p>
+<label id="unitPicker" class="hidden">Apartment / unit<span id="unitHelp" class="sub">This building has several apartments. Choose yours to see the year built, the size and the official value.</span><select id="unitSelect"></select></label><p class="sub" id="unitStatus" aria-live="polite"></p>
 <div class="evidence-list" id="publicRecord"></div>
 <div id="nearbyListings" class="hidden" style="margin-top:28px"><h2>Homes for sale nearby</h2><p class="sub" style="margin-top:6px"><span>Current listings in ZIP code</span> <strong id="listingZip"></strong>. <span>Open one, copy its link and paste it at the top of this page to analyze it.</span></p><div class="actions" id="listingLinks"></div></div></div>
 <div><h2>Editable details</h2><p class="sub" style="margin-top:6px">You can correct any field.</p><div class="formgrid">
-<label>Property type<select id="profileType"><option value="Single-family home">Single-family home</option><option value="Condo">Condo</option><option value="Townhouse">Townhouse</option><option value="Multi-family">Multi-family</option><option value="Land">Land</option><option value="Other">Other</option></select></label>
+<label>Property type<select id="profileType"><option value="">Not known yet</option><option value="Single-family home">Single-family home</option><option value="Condo">Condo</option><option value="Townhouse">Townhouse</option><option value="Multi-family">Multi-family</option><option value="Land">Land</option><option value="Other">Other</option></select></label>
 <label>Bedrooms<input id="profileBeds" type="number" min="0" placeholder="e.g. 3"></label>
 <label>Bathrooms<input id="profileBaths" type="number" min="0" step="0.5" placeholder="e.g. 2"></label>
 <label>Living area (sq ft)<input id="profileArea" type="number" min="0" placeholder="e.g. 1600"></label>

@@ -127,7 +127,7 @@ function renderOverall() {
   byId("overallScore").textContent = result.score === null ? "—" : String(result.score);
   const year = currentProfile().year;
   byId("overallYear").hidden = !records.length;
-  setText(byId("overallYear"), ["Year built", ": ", year || "Not available"]);
+  setText(byId("overallYear"), ["Year built", ": ", year || (buildingUnits.length && propertyRecord?.status !== "found" ? "choose your apartment to see it" : "Not available")]);
   byId("overallLabel").textContent = !records.length ? "Confirm a property to get its score" : result.label;
   if (result.score === null) return setText(byId("overallDetail"), "Out of 100, higher is better. Our own method, not an official rating.");
   const names = { flood: "Flood zone", storm: "Storm damage", sea: "Sea level", finance: "Returns" };
@@ -315,7 +315,7 @@ function clearParcel() {
   byId("unitPicker").classList.add("hidden");
   byId("unitStatus").textContent = "";
   if (propertyRecord?.status === "found") {
-    PROFILE_FIELDS.slice(1).forEach((id) => { byId(id).value = ""; });
+    PROFILE_FIELDS.forEach((id) => { byId(id).value = ""; });
     byId("profileStatus").textContent = "";
   }
   propertyRecord = null;
@@ -358,6 +358,9 @@ function showUnitPicker({ units, reason }) {
   const select = byId("unitSelect");
   select.replaceChildren(new Option("Choose a unit…", ""), ...units.map((unit, index) => new Option(unit.label, String(index))));
   byId("unitPicker").classList.remove("hidden");
+  byId("unitHelp").hidden = false;
+  // Nothing is known about the unit yet: no leftover or default details on screen.
+  PROFILE_FIELDS.forEach((id) => { byId(id).value = ""; });
   byId("parcelStatus").textContent = reason;
   if (!requestedUnit) return;
   const match = findUnit(units, requestedUnit, byId("address").value);
@@ -395,6 +398,7 @@ async function addUnitRooms(record) {
 }
 
 function fillProperty(record) {
+  byId("unitHelp").hidden = true;
   propertyRecord = record;
   setText(byId("parcelStatus"), ["Parcel outline shown. Folio:", " " + (record.parcelId || "—")]);
   byId("publicRecord").replaceChildren(...[["Year built", record.yearBuilt ? String(record.yearBuilt) : "Not available"], ...publicRecordRows(record)].map(([label, value]) => {

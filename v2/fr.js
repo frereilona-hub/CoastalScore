@@ -8,6 +8,11 @@ window.COASTAL_FR = {
   texts: {
     "Reading the official sources. This can take up to 30 seconds.": "Lecture des sources officielles. Cela peut prendre jusqu’à 30 secondes.",
     "/ 100": "/ 100",
+    "The rest of the lot is being checked.": "Le reste du terrain est en cours de vérification.",
+    "Score being worked out": "Calcul du score en cours",
+    "First score: it may still move a little while the property record loads.": "Premier score : il peut encore bouger un peu pendant le chargement de la fiche du bien.",
+    "Each result appears as soon as its official source answers.": "Chaque résultat s’affiche dès que sa source officielle répond.",
+    "Saved. Some data is still loading: stay on this page a moment.": "Enregistré. Des données chargent encore : restez un instant sur cette page.",
     "Built before 1995: more exposed to wind.": "Construit avant 1995 : plus exposé au vent.",
     "Flooding": "Inondation",
     "Hurricanes": "Ouragans",

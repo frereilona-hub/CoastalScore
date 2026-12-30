@@ -44,6 +44,7 @@ export async function assessConfirmedPropertyLocation({
   confirmed,
   femaWorkerUrl,
   nwsWorkerUrl,
+  onEvidence = () => {}, // called with each record as soon as it arrives
   fetchImpl = fetch
 }) {
   if (!preparedLocation || preparedLocation.geocode?.status !== "matched") {
@@ -53,13 +54,14 @@ export async function assessConfirmedPropertyLocation({
     throw new Error("Explicit coordinate confirmation is required before hazard lookups");
   }
   const { latitude, longitude } = preparedLocation.geocode.coordinates;
+  const announce = (record) => { onEvidence(record); return record; };
   const [fema, nws] = await Promise.all([
     lookupFemaPoint({
       workerUrl: femaWorkerUrl, latitude, longitude, fetchImpl
-    }),
+    }).then(announce),
     lookupActiveNwsAlerts({
       latitude, longitude, workerUrl: nwsWorkerUrl, fetchImpl
-    })
+    }).then(announce)
   ]);
   const climateAssessment = assessClimateEvidence([fema, nws]);
   return {

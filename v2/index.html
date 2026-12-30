@@ -53,7 +53,7 @@ body:not(.details) .overview{grid-template-columns:minmax(0,760px)}
 .loading:not(.details) .overview,.located:not(.details) .overview{display:none}
 .loading .mode,.loading .hero h1,.loading .lead,.loading .offer,.located .offer,.placing .offer{display:none}
 #quick{max-width:760px;padding-block:clamp(24px,4vw,44px)}
-.loading:not(.located) .answer{display:none}.located .waiting{display:none}
+.loading:not(.preview) .answer{display:none}.located .waiting,.preview .waiting{display:none}.preview #quick .actions,.preview #quickUnit{display:none}
 .waiting{padding:18px;border-radius:14px;background:var(--soft)}
 .big{display:flex;align-items:center;gap:20px;margin:18px 0 6px;padding:22px;border-radius:16px;background:var(--sea);color:#fff}
 .big b{flex:none;white-space:nowrap;font-size:72px;line-height:1;letter-spacing:-3px;font-variant-numeric:tabular-nums}.big b small{font-size:20px;font-weight:600;letter-spacing:0;color:#c3dbe4}

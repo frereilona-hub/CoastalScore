@@ -108,6 +108,39 @@ function currentFinancialInputs() {
 const levelOf = (points) => points === null ? "" : points >= 70 ? "lower" : points >= 45 ? "moderate" : "high";
 const LEVELS = { "": "Not available", lower: "Lower risk", moderate: "Moderate risk", high: "High risk" };
 
+const floodOf = (records) => records.find((item) => item?.metric === "fema_nfhl_point_lookup");
+function climateInputs(records, climate) {
+  const flood = floodOf(records);
+  return {
+    floodRisk: assessFloodScreening(flood?.status === "estimated" ? { ...flood, status: "verified" } : flood).score,
+    annualLossPer100k: climate.annualLossPer100k,
+    seaLevel: records.find((item) => item?.metric === "coastal_elevation_sea_level")?.value?.seaLevel
+  };
+}
+
+/**
+ * Shows each risk as soon as its source answers, before the property record is known.
+ * The rest of the lot can only make the flood zone worse: unless it is already high, neither
+ * its level nor a score is shown before that check.
+ */
+function renderPreview(records) {
+  const climate = buildClimateDashboard(records);
+  const result = calculateOverallScore(climateInputs(records, climate));
+  renderQuick(result, climate, records);
+  const has = (metric) => records.some((item) => item.metric === metric);
+  const wait = (id, text = "") => { byId(id).dataset.level = ""; byId(id).textContent = "Loading…"; byId(id + "Text").textContent = text; };
+  const highFlood = levelOf(result.points.flood) === "high";
+  if (!has("fema_nfhl_point_lookup")) wait("quickFlood");
+  else if (!highFlood && result.points.flood !== null) wait("quickFlood", "The rest of the lot is being checked.");
+  if (!has("fema_national_risk_index")) wait("quickStorm");
+  if (!has("coastal_elevation_sea_level")) wait("quickSea");
+  const early = highFlood && result.score !== null;
+  if (!early) byId("quickScore").textContent = "…";
+  byId("quickLabel").textContent = early ? result.label : "Score being worked out";
+  byId("quickNote").textContent = early ? "First score: it may still move a little while the property record loads." : "Each result appears as soon as its official source answers.";
+  document.body.classList.add("preview");
+}
+
 /** The short answer: the score and what weighs on it, in plain words. */
 function renderQuick(result, climate, records) {
   const seaLoading = coastalPending && result.points.sea === null;
@@ -137,6 +170,7 @@ function renderQuick(result, climate, records) {
 
 /** One stage at a time: "placing" the pin, "loading", then "located" with the results. */
 function setStage(stage) {
+  document.body.classList.remove("preview");
   for (const name of ["placing", "loading", "located"]) document.body.classList.toggle(name, name === stage);
   if (stage === "placing") window.setTimeout(() => map?.invalidateSize(), 0);
 }
@@ -160,12 +194,9 @@ function renderOverall() {
   const records = climateEvidenceRecords;
   const climate = buildClimateDashboard(records);
   const financial = byId("financialRiskScore");
-  const flood = records.find((item) => item?.metric === "fema_nfhl_point_lookup");
-  const copy = flood?.status === "estimated"; // the county or ArcGIS copy of the FEMA map
+  const copy = floodOf(records)?.status === "estimated"; // the county or ArcGIS copy of the FEMA map
   const result = calculateOverallScore({
-    floodRisk: assessFloodScreening(copy ? { ...flood, status: "verified" } : flood).score,
-    annualLossPer100k: climate.annualLossPer100k,
-    seaLevel: records.find((item) => item?.metric === "coastal_elevation_sea_level")?.value?.seaLevel,
+    ...climateInputs(records, climate),
     financialRisk: financial.closest(".figure").hidden || !/^\d+$/.test(financial.textContent) ? null : Number(financial.textContent),
     yearBuilt: currentProfile().year
   });
@@ -348,6 +379,7 @@ let analyzedAddress = "";
 let knownPin = null; // spot clicked on the parcel map, for that address only
 let savedLookup = null;
 let coastalPending = false;
+let pendingSources = 0; // slow sources still expected for the results on screen
 let figuresChanged = false; // since the last save
 const exampleInputs = new Set(); // price or rent still at the example value
 const EXAMPLE_PRICE = byId("price").defaultValue;
@@ -556,11 +588,11 @@ function saveForComparison() {
       address: analyzedAddress, record: propertyRecord, evidence: climateEvidenceRecords,
       scenario: calculateOperatingScenario(currentFinancialInputs()), inputs: currentFinancialInputs(), examples: [...exampleInputs], estimated: taxEstimated ? ["tax"] : [],
       facts: { ...currentProfile(), priceSource: editedByUser.has("price") ? "entered" : priceSource, rentSource: editedByUser.has("rent") ? "entered" : "area" },
-      pending: coastalPending ? 1 : 0
+      pending: pendingSources
     }));
     savedLookup = lookupNumber;
     figuresChanged = false;
-    setSaveState(true, coastalPending ? "Saved. Sea-level data is still loading: stay on this page a moment." : "Saved in this browser.", !coastalPending);
+    setSaveState(true, pendingSources ? "Saved. Some data is still loading: stay on this page a moment." : "Saved in this browser.", !pendingSources);
   } catch {
     setSaveState(true, "Browser storage is unavailable. Check your browser settings.");
   }
@@ -976,26 +1008,48 @@ async function confirmPropertyLocation() {
     }
   };
   clearParcel();
+  neighborhoodSnapshot = null; // the rent of the previous pin
   const lookup = lookupNumber;
   const coordinates = { ...selectedCoordinates };
   try {
     const coastalLookup = loadCoastalEvidence(coordinates, { fetchImpl: fetchWithRetry });
     renderSchools(null);
     loadNearbySchools(coordinates, fetchWithRetry).then((found) => { if (lookup === lookupNumber) renderSchools(found); });
-    const [result, neighborhood, record, hazardIndex] = await Promise.all([assessConfirmedPropertyLocation({
+    const early = [];
+    let showEarly = true, femaArrived;
+    const femaLookup = new Promise((resolve) => { femaArrived = resolve; });
+    const preview = (record) => {
+      if (!showEarly || lookup !== lookupNumber) return;
+      early.push(record);
+      renderPreview(early);
+      if (early.length === 1) byId("quick").scrollIntoView({ block: "start" });
+    };
+    coastalLookup.then(preview, () => {});
+    const hazardLookup = loadHazardIndex(coordinates, fetchWithRetry);
+    hazardLookup.then(preview);
+    // Alerts and area statistics are not part of the score: nobody waits for them.
+    const assessment = assessConfirmedPropertyLocation({
       preparedLocation: confirmedLocation,
       confirmed: true,
       femaWorkerUrl: byId("femaWorkerUrl").value.trim(),
       nwsWorkerUrl: byId("nwsWorkerUrl").value.trim(),
+      onEvidence: (record) => {
+        if (record.metric !== "fema_nfhl_point_lookup") return;
+        femaArrived(record);
+        preview(record);
+      },
       fetchImpl: fetchWithRetry
-    }), loadNeighborhoodSnapshot({
+    });
+    const neighborhoodLookup = loadNeighborhoodSnapshot({
       coordinates,
       censusWorkerUrl: byId("censusProxyUrl").value.trim(),
       censusLookup: fetchCensusJsonp,
       fetchImpl: fetchWithRetry
-    }), loadPropertyRecord(coordinates, fetchWithRetry),
-    loadHazardIndex(coordinates, fetchWithRetry)]);
-    const flood = await addParcelZones(result.climateEvidence.find((item) => item.metric === "fema_nfhl_point_lookup"), record.outline,
+    });
+    const [fema, record, hazardIndex] = await Promise.all([
+      Promise.race([femaLookup, assessment.then(() => femaLookup)]), // a refused lookup must not wait forever
+      loadPropertyRecord(coordinates, fetchWithRetry), hazardLookup]);
+    const flood = await addParcelZones(fema, record.outline,
       (point) => lookupFemaPoint({
         workerUrl: byId("femaWorkerUrl").value.trim(), ...point,
         fetchImpl: (url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(7000) })
@@ -1004,15 +1058,17 @@ async function confirmPropertyLocation() {
     if (wanted) await addPalmBeachRooms(wanted.record, fetchWithRetry);
     if (lookup !== lookupNumber) return;
     byId("evidencePanel").classList.remove("hidden");
-    const evidence = [...result.climateEvidence.map((item) => item.metric === flood?.metric ? flood : item), hazardIndex];
-    neighborhoodSnapshot = neighborhood;
+    showEarly = false;
+    const evidence = [flood, hazardIndex];
+    // What already arrived is shown at once, so that the score does not lose the sea level for a moment.
+    const seaKnown = early.find((item) => item.metric === "coastal_elevation_sea_level");
     confirmedPlace = { coordinates, outline: record.outline || null };
     showPropertyRecord(record);
-    coastalPending = true;
+    coastalPending = !seaKnown;
+    pendingSources = 3;
     prefillFinancials();
     restoreSavedInputs();
-    renderNeighborhood(neighborhoodSnapshot);
-    showEvidence(evidence);
+    showEvidence(seaKnown ? [...evidence, seaKnown] : evidence);
     const floodScreen = assessFloodScreening(flood?.status === "estimated" ? { ...flood, status: "verified" } : flood);
     byId("floodScreenScore").textContent = floodScreen.score === null ? "—" : String(floodScreen.score);
     byId("floodScreenLabel").textContent = floodScreen.label;
@@ -1020,17 +1076,28 @@ async function confirmPropertyLocation() {
       ? [floodScreen.explanation, " ", "Flood zone read from a copy of the FEMA map: check the official map."] : floodScreen.explanation);
     byId("floodFigure").dataset.level = floodScreen.score >= 70 ? "high" : "";
     setStage("located");
-    byId("quick").scrollIntoView({ block: "start" });
+    if (!early.length) byId("quick").scrollIntoView({ block: "start" });
     byId("locationState").textContent = "Location confirmed";
     byId("addressStatus").textContent =
       "Location confirmed. Results are below, each with its source.";
     setSaveState(true);
     // NOAA is the slowest source: show everything else first.
-    byId("climateCoastalState").textContent = "Loading…";
+    if (!seaKnown) byId("climateCoastalState").textContent = "Loading…";
+    byId("climateAlertsState").textContent = "Loading…";
     const coastal = await coastalLookup;
     if (lookup !== lookupNumber) return;
     coastalPending = false;
-    showEvidence([...evidence, coastal]);
+    if (!seaKnown) {
+      showEvidence([...evidence, coastal]);
+      byId("climateAlertsState").textContent = "Loading…";
+    }
+    const [result, neighborhood] = await Promise.all([assessment, neighborhoodLookup]);
+    if (lookup !== lookupNumber) return;
+    pendingSources = 0;
+    neighborhoodSnapshot = neighborhood;
+    renderNeighborhood(neighborhood);
+    prefillFinancials(); // brings the local rent; figures typed meanwhile are kept
+    showEvidence([flood, ...result.climateEvidence.filter((item) => item.metric !== flood.metric), hazardIndex, coastal]);
     setClientPage(true); // only once every source has answered
     // Completes a record saved early, unless the user has changed the figures since.
     if (savedLookup === lookup && !figuresChanged) saveForComparison();

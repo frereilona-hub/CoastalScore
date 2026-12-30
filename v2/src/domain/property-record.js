@@ -171,7 +171,7 @@ function stateUnit(row) {
 }
 
 // The county's address field can end with the unit number: keep the street only.
-function siteStreet(row) {
+export function siteStreet(row) {
   const unit = String(row?.TRUE_SITE_UNIT || "").trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const address = String(row?.TRUE_SITE_ADDR || "").trim();
   return unit ? address.replace(new RegExp(`(?:\\s+(?:UNIT|APT|STE|NO)\\.?:?)?[\\s#]+${unit}$`, "i"), "") : address;

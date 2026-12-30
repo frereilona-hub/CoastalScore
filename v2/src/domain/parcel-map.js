@@ -3,7 +3,7 @@
  * The maps of Miami-Dade, Broward and Palm Beach draw parcels faster than the state's.
  * Miami-Dade gives the address too; elsewhere it comes from the statewide cadastre. Owner names are never requested.
  */
-import { MIAMI_DADE_LOTS, nearMiamiDade, STATE_LAYER, BROWARD_LAYER, nearBroward, splitUnit } from "./property-record.js";
+import { MIAMI_DADE_LOTS, nearMiamiDade, STATE_LAYER, BROWARD_LAYER, nearBroward, splitUnit, siteStreet } from "./property-record.js";
 import { PALM_BEACH_LAYER, nearPalmBeach } from "./palm-beach.js";
 
 const ADDRESS_FIELDS = "CO_NO,PARCEL_ID,DOR_UC,PHY_ADDR1,PHY_ADDR2,PHY_CITY,PHY_ZIPCD";
@@ -11,8 +11,8 @@ const CONDO_USE = "004";
 const COUNTIES = [
   {
     near: nearMiamiDade, layer: MIAMI_DADE_LOTS, id: "FOLIO", number: 23, pattern: /^\d{13}$/, condo: null,
-    fields: "FOLIO,TRUE_SITE_ADDR_NO_UNIT,TRUE_SITE_CITY,TRUE_SITE_ZIP_CODE",
-    row: (item) => ({ CO_NO: 23, PARCEL_ID: item.FOLIO, PHY_ADDR1: item.TRUE_SITE_ADDR_NO_UNIT, PHY_CITY: item.TRUE_SITE_CITY, PHY_ZIPCD: String(item.TRUE_SITE_ZIP_CODE || "").slice(0, 5) })
+    fields: "FOLIO,TRUE_SITE_ADDR,TRUE_SITE_UNIT,TRUE_SITE_CITY,TRUE_SITE_ZIP_CODE",
+    row: (item) => ({ CO_NO: 23, PARCEL_ID: item.FOLIO, PHY_ADDR1: siteStreet(item), PHY_CITY: item.TRUE_SITE_CITY, PHY_ZIPCD: String(item.TRUE_SITE_ZIP_CODE || "").slice(0, 5) })
   },
   { near: nearBroward, layer: BROWARD_LAYER, id: "FOLIO", number: 16, pattern: /^[A-Z0-9]{12}$/, condo: /^(\d{6}[A-Z]{2})/ },
   { near: nearPalmBeach, layer: PALM_BEACH_LAYER, id: "PARCEL_NUMBER", number: 60, pattern: /^\d{17}$/, condo: null }

@@ -399,7 +399,7 @@ test("gives the official address of the lot under a point", async () => {
     const asked = [];
     const answer = async (url) => {
       asked.push(String(url));
-      return json({ features: String(url).includes("Cadastral") ? [{ properties: row("1340 LINCOLN RD") }] : [{ geometry: ringed, properties: { FOLIO: "0141150071580", TRUE_SITE_ADDR_NO_UNIT: address, TRUE_SITE_CITY: "Miami", TRUE_SITE_ZIP_CODE: "33145-1234" } }] });
+      return json({ features: String(url).includes("Cadastral") ? [{ properties: row("1340 LINCOLN RD") }] : [{ geometry: ringed, properties: { FOLIO: "0141150071580", TRUE_SITE_ADDR: address, TRUE_SITE_CITY: "Miami", TRUE_SITE_ZIP_CODE: "33145-1234" } }] });
     };
     const found = await describeParcels(await loadParcels({ south: 25.745, north: 25.747, west: -80.237, east: -80.235 }, answer), answer);
     urls.push(...asked);
@@ -435,8 +435,8 @@ test("finds a condo's units by the state's street when the county gives no build
 });
 
 test("never asks the county for the address field it does not have", () => {
-  for (const file of ["property-record.js", "miami-dade-address.js"]) {
-    const code = fs.readFileSync(path.join(__dirname, "../src/domain", file), "utf8").split("MIAMI_DADE_LOTS")[0];
+  for (const file of ["property-record.js", "miami-dade-address.js", "parcel-map.js"]) {
+    const code = fs.readFileSync(path.join(__dirname, "../src/domain", file), "utf8");
     assert.doesNotMatch(code, /TRUE_SITE_ADDR_NO_UNIT/);
   }
 });

@@ -143,3 +143,16 @@ test("does not place a street address on a city-level result", async () => {
   assert.equal(normalizeOpenStreetMapResponse(
     [{ lat: "25.7", lon: "-80.1", address: { city: "Miami" } }], "999 Nowhere St, Miami, FL").status, "no_match");
 });
+
+test("without the Census, the county still places the address as typed", async () => {
+  const { geocodeUsAddress } = await loadAdapter();
+  const asked = [];
+  const result = await geocodeUsAddress({
+    address: "4141 North Meridian Avenue, Miami Beach, FL 33140",
+    censusLookup: async () => { throw new Error("blocked"); },
+    refineLocation: async (place) => { asked.push(place.matchedAddress); return { ...place, matchType: "county_property_point" }; },
+    fetchImpl: async () => ({ ok: true, json: async () => [{ lat: "25.81", lon: "-80.13", display_name: "4141, North Meridian Avenue", address: { house_number: "4141" } }] })
+  });
+  assert.equal(result.matchType, "county_property_point");
+  assert.deepEqual(asked, ["4141 N MERIDIAN AVE, MIAMI BEACH, FL 33140"]);
+});

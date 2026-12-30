@@ -5,6 +5,7 @@
  */
 import { MIAMI_DADE_LOTS, nearMiamiDade, STATE_LAYER, BROWARD_LAYER, nearBroward, splitUnit, siteStreet, COUNTY_LAYER } from "./property-record.js";
 import { PALM_BEACH_LAYER, nearPalmBeach } from "./palm-beach.js";
+import { fetchCounty } from "./county-fields.js";
 
 const ADDRESS_FIELDS = "CO_NO,PARCEL_ID,DOR_UC,PHY_ADDR1,PHY_ADDR2,PHY_CITY,PHY_ZIPCD";
 const CONDO_USE = "004";
@@ -21,7 +22,7 @@ const COUNTIES = [
 async function search(layer, params, fetchImpl) {
   const url = new URL(layer);
   url.search = new URLSearchParams({ f: "geojson", outSR: "4326", ...params });
-  const response = await fetchImpl(url.toString());
+  const response = await fetchCounty(url.toString(), fetchImpl);
   const payload = response.ok ? await response.json() : null;
   if (!Array.isArray(payload?.features)) throw new Error("The parcel service did not answer.");
   return payload.features;

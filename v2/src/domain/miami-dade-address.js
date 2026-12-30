@@ -3,6 +3,8 @@
  * nothing and the FEMA zone can differ from the building's. Miami-Dade publishes
  * one official point per property address, so use it when the county has a match.
  */
+import { fetchCounty } from "./county-fields.js";
+
 // The county's own server (gisfs.miamidade.gov) often hangs, so use its ArcGIS Online copy.
 const ADDRESS_LAYER = "https://services.arcgis.com/8Pc9XBTAsYuxx9Ny/arcgis/rest/services/PaGISView_gdb/FeatureServer/0/query";
 const SEARCH_RADIUS_DEGREES = 0.004; // about 400 m: the same street name exists in several cities
@@ -32,7 +34,7 @@ export async function refineMiamiDadeLocation(geocode, fetchImpl = fetch) {
     geometryType: "esriGeometryEnvelope", inSR: "4326", spatialRel: "esriSpatialRelIntersects",
     outFields: "TRUE_SITE_ADDR,TRUE_SITE_UNIT", outSR: "4326", resultRecordCount: "50", f: "json"
   });
-  const response = await fetchImpl(url.toString());
+  const response = await fetchCounty(url.toString(), fetchImpl);
   if (!response.ok) return null;
   const match = (await response.json())?.features?.find((item) => siteStreet(item.attributes).toUpperCase() === address);
   const x = match?.geometry?.x, y = match?.geometry?.y;

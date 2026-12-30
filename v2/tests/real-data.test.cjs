@@ -434,7 +434,7 @@ test("finds a condo's units by the state's street when the county gives no build
   assert.deepEqual(record.units.map((item) => item.label), ["1810"]);
 });
 
-test("never asks the county for the address field it does not have", () => {
+test("only one file knows the county's other name for the street field", () => {
   for (const file of ["property-record.js", "miami-dade-address.js", "parcel-map.js"]) {
     const code = fs.readFileSync(path.join(__dirname, "../src/domain", file), "utf8");
     assert.doesNotMatch(code, /TRUE_SITE_ADDR_NO_UNIT/);

@@ -8,6 +8,7 @@
  *  - Palm Beach County: last sale; bedrooms and bathrooms come from palm-beach.js.
  */
 import { joinPieces } from "./parcel-pin.js";
+import { fetchCounty } from "./county-fields.js";
 import { PALM_BEACH, PALM_BEACH_LAYER, PALM_BEACH_FIELDS, PALM_BEACH_PARCEL, nearPalmBeach, palmBeachSale, addPalmBeachRooms } from "./palm-beach.js";
 
 export const STATE_LAYER = "https://services9.arcgis.com/Gh9awoU677aKree0/arcgis/rest/services/Florida_Statewide_Cadastral/FeatureServer/0/query";
@@ -48,7 +49,7 @@ const positive = (value) => {
 async function queryOnce(layer, params, fetchImpl) {
   const url = new URL(layer);
   url.search = new URLSearchParams({ outSR: "4326", f: "geojson", ...params });
-  const response = await fetchImpl(url.toString());
+  const response = await fetchCounty(url.toString(), fetchImpl);
   if (!response.ok) throw new Error("Property records returned HTTP " + response.status + ".");
   const payload = await response.json();
   if (!Array.isArray(payload?.features)) throw new Error("Property records returned an unexpected response.");

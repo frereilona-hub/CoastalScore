@@ -46,6 +46,25 @@ input,select{width:100%;min-height:46px;padding:9px 12px;border:1px solid #b9c8d
 .located .search{margin-top:20px}
 .located #confirmLocation{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px #b9c8d2}
 
+/* The short answer comes first; everything else waits behind one button. */
+#quick{display:none}.loading #quick,.located #quick{display:block}
+body:not(.details) .tabs,body:not(.details) .panels,body:not(.placing):not(.details) #locationPanel,.placing:not(.details) #keyFigures{display:none}
+body:not(.details) .overview{grid-template-columns:minmax(0,760px)}
+.loading:not(.details) .overview,.located:not(.details) .overview{display:none}
+.loading .mode,.loading .hero h1,.loading .lead,.loading .offer,.located .offer,.placing .offer{display:none}
+#quick{max-width:760px;padding-block:clamp(24px,4vw,44px)}
+.loading:not(.located) .answer{display:none}.located .waiting{display:none}
+.waiting{padding:18px;border-radius:14px;background:var(--soft)}
+.big{display:flex;align-items:center;gap:20px;margin:18px 0 6px;padding:22px;border-radius:16px;background:var(--sea);color:#fff}
+.big b{flex:none;white-space:nowrap;font-size:72px;line-height:1;letter-spacing:-3px;font-variant-numeric:tabular-nums}.big b small{font-size:20px;font-weight:600;letter-spacing:0;color:#c3dbe4}
+.big span{font-size:20px;font-weight:700;line-height:1.25}
+.risks{margin:14px 0 0;padding:0;list-style:none}
+.risks li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:center;padding:15px 0;border-top:1px solid var(--line)}
+.risks li:first-child{border:0}.risks p{grid-column:1/-1;font-size:15px;color:var(--muted)}
+.level{padding:5px 12px;border-radius:20px;background:var(--soft);color:var(--ink);font-size:15px;font-weight:700;white-space:nowrap}
+.level[data-level=high]{background:#fdeae5;color:#a93419}.level[data-level=moderate]{background:#fff0d6;color:#7a4a05}.level[data-level=lower]{background:var(--foam);color:#04524d}
+#quick .actions .btn{flex:1 1 220px}
+
 /* Map and key figures */
 .overview{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(24px,4vw,56px);padding-block:clamp(28px,4vw,48px)}
 #propertyMap{height:430px;margin:14px 0 10px;border-radius:14px;background:var(--soft);z-index:0}
@@ -112,9 +131,9 @@ footer{padding-block:28px;background:var(--sea);color:#c3dbe4;font-size:14px}
 footer summary{color:#fff}footer .three{margin-bottom:18px}footer .mini strong{font-size:16px;color:#fff}footer .mini .sub{color:#c3dbe4}
 
 @media(max-width:900px){.overview,.two{grid-template-columns:minmax(0,1fr)}.hazard,.hazard:nth-child(n+4){grid-column:span 3}.hazard:last-child{grid-column:1/-1}}
-.brand img{flex:none}@media(max-width:600px){.brand{gap:6px;font-size:19px}.brand img{width:28px;height:28px}.account-link{padding:6px 10px}.account-link span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.search{flex-direction:column}.search input{flex:none}#propertyMap{height:320px}.hazard,.hazard:nth-child(n+4){grid-column:1/-1}.formgrid{gap:12px}.value{font-size:34px}.hero .switch.mode{display:flex}.switch.mode button{flex:1}.tabs button{padding:0 13px}.tabs button:first-child{margin-left:-13px}}
+.brand img{flex:none}@media(max-width:600px){.brand{gap:6px;font-size:19px}.brand img{width:28px;height:28px}.account-link{padding:6px 10px}.account-link span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.search{flex-direction:column}.search input{flex:none}#propertyMap{height:320px}.hazard,.hazard:nth-child(n+4){grid-column:1/-1}.formgrid{gap:12px}.value{font-size:34px}body:not(.located):not(.loading) .hero .switch.mode{display:flex}.switch.mode button{flex:1}.tabs button{padding:0 13px}.tabs button:first-child{margin-left:-13px}}
 #videoDialog{width:min(920px,94vw);padding:12px;border:0;border-radius:16px}#videoDialog::backdrop{background:#041c2bcc}#videoDialog video{display:block;width:100%;aspect-ratio:16/9;margin-bottom:10px;border-radius:10px;background:#0b3148}
-@media print{.hero,.overview,.tabs,.panel:not(#panel-report),footer,#printReport,#comparisonPanel{display:none!important}#panel-report{display:block!important}@page{margin:12mm}body{font-size:12px;line-height:1.35}.panels{padding:0}#panel-report>.sub{display:none}#panel-report .evidence-item{break-inside:avoid;padding:4px 0}#reportSummary strong,#reportSummary small,#reportSummary .sub{font-size:12px}.print-brand{display:block!important}}
+@media print{.details #quick,.hero,.overview,.tabs,.panel:not(#panel-report),footer,#printReport,#comparisonPanel{display:none!important}#panel-report{display:block!important}@page{margin:12mm}body{font-size:12px;line-height:1.35}.panels{padding:0}#panel-report>.sub{display:none}#panel-report .evidence-item{break-inside:avoid;padding:4px 0}#reportSummary strong,#reportSummary small,#reportSummary .sub{font-size:12px}.print-brand{display:block!important}}
 </style>
 </head>
 <body>
@@ -131,19 +150,32 @@ footer summary{color:#fff}footer .three{margin-bottom:18px}footer .mini strong{f
 <h1 id="workspaceTitle">Understand a property before you invest.</h1>
 <p class="lead" id="workspaceDescription">Check its location, explore climate evidence and estimate rental returns — all in one place.</p>
 <div class="switch mode" role="group" aria-label="Choose a workspace"><button type="button" class="active" id="investorMode" aria-pressed="true">I invest</button><button type="button" id="agentMode" aria-pressed="false">I am an agent</button></div>
-<p><strong>Launch offer: 1 month free (30 days), no credit card. After that, a paid subscription starts at $19 per month.</strong> The free month will start when subscriptions open.</p>
+<p class="offer"><strong>Launch offer: 1 month free (30 days), no credit card. After that, a paid subscription starts at $19 per month.</strong> The free month will start when subscriptions open.</p>
 <div class="search" id="propertySearch"><input id="address" aria-label="Property address" placeholder="Florida address or listing link"><button class="btn" id="analyze">Analyze this property</button><button class="btn secondary" type="button" id="watchVideo">Watch the video</button></div>
 <dialog id="videoDialog" aria-label="CoastalScore video"><video controls playsinline preload="none"><track kind="captions"></video><button class="btn" type="button" id="closeVideo">Close</button></dialog>
 <p id="addressStatus" aria-live="polite">No property selected. Enter an address to start a property analysis.</p>
 </div></header>
 <main>
+<section class="wrap" id="quick" aria-live="polite"><h2 id="quickTitle"></h2>
+<p class="waiting">Reading the official sources. This takes a few seconds.</p>
+<div class="answer"><div class="big"><b><i id="quickScore" style="font-style:normal">—</i><small> / 100</small></b><span id="quickLabel"></span></div>
+<p class="sub" id="quickNote"></p>
+<ul class="risks">
+<li><h3>Flooding</h3><span class="level" id="quickFlood"></span><p id="quickFloodText"></p></li>
+<li><h3>Hurricanes</h3><span class="level" id="quickStorm"></span><p id="quickStormText"></p></li>
+<li><h3>Sea-level rise</h3><span class="level" id="quickSea"></span><p id="quickSeaText"></p></li>
+<li><h3>Insurance</h3><span class="level">Ask for a quote</span><p>No public source gives the price. Ask for a quote before making an offer.</p></li>
+</ul>
+<p class="notice hidden" id="quickUnit">This building has several apartments. Choose yours in the details for a more exact score.</p>
+<div class="actions"><button class="btn" type="button" id="toggleDetails" aria-expanded="false">See the details</button><button class="btn secondary" type="button" id="checkPin">Wrong building? Move the pin</button></div>
+<p class="sub" style="margin-top:14px">Our own method, not an official rating. Check every result with the official source.</p></div></section>
 <div class="wrap overview">
 <section id="locationPanel"><div class="row"><h2 id="propertyTitle">Property map</h2><span class="pill" id="locationState">Miami map · awaiting address</span></div>
 <div class="switch map-switch" role="group" aria-label="Map background"><button type="button" id="planView" class="active" aria-pressed="true">Map</button><button type="button" id="satelliteView" aria-pressed="false">Satellite</button></div>
 <div id="propertyMap" role="application" aria-label="Interactive property location map"></div>
 <p class="sub hidden" id="photoNote">Aerial photos are blurry here. Miami-Dade, Broward and Palm Beach have sharp ones.</p><p id="parcelStatus" aria-live="polite"></p><p class="sub" id="coordinateReadout">Enter a U.S. address to display its location on the map.</p>
 <div class="actions"><button class="btn" id="confirmLocation" disabled>Confirm location and check hazards</button><button class="btn secondary" id="cancelLocation">Cancel</button></div></section>
-<aside id="keyFigures"><div class="start"><h2>How it works</h2><ol class="steps"><li><h3>Enter a property</h3><span class="sub">Start with a Florida address.</span></li><li><h3>Confirm the location</h3><span class="sub">Check the map pin before reviewing hazards.</span></li><li><h3>Explore the results</h3><span class="sub">Review climate evidence and financial scenarios.</span></li></ol></div>
+<aside id="keyFigures"><div class="start"><h2>How it works</h2><ol class="steps"><li><h3>Enter a property</h3><span class="sub">Start with a Florida address.</span></li><li><h3>See the score</h3><span class="sub">A score out of 100 and the main risks.</span></li><li><h3>Go further if you want</h3><span class="sub">Map, official record, returns and report are one click away.</span></li></ol></div>
 <div class="figures" aria-live="polite"><h2>Key figures</h2>
 <div class="figure"><h3>CoastalScore</h3><strong id="overallLabel">Confirm a property to get its score</strong><div class="value" id="overallScore">—</div><p id="overallYear" hidden></p><p id="overallDetail">Out of 100, higher is better. Our own method, not an official rating.</p><details><summary>How it is calculated</summary><p class="sub">Climate part: flood zone 40%, expected storm damage 30%, sea level 30%. Once your financial figures are complete, returns count for 40% of the score and climate for 60%. The year built moves the storm part by 15 points: up from 2002, down before 1995. This is our own choice, not an official figure. It does not change the flood part: ask the seller for the elevation certificate. Schools and safety are not included.</p></details></div>
 <div class="figure" id="floodFigure"><h3>Flood screening · FEMA</h3><strong id="floodScreenLabel">Awaiting verified FEMA data</strong><div class="value" id="floodScreenScore">—</div><p id="floodScreenDetail">Confirm the property pin and complete a live FEMA lookup to show a mapped flood indicator.</p></div>
@@ -346,7 +378,7 @@ footer summary{color:#fff}footer .three{margin-bottom:18px}footer .mini strong{f
   const target=location.hash.length>1&&document.getElementById(location.hash.slice(1));
   const panel=target&&target.closest('[role="tabpanel"]');
   if(!panel)return;
-  open(document.getElementById(panel.getAttribute("aria-labelledby")));target.scrollIntoView();
+  document.body.classList.add("details");open(document.getElementById(panel.getAttribute("aria-labelledby")));target.scrollIntoView();
  }
  window.addEventListener("hashchange",followHash);
  followHash();

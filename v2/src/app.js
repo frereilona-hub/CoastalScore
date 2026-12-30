@@ -105,6 +105,51 @@ function currentFinancialInputs() {
   };
 }
 
+const levelOf = (points) => points === null ? "" : points >= 70 ? "lower" : points >= 45 ? "moderate" : "high";
+const LEVELS = { "": "Not available", lower: "Lower risk", moderate: "Moderate risk", high: "High risk" };
+
+/** The short answer: the score and what weighs on it, in plain words. */
+function renderQuick(result, climate, records) {
+  const seaLoading = coastalPending && result.points.sea === null;
+  const flood = records.find((item) => item?.metric === "fema_nfhl_point_lookup")?.value;
+  const zone = flood?.higherOnParcel ? flood.parcelZones[0] : flood?.floodZone;
+  const sea = records.find((item) => item?.metric === "coastal_elevation_sea_level")?.value?.seaLevel;
+  byId("quickTitle").textContent = analyzedAddress;
+  byId("quickScore").textContent = result.score === null ? "—" : String(result.score);
+  byId("quickLabel").textContent = result.label;
+  setText(byId("quickNote"), result.score === null ? "One of the main sources did not answer, so no score is shown. Try again in a moment."
+    : seaLoading ? "Sea-level data is still loading: the score may change."
+      : ["The higher the score, the better.", ...(result.points.finance === null ? [] : [" ", "It includes your financial figures."]),
+        ...(result.points.sea === null ? [" ", "Sea level is not counted: no reliable answer here."] : [])]);
+  for (const [id, points] of [["quickFlood", result.points.flood], ["quickStorm", result.points.storm], ["quickSea", result.points.sea]]) {
+    byId(id).dataset.level = levelOf(points);
+    byId(id).textContent = id === "quickSea" && seaLoading ? "Loading…" : LEVELS[levelOf(points)];
+  }
+  setText(byId("quickFloodText"), result.points.flood === null ? "FEMA gives no usable answer at this spot. That does not mean no risk."
+    : [flood.higherOnParcel ? "FEMA zone on part of the lot:" : "FEMA flood zone:", ` ${zone}. `,
+      levelOf(result.points.flood) === "high" ? "Lenders often require flood insurance here." : "This does not mean zero risk."]);
+  setText(byId("quickStormText"), climate.annualLossPer100k === null ? "FEMA has no figure for this hazard in this area."
+    : ["Average damage in the area:", ` ${money(climate.annualLossPer100k)} `, "per year, per $100,000 of building", ". ", ...(result.period === "older" ? ["Built before 1995: more exposed to wind."] : [])]);
+  setText(byId("quickSeaText"), seaLoading ? "" : sea?.result === "water" ? ["Water would reach this spot if the sea rose by", `\u00a0${sea.feet}\u00a0ft.`]
+    : sea?.result === "dry" ? ["No water at this spot, even if the sea rose by", `\u00a0${sea.feet}\u00a0ft.`] : "The NOAA map is inconclusive here: check the official viewer.");
+  byId("quickUnit").classList.toggle("hidden", !(buildingUnits.length && propertyRecord?.status !== "found"));
+}
+
+/** One stage at a time: "placing" the pin, "loading", then "located" with the results. */
+function setStage(stage) {
+  for (const name of ["placing", "loading", "located"]) document.body.classList.toggle(name, name === stage);
+  if (stage === "placing") window.setTimeout(() => map?.invalidateSize(), 0);
+}
+
+function showDetails(open) {
+  document.body.classList.toggle("details", open);
+  byId("toggleDetails").setAttribute("aria-expanded", String(open));
+  byId("toggleDetails").textContent = open ? "Hide the details" : "See the details";
+  if (!open || !map) return;
+  map.invalidateSize();
+  if (selectedCoordinates) map.setView([selectedCoordinates.latitude, selectedCoordinates.longitude], map.getZoom());
+}
+
 const YEAR_NOTES = {
   recent: "Built in 2002 or later, under the statewide building code: storm part raised.",
   middle: "Built between 1995 and 2001: storm part unchanged.",
@@ -125,6 +170,7 @@ function renderOverall() {
     yearBuilt: currentProfile().year
   });
   byId("overallScore").textContent = result.score === null ? "—" : String(result.score);
+  renderQuick(result, climate, records);
   const year = currentProfile().year;
   byId("overallYear").hidden = !records.length;
   setText(byId("overallYear"), ["Year built", ": ", year || (buildingUnits.length && propertyRecord?.status !== "found" ? "choose your apartment to see it" : "Not available")]);
@@ -635,7 +681,8 @@ async function createPropertyDraft() {
   byId("propertyState").textContent = "Geocoding…";
   byId("addressStatus").textContent = "Looking up the address…";
   byId("analyze").disabled = true;
-  document.body.classList.remove("located");
+  setStage("loading");
+  byId("quickTitle").textContent = address;
   byId("confirmLocation").disabled = true;
   byId("evidencePanel").classList.add("hidden");
   clearParcel();
@@ -668,6 +715,7 @@ async function createPropertyDraft() {
     if (lookup !== lookupNumber) return;
     preparedLocation = located;
     if (preparedLocation.geocode.status !== "matched") {
+      setStage("");
       byId("propertyState").textContent = "Not geocoded";
       showLocationError(
         preparedLocation.geocode.limitations?.[0] ||
@@ -684,10 +732,21 @@ async function createPropertyDraft() {
     byId("parcelStatus").textContent = onProperty
       ? "Check that the pin is on the property, then confirm."
       : "Move the pin onto the building before confirming: the flood zone on the street can differ.";
+    // The official record names the lot: the answer can come at once. On the street, the flood zone
+    // may differ from the building's, so the visitor places the pin first.
+    if (!onProperty) setStage("placing");
     showMap(preparedLocation.geocode.coordinates);
-    byId("locationPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+    if (onProperty && selectedCoordinates) {
+      byId("analyze").disabled = false; // the next step has its own lookup number
+      confirmPropertyLocation();
+    }
+    else {
+      setStage("placing");
+      byId("locationPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   } catch (error) {
     if (lookup !== lookupNumber) return;
+    setStage("");
     byId("propertyState").textContent = "Not assessed";
     showLocationError(error?.message || "Address geocoding failed.");
   } finally {
@@ -901,6 +960,8 @@ function showEvidence(evidence) {
 async function confirmPropertyLocation() {
   if (!preparedLocation || !selectedCoordinates) return;
   byId("confirmLocation").disabled = true;
+  setStage("loading");
+  byId("quickTitle").textContent = analyzedAddress;
   byId("locationState").textContent = "Checking sources…";
   setClientPage(false);
   setSaveState(false);
@@ -947,6 +1008,7 @@ async function confirmPropertyLocation() {
     neighborhoodSnapshot = neighborhood;
     confirmedPlace = { coordinates, outline: record.outline || null };
     showPropertyRecord(record);
+    coastalPending = true;
     prefillFinancials();
     restoreSavedInputs();
     renderNeighborhood(neighborhoodSnapshot);
@@ -957,12 +1019,11 @@ async function confirmPropertyLocation() {
     setText(byId("floodScreenDetail"), flood?.status === "estimated" && floodScreen.score !== null
       ? [floodScreen.explanation, " ", "Flood zone read from a copy of the FEMA map: check the official map."] : floodScreen.explanation);
     byId("floodFigure").dataset.level = floodScreen.score >= 70 ? "high" : "";
-    document.body.classList.add("located");
-    byId(window.matchMedia("(max-width:900px)").matches ? "keyFigures" : "locationPanel").scrollIntoView({ block: "start" });
+    setStage("located");
+    byId("quick").scrollIntoView({ block: "start" });
     byId("locationState").textContent = "Location confirmed";
     byId("addressStatus").textContent =
       "Location confirmed. Results are below, each with its source.";
-    coastalPending = true;
     setSaveState(true);
     // NOAA is the slowest source: show everything else first.
     byId("climateCoastalState").textContent = "Loading…";
@@ -975,6 +1036,7 @@ async function confirmPropertyLocation() {
     if (savedLookup === lookup && !figuresChanged) saveForComparison();
   } catch (error) {
     if (lookup !== lookupNumber) return;
+    setStage("placing");
     byId("locationState").textContent = "Lookup incomplete";
     byId("addressStatus").textContent = error?.message || "Hazard lookup could not be completed.";
   } finally {
@@ -987,7 +1049,7 @@ function cancelLocation() {
   preparedLocation = null;
   selectedCoordinates = null;
   clearParcel();
-  document.body.classList.remove("located");
+  setStage("");
   setSaveState(false);
   byId("confirmLocation").disabled = true;
   byId("locationState").textContent = "Miami map · awaiting address";
@@ -1224,6 +1286,16 @@ function closeLockedTools() {
     ? lockNotice(AGENT, "Page client à votre nom", "Client page with your name")
     : lockNotice(INVESTOR, "Rentabilité, comparaison et remarques", "Returns, comparison and remarks"));
 }
+
+byId("toggleDetails").addEventListener("click", () => {
+  const open = !document.body.classList.contains("details");
+  showDetails(open);
+  (open ? document.querySelector(".overview") : byId("quick")).scrollIntoView({ block: "start" });
+});
+byId("checkPin").addEventListener("click", () => {
+  showDetails(true);
+  byId("locationPanel").scrollIntoView({ block: "start" });
+});
 
 byId("planView").addEventListener("click", () => setMapView(false));
 byId("satelliteView").addEventListener("click", () => setMapView(true));

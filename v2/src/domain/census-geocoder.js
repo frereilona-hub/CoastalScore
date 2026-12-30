@@ -196,6 +196,16 @@ function isSameBuilding(result, reference, address) {
   return Math.hypot(north, east) < 300;
 }
 
+// Written out by some people, but never by the counties.
+const POSTAL = {
+  NORTH: "N", SOUTH: "S", EAST: "E", WEST: "W", NORTHEAST: "NE", NORTHWEST: "NW", SOUTHEAST: "SE", SOUTHWEST: "SW",
+  STREET: "ST", AVENUE: "AVE", BOULEVARD: "BLVD", ROAD: "RD", DRIVE: "DR", COURT: "CT", LANE: "LN", PLACE: "PL", TERRACE: "TER", CIRCLE: "CIR"
+};
+const postalAddress = (address) => {
+  const [street, ...rest] = String(address).toUpperCase().split(",");
+  return [street.trim().split(/\s+/).map((word) => POSTAL[word] || word).join(" "), ...rest].join(",");
+};
+
 export async function geocodeUsAddress({ address, proxyUrl, censusLookup = null, refineLocation = null, parcelLookup = null, fetchImpl = fetch }) {
   try {
     buildCensusGeocoderUrl(address);
@@ -220,13 +230,16 @@ export async function geocodeUsAddress({ address, proxyUrl, censusLookup = null,
       }
     }
     const nominatim = await geocodeWithOpenStreetMap(address, fetchImpl);
-    if (nominatim.status === "matched") return nominatim;
+    // Without the Census, the county can still name the property: it reads the address as typed.
+    const onProperty = async (place) => streetLevel || !refineLocation ? null
+      : refineLocation({ ...place, matchedAddress: postalAddress(address) }).catch(() => null);
+    if (nominatim.status === "matched") return await onProperty(nominatim) || nominatim;
     const photon = await geocodeWithPhoton(address, fetchImpl);
     if (streetLevel) {
       if (isSameBuilding(photon, streetLevel, address)) return photon;
       return (parcelLookup && await parcelLookup(streetLevel).catch(() => null)) || streetLevel;
     }
-    if (photon.status === "matched") return photon;
+    if (photon.status === "matched") return await onProperty(photon) || photon;
     if ([photon, nominatim].some(result => result.status === "no_match")) {
       return photon.status === "no_match" ? photon : nominatim;
     }

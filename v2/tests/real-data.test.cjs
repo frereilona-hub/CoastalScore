@@ -418,3 +418,18 @@ test("asks Palm Beach photos by the corners of each map square", async () => {
   assert.equal(hasSharpPhotos({ latitude: 25.75, longitude: -80.24 }), true);
   assert.equal(hasSharpPhotos({ latitude: 27.93, longitude: -82.48 }), false);
 });
+
+test("finds a condo's units by the state's street when the county gives no building record", async () => {
+  const { loadPropertyRecord } = await load("property-record.js");
+  const building = { CO_NO: 23, PARCEL_ID: "0141380740001", DOR_UC: "", JV: 0, PHY_ADDR1: "500 Brickell Ave" };
+  const unit = (folio, number) => ({ properties: { FOLIO: folio, TRUE_SITE_UNIT: number, TRUE_SITE_ADDR_NO_UNIT: "500 BRICKELL AVE", ASSESSED_VAL_CUR: 500000 } });
+  const record = await loadPropertyRecord(pin, async (url) => {
+    const text = decodeURIComponent(String(url)).replace(/\+/g, " ");
+    assert.doesNotMatch(text, /FOLIO LIKE/);
+    if (text.includes("Cadastral")) return json({ features: [{ properties: building }] });
+    if (text.includes("TRUE_SITE_ADDR_NO_UNIT='500 BRICKELL AVE'")) return json({ features: [unit("0141380741000", "1810"), unit("0199999990001", "9")] });
+    return json({ features: [] });
+  });
+  assert.equal(record.status, "units");
+  assert.deepEqual(record.units.map((item) => item.label), ["1810"]);
+});

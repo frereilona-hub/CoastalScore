@@ -125,6 +125,9 @@ function renderOverall() {
     yearBuilt: currentProfile().year
   });
   byId("overallScore").textContent = result.score === null ? "—" : String(result.score);
+  const year = currentProfile().year;
+  byId("overallYear").hidden = !records.length;
+  setText(byId("overallYear"), ["Year built", ": ", year || "Not available"]);
   byId("overallLabel").textContent = !records.length ? "Confirm a property to get its score" : result.label;
   if (result.score === null) return setText(byId("overallDetail"), "Out of 100, higher is better. Our own method, not an official rating.");
   const names = { flood: "Flood zone", storm: "Storm damage", sea: "Sea level", finance: "Returns" };
@@ -394,7 +397,7 @@ async function addUnitRooms(record) {
 function fillProperty(record) {
   propertyRecord = record;
   setText(byId("parcelStatus"), ["Parcel outline shown. Folio:", " " + (record.parcelId || "—")]);
-  byId("publicRecord").replaceChildren(...publicRecordRows(record).map(([label, value]) => {
+  byId("publicRecord").replaceChildren(...[["Year built", record.yearBuilt ? String(record.yearBuilt) : "Not available"], ...publicRecordRows(record)].map(([label, value]) => {
     const item = document.createElement("div");
     item.className = "evidence-item";
     const strong = document.createElement("strong");

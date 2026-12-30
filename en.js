@@ -275,6 +275,8 @@ window.COASTAL_EN = {
   "Acheteurs": "Buyers",
   "Sachez quoi demander avant de faire une offre : devis d’assurance, certificat d’altitude, taxe exacte.": "Know what to ask before making an offer: insurance quote, elevation certificate, exact tax.",
   "Trois abonnements": "Three plans",
+  "Offre de lancement : 1 mois gratuit (30 jours), sans carte bancaire. Ensuite, l’abonnement est payant, à partir de 19 $ par mois.": "Launch offer: 1 month free (30 days), no credit card. After that, a paid subscription starts at $19 per month.",
+  "Le mois gratuit démarrera à l’ouverture des abonnements.": "The free month will start when subscriptions open.",
   "Les abonnements ne sont pas encore en vente. Pendant la version d’essai, tous les outils sont ouverts, sans compte ni carte bancaire.": "Plans are not on sale yet. During the trial version, every tool is open, with no account or credit card.",
   "Découverte": "Discovery",
   "Pour vérifier une adresse avant une visite.": "To check an address before a visit.",

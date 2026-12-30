@@ -14,7 +14,7 @@ export function levelNeeded(pathname) {
   return Object.hasOwn(FILES, name) ? FILES[name] : 0;
 }
 
-const DAY = 86_400_000, USUAL_TRIAL = 7;
+const DAY = 86_400_000, USUAL_TRIAL = 30;
 
 /** Days of free trial, once sales are open. "0" means no trial. */
 export function trialDays(env) {

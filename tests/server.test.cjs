@@ -284,7 +284,8 @@ test("gives each account one free trial, which starts once sales are open", asyn
   site.env.SALES_OPEN = "yes";
   const start = NOW + 20 * DAY, at = async (time) => (await site.ask("access", undefined, { now: time })).level;
   assert.equal(await at(start), 3);
-  assert.equal((await site.ask("me", undefined, { now: start })).user.trialEnd, start + 7 * DAY);
+  assert.equal((await site.ask("me", undefined, { now: start })).user.trialEnd, start + 30 * DAY);
+  site.env.TRIAL_DAYS = "7"; // shorter than a sign-in, so that the end of the trial can be observed
   assert.equal(await at(start + 7 * DAY - 1), 3);
   assert.equal(await at(start + 7 * DAY), 0);
   assert.equal(await open("/v2/", start + 8 * DAY), "/account.html?need=discovery#subscription");

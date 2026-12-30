@@ -54,7 +54,7 @@ Si l'adresse du site change, cliquez encore sur le bouton.
 
 - La règle est dans `server/access.js`. Le serveur refuse les fichiers des outils fermés. Le simulateur de l'accueil et les fiches rapides FEMA sont seulement cachés, car ils font partie de la page d'accueil.
 - Rien n'est bloqué tant que `ACCOUNTS_OPEN` ne vaut pas `yes`.
-- Une fois les ventes ouvertes, chaque compte a 7 jours d'essai avec tous les outils. `TRIAL_DAYS` change cette durée (`0` : pas d'essai).
+- Une fois les ventes ouvertes, chaque compte a 30 jours d'essai avec tous les outils. `TRIAL_DAYS` change cette durée (`0` : pas d'essai).
 - Pour laisser Découverte gratuit pour tous les comptes, il faut le réglage à la main, sans `STRIPE_PRICE_DISCOVERY`.
 
 ## Avant la vraie ouverture

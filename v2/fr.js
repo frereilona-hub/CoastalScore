@@ -6,7 +6,7 @@
  */
 window.COASTAL_FR = {
   texts: {
-    "Reading the official sources. This takes a few seconds.": "Lecture des sources officielles. Cela prend quelques secondes.",
+    "Reading the official sources. This can take up to 30 seconds.": "Lecture des sources officielles. Cela peut prendre jusqu’à 30 secondes.",
     "/ 100": "/ 100",
     "Built before 1995: more exposed to wind.": "Construit avant 1995 : plus exposé au vent.",
     "Flooding": "Inondation",

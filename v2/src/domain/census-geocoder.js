@@ -222,7 +222,10 @@ export async function geocodeUsAddress({ address, proxyUrl, censusLookup = null,
         const census = normalizeCensusGeocoderResponse(await censusLookup(buildCensusGeocoderUrl(address)), address);
         if (census.status === "matched") {
           streetLevel = census;
-          const refined = refineLocation ? await refineLocation(census) : null;
+          const typed = postalAddress(address), street = (text) => String(text || "").split(",")[0].trim();
+          // The Census drops the "N" of "4141 N Meridian Ave", which the county keeps: try it as typed too.
+          const refined = refineLocation ? await refineLocation(census)
+            || (street(typed) !== street(census.matchedAddress) ? await refineLocation({ ...census, matchedAddress: typed }) : null) : null;
           if (refined) return refined;
         }
       } catch {

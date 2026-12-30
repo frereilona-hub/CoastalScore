@@ -156,3 +156,14 @@ test("without the Census, the county still places the address as typed", async (
   assert.equal(result.matchType, "county_property_point");
   assert.deepEqual(asked, ["4141 N MERIDIAN AVE, MIAMI BEACH, FL 33140"]);
 });
+
+test("tries the address as typed when the Census drops part of the street name", async () => {
+  const { geocodeUsAddress } = await loadAdapter();
+  const result = await geocodeUsAddress({
+    address: "4141 N Meridian Ave, Miami Beach, FL 33140",
+    censusLookup: async () => ({ result: { addressMatches: [{ matchedAddress: "4141 MERIDIAN AVE, MIAMI BEACH, FL, 33140", coordinates: { x: -80.133, y: 25.814 } }] } }),
+    refineLocation: async (place) => place.matchedAddress.startsWith("4141 N MERIDIAN AVE") ? { ...place, matchType: "county_property_point" } : null,
+    fetchImpl: async () => { throw new Error("should not run"); }
+  });
+  assert.equal(result.matchType, "county_property_point");
+});

@@ -19,13 +19,13 @@ import { buildClimateDashboard } from "./domain/climate-dashboard.js";
 import { calculateOverallScore } from "./domain/overall-score.js";
 import { renovationPayback } from "./domain/renovation.js";
 import { loadNearbySchools } from "./domain/schools.js";
-import { AGENT, INVESTOR, loadAccess, lock, lockNotice } from "../../access.js";
+import { PRO, loadAccess, lock, lockNotice } from "../../access.js";
 
 // Tools of a plan are loaded only when it opens them: the server refuses these files otherwise.
 const accessLevel = await loadAccess();
 const loadTool = (level, path) => accessLevel >= level ? import(path).catch(() => null) : null;
 const [finance, propertyTax, clientPage] = await Promise.all([
-  loadTool(INVESTOR, "./domain/financial.js"), loadTool(INVESTOR, "./domain/property-tax.js"), loadTool(AGENT, "./domain/client-page.js")
+  loadTool(PRO, "./domain/financial.js"), loadTool(PRO, "./domain/property-tax.js"), loadTool(PRO, "./domain/client-page.js")
 ]);
 const investorTools = Boolean(finance && propertyTax);
 const { calculateOperatingScenario } = finance || { calculateOperatingScenario: () => ({ ok: false, errors: ["locked"] }) };
@@ -1350,10 +1350,10 @@ renderReport();
 refreshFinancials();
 closeLockedTools();
 
-/** Explains, where each closed tool stands, which plan opens it. */
+/** Explains, where each closed tool stands, how to open it. */
 function closeLockedTools() {
   if (!investorTools) {
-    lock(byId("panel-finances"), INVESTOR, "Rentabilité et taxe foncière estimée", "Returns and estimated property tax");
+    lock(byId("panel-finances"), "Rentabilité et taxe foncière estimée", "Returns and estimated property tax");
     byId("financialRiskScore").closest(".figure").hidden = true;
     byId("comparisonPanel").hidden = true;
     byId("saveProperty").hidden = true;
@@ -1362,8 +1362,8 @@ function closeLockedTools() {
   if (clientPage) return;
   for (const id of ["clientPage", "clientPageReport"]) byId(id).hidden = true;
   byId("savePropertyStatus").after(investorTools
-    ? lockNotice(AGENT, "Page client à votre nom", "Client page with your name")
-    : lockNotice(INVESTOR, "Rentabilité, comparaison et remarques", "Returns, comparison and remarks"));
+    ? lockNotice("Page client à votre nom", "Client page with your name")
+    : lockNotice("Rentabilité, comparaison et remarques", "Returns, comparison and remarks"));
 }
 
 byId("toggleDetails").addEventListener("click", () => {

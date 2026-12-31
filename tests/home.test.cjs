@@ -43,7 +43,7 @@ test("the terms say the same things in both languages, and nothing is on sale wi
     const [french, english] = article.split('<div lang="en" hidden>');
     for (const tag of ["<h3>", "<p>", "<li>", "data-company="]) assert.equal(french.split(tag).length, english.split(tag).length, tag + article.slice(0, 30));
   }
-  assert.equal([...html.matchAll(/data-price="/g)].length, 3);
+  assert.equal([...html.matchAll(/data-price="pro"/g)].length, 1);
   assert.match(html, /ne sont pas encore en vente/);
 });
 

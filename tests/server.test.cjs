@@ -26,7 +26,7 @@ function setup(more = {}) {
   const sent = [], DB = database();
   const env = {
     DB, ACCOUNTS_OPEN: "yes", MAIL_FROM: "bonjour@coastalscore.test", EMAIL: { send: async (message) => { sent.push(message); } }, SALES_OPEN: "yes",
-    STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: "whsec_x", STRIPE_PRICE_DISCOVERY: "price_d", STRIPE_PRICE_INVESTOR: "price_i", STRIPE_PRICE_AGENT: "price_a", TRIAL_DAYS: "0", ...more
+    STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: "whsec_x", STRIPE_PRICE_PRO: "price_d", TRIAL_DAYS: "0", ...more
   };
   let jar = "";
   const ask = async (route, body, { now = NOW, origin = SITE, headers = {}, raw } = {}) => {
@@ -58,7 +58,7 @@ function fakeStripe(t) {
     if (route.startsWith("DELETE subscriptions/")) { subscriptions.find(({ id }) => route.endsWith(id)).status = "canceled"; return reply({}); }
     return reply({ error: { type: "unknown" } }, 404);
   });
-  const add = (status, price = "price_i", more = {}) => subscriptions.unshift({ id: "sub_" + subscriptions.length, status, items: { data: [{ price: { id: price }, current_period_end: NOW / 1000 + 86400 }] }, ...more });
+  const add = (status, price = "price_d", more = {}) => subscriptions.unshift({ id: "sub_" + subscriptions.length, status, items: { data: [{ price: { id: price }, current_period_end: NOW / 1000 + 86400 }] }, ...more });
   return { calls, subscriptions, open, add, count: (route) => calls.filter((call) => call.route === route).length };
 }
 
@@ -97,7 +97,7 @@ test("ends sessions on sign-out and after 30 days, and refuses other sites", asy
   const old = jar();
   assert.equal((await ask("me", undefined, { now: NOW + 31 * 86_400_000 })).user, null);
   assert.equal((await ask("logout", {}, { origin: "https://other.test" })).error, "other_site");
-  assert.equal((await ask("checkout", { plan: "agent", accepted: true }, { origin: "null" })).error, "other_site");
+  assert.equal((await ask("checkout", { plan: "pro", accepted: true }, { origin: "null" })).error, "other_site");
   await ask("logout", {});
   use(old);
   assert.equal((await ask("me")).user, null);
@@ -112,24 +112,24 @@ test("stays closed until everything is set", async () => {
   for (const missing of [{ SALES_OPEN: undefined }, { STRIPE_SECRET_KEY: undefined }, { STRIPE_WEBHOOK_SECRET: undefined }]) {
     const { ask, signIn } = setup(missing);
     assert.equal((await signIn()).sales, false);
-    assert.equal((await ask("checkout", { plan: "agent", accepted: true })).error, "sales_closed");
+    assert.equal((await ask("checkout", { plan: "pro", accepted: true })).error, "sales_closed");
   }
 });
 
 test("sends to Stripe only with a known plan and accepted terms, never twice", async (t) => {
   const { ask, signIn, sqlite } = setup(), stripe = fakeStripe(t);
   await signIn();
-  assert.equal((await ask("checkout", { plan: "agent" })).error, "terms_not_accepted");
-  assert.equal((await ask("checkout", { plan: "price_a", accepted: true })).error, "unknown_plan");
-  assert.equal((await ask("checkout", { plan: "agent", accepted: true })).url, "https://checkout.stripe.test/1");
+  assert.equal((await ask("checkout", { plan: "pro" })).error, "terms_not_accepted");
+  assert.equal((await ask("checkout", { plan: "price_d", accepted: true })).error, "unknown_plan");
+  assert.equal((await ask("checkout", { plan: "pro", accepted: true })).url, "https://checkout.stripe.test/1");
   const { body, headers } = stripe.calls.at(-1);
-  assert.deepEqual([body.get("mode"), body.get("line_items[0][price]"), body.get("customer"), headers.Authorization], ["subscription", "price_a", "cus_1", "Bearer sk_test_x"]);
+  assert.deepEqual([body.get("mode"), body.get("line_items[0][price]"), body.get("customer"), headers.Authorization], ["subscription", "price_d", "cus_1", "Bearer sk_test_x"]);
   assert.match(body.get("success_url"), /^https:\/\/coastalscore\.test\//);
   assert.equal(sqlite.prepare("SELECT terms_at FROM users").get().terms_at, NOW);
-  await ask("checkout", { plan: "investor", accepted: true });
+  await ask("checkout", { plan: "pro", accepted: true });
   assert.equal(stripe.open.length, 1, "the first payment page is closed");
   stripe.add("active");
-  assert.equal((await ask("checkout", { plan: "agent", accepted: true })).error, "already_subscribed");
+  assert.equal((await ask("checkout", { plan: "pro", accepted: true })).error, "already_subscribed");
   assert.deepEqual([stripe.count("POST customers"), stripe.count("POST checkout/sessions")], [1, 2]);
   assert.equal((await ask("portal", {})).url, "https://billing.stripe.test/1");
 });
@@ -137,7 +137,7 @@ test("sends to Stripe only with a known plan and accepted terms, never twice", a
 test("believes only signed messages, and reads the present state from Stripe", async (t) => {
   const { ask, signIn, sqlite } = setup(), stripe = fakeStripe(t);
   await signIn();
-  await ask("checkout", { plan: "investor", accepted: true });
+  await ask("checkout", { plan: "pro", accepted: true });
   stripe.add("active");
   const raw = JSON.stringify({ type: "customer.subscription.deleted", data: { object: { customer: "cus_1", status: "canceled" } } });
   const sign = (secret, time = NOW / 1000) => ({ "Stripe-Signature": `t=${time},v1=${"0".repeat(64)},v1=${createHmac("sha256", secret).update(time + "." + raw).digest("hex")}` });
@@ -147,10 +147,10 @@ test("believes only signed messages, and reads the present state from Stripe", a
   const plan = () => ({ ...sqlite.prepare("SELECT plan, status, ending FROM users").get() });
   assert.deepEqual(plan().plan, null);
   assert.equal((await ask("stripe-webhook", undefined, { raw, origin: "https://stripe.com", headers: sign("whsec_x") })).received, true);
-  assert.deepEqual(plan(), { plan: "investor", status: "active", ending: 0 }, "an old message does not undo a newer state");
+  assert.deepEqual(plan(), { plan: "pro", status: "active", ending: 0 }, "an old message does not undo a newer state");
   stripe.subscriptions[0].cancel_at_period_end = true;
   const { user } = await ask("refresh", {});
-  assert.deepEqual([user.plan, user.ending, user.periodEnd], ["investor", true, NOW + 86_400_000]);
+  assert.deepEqual([user.plan, user.ending, user.periodEnd], ["pro", true, NOW + 86_400_000]);
   stripe.subscriptions[0].status = "canceled";
   assert.equal((await ask("refresh", {})).user.plan, null);
 });
@@ -158,7 +158,7 @@ test("believes only signed messages, and reads the present state from Stripe", a
 test("deletes an account only after the payments are stopped", async (t) => {
   const { ask, signIn, sqlite } = setup(), stripe = fakeStripe(t);
   await signIn();
-  await ask("checkout", { plan: "agent", accepted: true });
+  await ask("checkout", { plan: "pro", accepted: true });
   stripe.add("past_due");
   assert.equal((await ask("review", { stars: 4, text: "Clair et rapide.", name: "Marie", role: "buyer", agree: true })).review.status, "waiting");
   assert.equal((await ask("delete-account", {})).error, "not_confirmed");
@@ -174,9 +174,9 @@ test("deletes an account only after the payments are stopped", async (t) => {
 });
 
 test("shows the prices that Stripe charges", async (t) => {
-  const { ask } = setup({ STRIPE_SECRET_KEY: "sk_test_prices", STRIPE_PRICE_AGENT: undefined });
+  const { ask } = setup({ STRIPE_SECRET_KEY: "sk_test_prices" });
   fakeStripe(t);
-  assert.deepEqual((await ask("offer")).plans, { discovery: { amount: 19, currency: "USD", interval: "month" }, investor: { amount: 49.5, currency: "USD", interval: "month" } });
+  assert.deepEqual((await ask("offer")).plans, { pro: { amount: 19, currency: "USD", interval: "month" } });
 });
 
 /** Opens files as the visitor of `setup` and gives their status, or the page they are sent to. */
@@ -190,33 +190,32 @@ function visitor({ env, jar }) {
 const SAMPLES = ["/", "/account.html", "/v2/", "/parcels.html", "/compare.js", "/v2/src/domain/property-tax.js", "/v2/client.html", "/v2/src/domain/client-page.js"];
 const opened = async (open) => { const results = []; for (const name of SAMPLES) results.push(await open(name) === 200 ? 1 : 0); return results.join(""); };
 
-test("gives each plan its own tools, and those of the plans before", async () => {
+test("opens every tool with a paid plan, and none without", async () => {
   const site = setup(), open = visitor(site);
   assert.equal(await opened(open), "11000000");
   assert.deepEqual([await open("/v2/?address=1%20Main%20St"), await open("/compare.js")], ["/account.html?next=%2Fv2%2F%3Faddress%3D1%2520Main%2520St#sign", 403]);
   assert.equal((await site.ask("access")).guest, true);
   await site.signIn();
   assert.equal(await opened(open), "11000000", "an account is not a plan");
-  assert.deepEqual([await open("/v2/"), await open("/v2/client.html")], ["/account.html?need=discovery#subscription", "/account.html?need=agent#subscription"]);
+  assert.deepEqual([await open("/v2/"), await open("/v2/client.html")], ["/account.html?need=pro#subscription", "/account.html?need=pro#subscription"]);
   const set = (plan, status = "active") => site.sqlite.prepare("UPDATE users SET plan = ?, status = ?").run(plan, status);
-  for (const [plan, status, expected, level] of [["discovery", "active", "11110000", 1], ["investor", "active", "11111100", 2], ["agent", "active", "11111111", 3], ["agent", "past_due", "11111111", 3], ["agent", "canceled", "11000000", 0], ["agent", "unpaid", "11000000", 0], [null, "active", "11111111", 3]]) {
+  for (const [plan, status, expected, level] of [["pro", "active", "11111111", 1], ["pro", "past_due", "11111111", 1], ["pro", "canceled", "11000000", 0], ["pro", "unpaid", "11000000", 0], [null, "active", "11111111", 1]]) {
     set(plan, status);
     assert.equal(await opened(open), expected, `${plan} ${status}`);
     assert.equal((await site.ask("access")).level, level);
   }
 });
 
-test("closes nothing before accounts open; before sales, an account opens everything; Discovery is free without a price", async () => {
+test("closes nothing before accounts open; before sales, an account opens everything, also when the plan has no price", async () => {
   assert.equal(await opened(visitor(setup({ ACCOUNTS_OPEN: "no" }))), "11111111");
   const early = setup({ SALES_OPEN: "no" });
   assert.equal(await opened(visitor(early)), "11000000");
   await early.signIn();
   assert.equal(await opened(visitor(early)), "11111111");
-  const free = setup({ STRIPE_PRICE_DISCOVERY: undefined });
-  assert.equal(await opened(visitor(free)), "11000000");
+  const free = setup({ STRIPE_PRICE_PRO: undefined });
+  assert.equal((await free.ask("offer")).sales, false);
   await free.signIn();
-  assert.equal(await opened(visitor(free)), "11110000");
-  assert.equal((await free.ask("access")).level, 1);
+  assert.equal(await opened(visitor(free)), "11111111");
 });
 
 test("cannot be gone around with another spelling of the path", async () => {
@@ -234,17 +233,17 @@ test("locks only files that exist and are published", async () => {
 });
 
 test("checks at Stripe when the paid period is over, and keeps subscribers on an older price", async (t) => {
-  const site = setup({ STRIPE_PRICE_AGENT: "price_new, price_old" }), open = visitor(site), stripe = fakeStripe(t);
+  const site = setup({ STRIPE_PRICE_PRO: "price_new, price_old" }), open = visitor(site), stripe = fakeStripe(t);
   await site.signIn();
-  await site.ask("checkout", { plan: "agent", accepted: true });
+  await site.ask("checkout", { plan: "pro", accepted: true });
   assert.equal(stripe.calls.at(-1).body.get("line_items[0][price]"), "price_new");
   stripe.add("active", "price_old");
-  assert.equal((await site.ask("refresh", {})).user.plan, "agent");
+  assert.equal((await site.ask("refresh", {})).user.plan, "pro");
   const count = () => stripe.count("GET subscriptions"), before = count(), later = NOW + 2 * 86_400_000;
   assert.equal(await open("/v2/client.html"), 200);
   assert.equal(count(), before, "Stripe is not asked at each page");
   stripe.subscriptions[0].status = "canceled";
-  assert.equal(await open("/v2/client.html", later), "/account.html?need=agent#subscription");
+  assert.equal(await open("/v2/client.html", later), "/account.html?need=pro#subscription");
   assert.equal(count(), before + 1);
 });
 
@@ -283,14 +282,12 @@ test("gives each account one free trial, which starts once sales are open", asyn
   assert.equal((await site.signIn()).user.trialEnd, null);
   site.env.SALES_OPEN = "yes";
   const start = NOW + 20 * DAY, at = async (time) => (await site.ask("access", undefined, { now: time })).level;
-  assert.equal(await at(start), 3);
+  assert.equal(await at(start), 1);
   assert.equal((await site.ask("me", undefined, { now: start })).user.trialEnd, start + 30 * DAY);
   site.env.TRIAL_DAYS = "7"; // shorter than a sign-in, so that the end of the trial can be observed
-  assert.equal(await at(start + 7 * DAY - 1), 3);
+  assert.equal(await at(start + 7 * DAY - 1), 1);
   assert.equal(await at(start + 7 * DAY), 0);
-  assert.equal(await open("/v2/", start + 8 * DAY), "/account.html?need=discovery#subscription");
-  site.env.STRIPE_PRICE_DISCOVERY = undefined;
-  assert.equal(await at(start + 8 * DAY), 1);
+  assert.equal(await open("/v2/", start + 8 * DAY), "/account.html?need=pro#subscription");
 });
 
 test("publishes a review only after the owner has read that very text, bad scores included", async () => {
@@ -361,7 +358,7 @@ function shop(t) {
   });
   return { calls, prices, hooks, count: (route) => calls.filter((call) => call.route === route).length };
 }
-const BARE = { OWNER_EMAIL: "patron@exemple.com", STRIPE_SECRET_KEY: "sk_test_owner", STRIPE_WEBHOOK_SECRET: undefined, STRIPE_PRICE_DISCOVERY: undefined, STRIPE_PRICE_INVESTOR: undefined, STRIPE_PRICE_AGENT: undefined };
+const BARE = { OWNER_EMAIL: "patron@exemple.com", STRIPE_SECRET_KEY: "sk_test_owner", STRIPE_WEBHOOK_SECRET: undefined, STRIPE_PRICE_PRO: undefined };
 const bare = (more) => { const site = setup({ ...BARE, ...more }); for (const key of Object.keys(site.env)) if (site.env[key] === undefined) delete site.env[key]; return site; };
 
 test("one button prepares Stripe, then a client can pay the price shown on the home page", async (t) => {
@@ -382,10 +379,10 @@ test("one button prepares Stripe, then a client can pay the price shown on the h
     Object.fromEntries(Object.entries(window.COASTAL_OFFER.plans).map(([plan, amount]) => [plan, [amount, window.COASTAL_OFFER.currency, "month"]])));
   assert.equal(stripe.hooks[0].url, SITE + "/api/stripe-webhook");
   await site.ask("prepare-payments", {});
-  assert.deepEqual([stripe.prices.length, stripe.hooks.length], [3, 1], "a second click makes no doubles");
+  assert.deepEqual([stripe.prices.length, stripe.hooks.length], [1, 1], "a second click makes no doubles");
   site.use(client);
-  assert.equal((await site.ask("checkout", { plan: "agent", accepted: true })).url, "https://checkout.stripe.test/1");
-  assert.equal(stripe.calls.at(-1).body.get("line_items[0][price]"), stripe.prices.find(({ product }) => product === "prod_agent").id);
+  assert.equal((await site.ask("checkout", { plan: "pro", accepted: true })).url, "https://checkout.stripe.test/1");
+  assert.equal(stripe.calls.at(-1).body.get("line_items[0][price]"), stripe.prices.find(({ product }) => product === "prod_pro").id);
   await site.ask("portal", {});
   assert.equal(stripe.calls.at(-1).body.get("configuration"), "bpc_1");
   const raw = JSON.stringify({ type: "customer.subscription.updated", data: { object: { customer: "cus_1" } } }), time = NOW / 1000;
@@ -395,12 +392,12 @@ test("one button prepares Stripe, then a client can pay the price shown on the h
 
 test("a new price keeps the people who pay the old one, and test settings never serve real payments", async (t) => {
   const site = bare(), stripe = shop(t);
-  stripe.prices.push({ id: "price_old", product: "prod_agent", active: true, unit_amount: 5000, currency: "usd", recurring: { interval: "month", interval_count: 1 }, lookup_key: "coastalscore_agent" });
+  stripe.prices.push({ id: "price_old", product: "prod_pro", active: true, unit_amount: 5000, currency: "usd", recurring: { interval: "month", interval_count: 1 }, lookup_key: "coastalscore_pro" });
   await site.signIn("patron@exemple.com");
   await site.ask("prepare-payments", {});
   const { value } = site.sqlite.prepare("SELECT value FROM settings").get();
-  assert.match(JSON.parse(value).env.STRIPE_PRICE_AGENT, /^price_\d,price_old$/);
-  assert.equal(stripe.count("POST products"), 2);
+  assert.match(JSON.parse(value).env.STRIPE_PRICE_PRO, /^price_\d,price_old$/);
+  assert.equal(stripe.count("POST products"), 0);
   site.env.STRIPE_SECRET_KEY = "sk_live_owner";
   const real = await site.ask("payments");
   assert.deepEqual([real.mode, real.ready, real.open], ["live", false, false]);

@@ -33,7 +33,7 @@ Dès que `ACCOUNTS_OPEN` vaut `yes`, il faut un compte pour essayer les outils :
 
 1. Créez un compte sur https://stripe.com et restez en mode test.
 2. Copiez la clé secrète de test (elle commence par `sk_test_`) et collez-la **seulement dans Cloudflare** : le Worker → **Settings → Variables and Secrets**, nom `STRIPE_SECRET_KEY`, type **Secret**.
-3. Sur le site, connectez-vous avec l'e-mail `OWNER_EMAIL`, puis « Mon compte » → « Paiement en ligne » → **Préparer le paiement**. Le bouton crée dans Stripe les trois abonnements, leurs prix, la page client (carte, factures, changement, arrêt) et les messages envoyés au site.
+3. Sur le site, connectez-vous avec l'e-mail `OWNER_EMAIL`, puis « Mon compte » → « Paiement en ligne » → **Préparer le paiement**. Le bouton crée dans Stripe l’abonnement Pro, son prix, la page client (carte, factures, arrêt) et les messages envoyés au site.
 4. Dans Cloudflare, ajoutez la variable `SALES_OPEN` : `yes`.
 5. Faites un essai complet avec la carte de test `4242 4242 4242 4242` : payer, voir l'abonnement, l'arrêter, supprimer le compte.
 6. Pour les vrais paiements : supprimez les comptes d'essai, remplacez la clé par la vraie (`sk_live_`), puis cliquez de nouveau sur **Préparer le paiement**. Tant que la clé de test est en place, n'importe qui peut s'abonner avec la carte de test : ne faites pas connaître le site avant.
@@ -42,20 +42,18 @@ Si l'adresse du site change, cliquez encore sur le bouton.
 
 **Changer un prix :** modifiez-le dans `server/billing.js` et dans `offer.js`, puis cliquez sur « Mettre à jour les prix dans Stripe ». Les abonnés gardent leur ancien prix.
 
-**Réglage à la main (au lieu du bouton) :** secret `STRIPE_WEBHOOK_SECRET` et variables `STRIPE_PRICE_DISCOVERY`, `STRIPE_PRICE_INVESTOR`, `STRIPE_PRICE_AGENT`. Le bouton disparaît alors.
+**Réglage à la main (au lieu du bouton) :** secret `STRIPE_WEBHOOK_SECRET` et variable `STRIPE_PRICE_PRO`. Le bouton disparaît alors.
 
-## Ce que chaque abonnement ouvre
+## Ce que chaque offre ouvre
 
-| | Après l'essai, sans abonnement | Découverte | Investisseur | Agent |
-|---|---|---|---|---|
-| Analyse, annonces, parcellaire | non | oui | oui | oui |
-| Rentabilité, taxe, comparaison, remarques | non | non | oui | oui |
-| Page client et comparaison pour un client | non | non | non | oui |
+- **Découverte** : un mois gratuit, tous les outils, sans carte.
+- **Pro** (19 $ par mois) : tous les outils après le mois gratuit. Sans abonnement, ils se ferment.
+- **Entreprise** : sur devis, rien à payer en ligne. Le bouton « Nous contacter » apparaît quand `company.email` est rempli dans `offer.js`.
 
 - La règle est dans `server/access.js`. Le serveur refuse les fichiers des outils fermés. Le simulateur de l'accueil et les fiches rapides FEMA sont seulement cachés, car ils font partie de la page d'accueil.
 - Rien n'est bloqué tant que `ACCOUNTS_OPEN` ne vaut pas `yes`.
 - Une fois les ventes ouvertes, chaque compte a 30 jours d'essai avec tous les outils. `TRIAL_DAYS` change cette durée (`0` : pas d'essai).
-- Pour laisser Découverte gratuit pour tous les comptes, il faut le réglage à la main, sans `STRIPE_PRICE_DISCOVERY`.
+- Sans prix pour Pro, les ventes restent fermées.
 
 ## Avant la vraie ouverture
 

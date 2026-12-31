@@ -1,7 +1,8 @@
 // Stripe keeps the cards, invoices and payments. This file only asks it questions.
-export const PLANS = ["discovery", "investor", "agent"];
+/** The only plan paid online. Découverte is the free month, and Entreprise is agreed by message. */
+export const PLANS = ["pro"];
 /** Price per month; the same amounts are shown by offer.js. */
-export const AMOUNTS = { discovery: 19, investor: 39, agent: 79 };
+export const AMOUNTS = { pro: 19 };
 export const CURRENCY = "USD";
 export const VERSION = "2025-06-30.basil"; // fixed, so that a change at Stripe cannot surprise the site
 const SIGNATURE_LIFE = 300_000;

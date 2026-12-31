@@ -14,7 +14,7 @@ async function call(path, body) {
 function explain() {
   if (!state.key) return t("Ajoutez d’abord votre clé Stripe dans Cloudflare : Settings, Variables and Secrets, avec le nom STRIPE_SECRET_KEY et le type Secret.", "First add your Stripe key in Cloudflare: Settings, Variables and Secrets, with the name STRIPE_SECRET_KEY and the type Secret.");
   const mode = state.mode === "live" ? t("Vrais paiements. ", "Real payments. ") : t("Mode test : aucun vrai argent. ", "Test mode: no real money. ");
-  if (!state.ready) return mode + t("Le bouton crée dans Stripe les trois abonnements, leurs prix et la page client.", "The button creates the three plans, their prices and the customer page in Stripe.");
+  if (!state.ready) return mode + t("Le bouton crée dans Stripe l’abonnement Pro, son prix et la page client.", "The button creates the Pro plan, its price and the customer page in Stripe.");
   return mode + (state.open ? t("Les ventes sont ouvertes.", "Sales are open.") : t("Tout est prêt. Pour ouvrir les ventes, ajoutez dans Cloudflare la variable SALES_OPEN avec la valeur yes.", "Everything is ready. To open sales, add the variable SALES_OPEN with the value yes in Cloudflare."));
 }
 

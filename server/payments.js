@@ -1,7 +1,7 @@
 // Prepares Stripe for the owner of the site: products, prices, customer page and messages. It can be run again without making doubles.
 import { AMOUNTS, CURRENCY, PLANS, VERSION, forgetPrices, stripe } from "./billing.js";
 
-const NAMES = { discovery: "Découverte / Discovery", investor: "Investisseur / Investor", agent: "Agent" };
+const NAMES = { pro: "Pro" };
 const EVENTS = ["checkout.session.completed", "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"];
 
 /** Test and real payments are two separate worlds at Stripe, so their settings are kept apart. */
@@ -22,12 +22,12 @@ async function preparePrice(env, plan, known) {
   return { product, ids: [price.id, ...(current ? [current.id] : []), ...known] };
 }
 
-async function preparePortal(env, origin, products, known) {
+async function preparePortal(env, origin, known) {
   return (await stripe(env, "POST", "billing_portal/configurations" + (known ? "/" + encodeURIComponent(known) : ""), {
     business_profile: { privacy_policy_url: origin + "/legal.html#privacy", terms_of_service_url: origin + "/legal.html#sales" },
     features: {
       invoice_history: { enabled: true }, payment_method_update: { enabled: true }, subscription_cancel: { enabled: true, mode: "at_period_end" },
-      subscription_update: { enabled: true, default_allowed_updates: ["price"], proration_behavior: "create_prorations", products }
+      subscription_update: { enabled: false } // a single plan: there is nothing to change to
     }
   })).id;
 }
@@ -43,15 +43,14 @@ async function prepareWebhook(env, url, known) {
 }
 
 export async function preparePayments(env, db, origin) {
-  const saved = await readSaved(env, db), settings = {}, products = [];
+  const saved = await readSaved(env, db), settings = {};
   for (const plan of PLANS) {
     const name = "STRIPE_PRICE_" + plan.toUpperCase();
-    const { product, ids } = await preparePrice(env, plan, (saved.env?.[name] || "").split(",").filter(Boolean));
+    const { ids } = await preparePrice(env, plan, (saved.env?.[name] || "").split(",").filter(Boolean));
     // The first price is on sale; people who pay an older one keep their plan.
     settings[name] = [...new Set(ids)].join(",");
-    products.push({ product, prices: [ids[0]] });
   }
-  settings.STRIPE_PORTAL = await preparePortal(env, origin, products, saved.env?.STRIPE_PORTAL);
+  settings.STRIPE_PORTAL = await preparePortal(env, origin, saved.env?.STRIPE_PORTAL);
   const webhook = await prepareWebhook(env, origin + "/api/stripe-webhook", saved.webhook);
   settings.STRIPE_WEBHOOK_SECRET = webhook.secret;
   await db.saveSetting(settingName(env), JSON.stringify({ env: settings, webhook }));

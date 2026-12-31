@@ -1,8 +1,9 @@
 // The only file to change to set the prices and the company details.
 // A null price shows "Price to come"; an empty company field shows "To be completed before sales open".
+// Once company.email is filled, the "Contact us" button of the Entreprise offer appears on the home page.
 window.COASTAL_OFFER = {
   currency: "USD",
-  plans: { discovery: 19, investor: 39, agent: 79 }, // price per month; also in server/billing.js
+  plans: { pro: 19 }, // price per month; also in server/billing.js
   company: { name: "", form: "", address: "", registration: "", manager: "", email: "", phone: "", law: "" }
 };
 (() => {
@@ -24,6 +25,11 @@ window.COASTAL_OFFER = {
       node.classList.toggle("todo", !value);
     }
   };
+  for (const link of document.querySelectorAll("[data-contact]")) {
+    if (company.email) link.href = "mailto:" + company.email + "?subject=" + encodeURIComponent("CoastalScore Entreprise");
+    link.hidden = !company.email;
+    link.nextElementSibling.hidden = Boolean(company.email);
+  }
   fill();
   // On Cloudflare, the prices charged by Stripe replace the ones written above.
   if (!location.hostname.endsWith(".github.io")) fetch(new URL("api/offer", document.currentScript.src)).then((response) => response.ok ? response.json() : null).then((offer) => {

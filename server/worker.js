@@ -6,7 +6,7 @@
 import fema from "../fema-worker.js";
 import { createDatabase } from "./database.js";
 import { codeMessage } from "./messages.js";
-import { levelNeeded, levelOf, planFor, trialDays, trialEnd } from "./access.js";
+import { levelNeeded, levelOf, trialDays, trialEnd } from "./access.js";
 import { readDecision, readReview } from "./reviews.js";
 import { paymentMode, preparePayments, withPayments } from "./payments.js";
 import { PLANS, isPaying, planPrices, priceOnSale, readEvent, stripe, stopCheckouts, syncCustomer } from "./billing.js";
@@ -26,7 +26,9 @@ const hash = async (text) => hex(await crypto.subtle.digest("SHA-256", new TextE
 const cookie = (value, seconds) => `${COOKIE}=${value}; Path=/; Max-Age=${seconds}; HttpOnly; Secure; SameSite=Lax`;
 const isOpen = (value) => value === "yes";
 const accountsOpen = (env) => isOpen(env.ACCOUNTS_OPEN) && Boolean(env.EMAIL && env.MAIL_FROM && env.DB);
-const salesOpen = (env) => accountsOpen(env) && isOpen(env.SALES_OPEN) && Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET);
+/** Without a price for the plan, sales stay closed: nobody may be locked out with nothing to buy. */
+const paymentReady = (env) => Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET && PLANS.every((plan) => priceOnSale(env, plan)));
+const salesOpen = (env) => accountsOpen(env) && isOpen(env.SALES_OPEN) && paymentReady(env);
 
 function newCode() {
   // Numbers above the last full million are drawn again, so that every code is as likely.
@@ -103,12 +105,12 @@ async function freshUser(request, env, db, now) {
   catch (error) { console.error("renewal not checked", error?.code || error?.name); return user; }
 }
 
-/** What the visitor may open, from 0 (nothing) to 3 (everything). Trying needs an account; until sales open, an account opens everything. */
+/** What the visitor may open, 0 (nothing) or 1 (everything). Trying needs an account; until sales open, an account opens everything. */
 async function accessOf(request, settings, now) {
-  if (!accountsOpen(settings)) return { level: 3, guest: false };
+  if (!accountsOpen(settings)) return { level: 1, guest: false };
   const db = await createDatabase(settings.DB), env = await withPayments(settings, db), user = await freshUser(request, env, db, now);
   if (!user) return { level: 0, guest: true };
-  return { level: salesOpen(env) ? levelOf(user, { discoveryIsPaid: Boolean(priceOnSale(env, "discovery")), trialUntil: trialEnd(user, env), now }) : 3, guest: false };
+  return { level: salesOpen(env) ? levelOf(user, { trialUntil: trialEnd(user, env), now }) : 1, guest: false };
 }
 
 async function signedIn(request, db, now) {
@@ -202,7 +204,7 @@ async function subscribers(request, env, db, now) {
   return json({ total: await db.countUsers(), newsletter: await db.newsletter() });
 }
 
-const paymentState = (env, manual) => ({ key: Boolean(env.STRIPE_SECRET_KEY), mode: paymentMode(env), ready: Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET), open: salesOpen(env), manual });
+const paymentState = (env, manual) => ({ key: Boolean(env.STRIPE_SECRET_KEY), mode: paymentMode(env), ready: paymentReady(env), open: salesOpen(env), manual });
 
 /** `settings` are the ones written in Cloudflare, without those that this function saves. */
 async function prepare(request, settings, db, now, origin) {
@@ -324,7 +326,7 @@ export async function handleFile(request, env, now = Date.now()) {
   try { access = await accessOf(request, env, now); }
   catch (error) { console.error("access not checked", error?.name); return refuse(503); }
   if (access.level < needed) return /\.js$/i.test(pathname) ? refuse(403)
-    : new Response(null, { status: 302, headers: { Location: `${origin}/account.html?${access.guest ? "next=" + encodeURIComponent(pathname + search) + "#sign" : `need=${planFor(needed)}#subscription`}`, "Cache-Control": "no-store" } });
+    : new Response(null, { status: 302, headers: { Location: `${origin}/account.html?${access.guest ? "next=" + encodeURIComponent(pathname + search) + "#sign" : "need=pro#subscription"}`, "Cache-Control": "no-store" } });
   const file = await env.ASSETS.fetch(request), headers = new Headers(file.headers);
   headers.set("Cache-Control", "private, no-cache");
   return new Response(file.body, { status: file.status, headers });

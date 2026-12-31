@@ -5,7 +5,7 @@ import { showReviews } from "./reviews.js";
 import { make } from "./v2/src/client-shared.js";
 
 const byId = (id) => document.getElementById(id);
-const PLANS = { discovery: ["Découverte", "Discovery"], investor: ["Investisseur", "Investor"], agent: ["Agent", "Agent"] };
+const PLANS = { pro: ["Pro", "Pro"] };
 const ERRORS = {
   bad_email: ["Cette adresse e-mail n’est pas valable.", "This email address is not valid."],
   bad_code: ["Code faux ou expiré. Vérifiez-le ou demandez-en un autre.", "Wrong or expired code. Check it or ask for another."],
@@ -133,8 +133,8 @@ function trial() {
   const { trialEnd } = state.user;
   if (!state.sales || !trialEnd) return [];
   return [trialEnd > Date.now()
-    ? make("p", "plan-name", t("Essai gratuit jusqu’au ", "Free trial until ") + day(trialEnd))
-    : make("p", "plan-name", t("Votre essai gratuit est terminé", "Your free trial is over"))];
+    ? make("p", "plan-name", t("Découverte : gratuit jusqu’au ", "Discovery: free until ") + day(trialEnd))
+    : make("p", "plan-name", t("Votre mois gratuit est terminé", "Your free month is over"))];
 }
 
 function subscription() {
@@ -144,7 +144,7 @@ function subscription() {
   const end = user.periodEnd && day(user.periodEnd);
   const text = ["past_due", "unpaid", "incomplete", "paused"].includes(user.status) ? t("Le dernier paiement n’a pas abouti. Vérifiez votre carte.", "The last payment did not go through. Check your card.")
     : !end ? "" : user.ending ? t("Arrêt prévu le ", "Ends on ") + end + "." : t("Prochain renouvellement le ", "Next renewal on ") + end + ".";
-  return [make("p", "plan-name", user.plan ? t(...PLANS[user.plan]) : t("Abonnement", "Subscription")), make("p", "", text), make("p", "sub", t("Carte, factures, changement et arrêt de l’abonnement se gèrent sur la page sécurisée de Stripe.", "Card, invoices, plan changes and cancellation are managed on Stripe’s secure page.")), make("div", "backup-actions", manage)];
+  return [make("p", "plan-name", PLANS[user.plan] ? t(...PLANS[user.plan]) : t("Abonnement", "Subscription")), make("p", "", text), make("p", "sub", t("Carte, factures, changement et arrêt de l’abonnement se gèrent sur la page sécurisée de Stripe.", "Card, invoices, plan changes and cancellation are managed on Stripe’s secure page.")), make("div", "backup-actions", manage)];
 }
 
 function newsletterChoice() {

@@ -67,3 +67,11 @@ test("a first visit is in French for a French browser and in English for everyon
   assert.deepEqual([await start("en-US", null), await start("es-US", null), await start("fr-CA", null), await start("en-US", "fr"), await start("fr-FR", "en")], [true, true, false, false, true]);
   delete globalThis.localStorage;
 });
+
+test("the script of the home page only looks for parts of the video that exist", () => {
+  const film = html.match(/<figure class="film" id="film">[\s\S]*?<\/figure>/)[0];
+  const wanted = [...html.matchAll(/querySelector\('#film (\w+)'\)/g)].map((match) => match[1]);
+  assert.ok(wanted.length);
+  for (const tag of wanted) assert.match(film, new RegExp("<" + tag + "\\b"));
+  assert.match(html, /id="playFilm"/);
+});

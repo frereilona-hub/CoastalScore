@@ -144,7 +144,7 @@
 // Pages that are not ready stay out of the menus; their old links lead somewhere useful.
 const HIDDEN_PAGES={portfolio:'compare',ai:'overview'};
 // The video follows the language of the page.
-function setFilm(lang){const video=document.querySelector('#film video'),file='./videos/coastalscore-'+lang;if(video.getAttribute('src')===file+'.mp4')return;video.poster=file+'.webp';video.src=file+'.mp4';const track=video.querySelector('track');track.src=file+'.vtt';track.srclang=lang;track.label=lang==='en'?'English':'Français';document.querySelector('#film small').textContent='23 s';video.controls=false;document.getElementById('film').classList.remove('started');}
+function setFilm(lang){const video=document.querySelector('#film video'),file='./videos/coastalscore-'+lang;if(video.getAttribute('src')===file+'.mp4')return;video.poster=file+'.webp';video.src=file+'.mp4';const track=video.querySelector('track');track.src=file+'.vtt';track.srclang=lang;track.label=lang==='en'?'English':'Français';video.controls=false;document.getElementById('film').classList.remove('started');}
 document.getElementById('playFilm').addEventListener('click',()=>{const video=document.querySelector('#film video');document.getElementById('demo').showModal();video.controls=true;video.play();});
 document.getElementById('demo').addEventListener('close',()=>document.querySelector('#film video').pause());
 document.querySelector('#film video').addEventListener('play',()=>document.getElementById('film').classList.add('started'));

@@ -183,7 +183,9 @@ function renderQuick(result, climate, records) {
   setText(byId("quickSeaText"), seaLoading ? "" : sea?.result === "water" ? ["Water would reach this spot if the sea rose by", ` ${sea.feet} ft (${(sea.feet * 0.3048).toFixed(1)} m).`]
     : sea?.result === "dry" ? ["No water at this spot, even if the sea rose by", ` ${sea.feet} ft (${(sea.feet * 0.3048).toFixed(1)} m).`] : "The NOAA map is inconclusive here: check the official viewer.");
   renderQuickSale();
-  byId("quickLand").classList.toggle("hidden", !(propertyRecord?.status === "found" && propertyRecord.noBuilding));
+  const land = propertyRecord?.status === "found" && propertyRecord.noBuilding;
+  byId("quickLand").classList.toggle("hidden", !land);
+  byId("quickSaleRow").hidden = Boolean(land && !propertyRecord.lastSale); // nothing sold, nothing to say
   byId("quickUnit").classList.toggle("hidden", !(buildingUnits.length && propertyRecord?.status !== "found"));
 }
 

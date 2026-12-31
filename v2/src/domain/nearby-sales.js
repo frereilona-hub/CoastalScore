@@ -6,10 +6,10 @@
 import { COUNTY_LAYER, STATE_LAYER } from "./property-record.js";
 import { fetchCounty } from "./county-fields.js";
 
-const RADIUS_M = 800, SHOWN = 5, SIZE_GAP = 0.3, MINIMUM_PRICE = 10_000, MIAMI_DADE = 23;
+const NEAR_M = 400, RADIUS_M = 800, SHOWN = 5, SIZE_GAP = 0.3, MINIMUM_PRICE = 10_000, MIAMI_DADE = 23;
 const USE_CODES = { "Single-family home": "001", Condo: "004" };
 const ORDINARY = ["01", "02"]; // qualification codes of the Department of Revenue
-const TIMEOUT = 30_000;
+const TIMEOUT = 20_000;
 
 function metres(a, b) {
   const rad = Math.PI / 180;
@@ -42,28 +42,37 @@ export async function loadNearbySales(coordinates, record, fetchImpl = fetch, no
   if (!use || !area) return null;
   const since = now.getUTCFullYear() - 1, low = Math.round(area * (1 - SIZE_GAP)), high = Math.round(area * (1 + SIZE_GAP));
   const county = use === "004" && record.countyNumber === MIAMI_DADE;
-  const url = new URL(county ? COUNTY_LAYER : STATE_LAYER);
-  url.search = new URLSearchParams({
-    geometry: `${coordinates.longitude},${coordinates.latitude}`, geometryType: "esriGeometryPoint", inSR: "4326", outSR: "4326",
-    spatialRel: "esriSpatialRelIntersects", distance: String(RADIUS_M), units: "esriSRUnit_Meter",
-    ...(county ? {
-      f: "geojson", returnGeometry: "true", outFields: "FOLIO,TRUE_SITE_ADDR,TRUE_SITE_UNIT,BUILDING_HEATED_AREA,DOS_1,PRICE_1",
-      where: `CONDO_FLAG='Y' AND DOS_1>='${since}0101' AND PRICE_1>=${MINIMUM_PRICE} AND BUILDING_HEATED_AREA BETWEEN ${low} AND ${high}`
-    } : {
-      f: "json", returnGeometry: "false", returnCentroid: "true", outFields: "PARCEL_ID,PHY_ADDR1,PHY_ADDR2,TOT_LVG_AR,SALE_PRC1,SALE_YR1,SALE_MO1,QUAL_CD1,M_PAR_SAL1",
-      where: `DOR_UC='${use}' AND SALE_YR1>=${since} AND SALE_PRC1>=${MINIMUM_PRICE} AND QUAL_CD1 IN ('01','02') AND TOT_LVG_AR BETWEEN ${low} AND ${high}`
-    })
-  });
   const patient = (address) => fetchImpl(address, { timeout: TIMEOUT });
-  try {
-    const response = await (county ? fetchCounty(url.toString(), patient) : patient(url.toString()));
-    const payload = response.ok ? await response.json() : null;
-    if (!Array.isArray(payload?.features)) return { status: "unavailable", sales: [] };
-    const all = payload.features.map(county ? fromCounty : fromState)
-      .filter((sale) => sale && sale.id !== record.parcelId && sale.address && sale.price > 0 && sale.area > 0 && Number.isFinite(sale.latitude))
-      .map((sale) => ({ ...sale, metres: metres(coordinates, sale) }));
-    const sales = (county ? withoutOddPrices(all) : all).sort((a, b) => a.metres - b.metres || b.date.localeCompare(a.date)).slice(0, SHOWN)
-      .map(({ address, price, area: size, date, metres: away }) => ({ address, price, area: size, date, metres: Math.round(away) }));
-    return { status: "found", since, county, sales };
-  } catch { return { status: "unavailable", sales: [] }; }
+
+  /** The closest sales within that distance, or null when the source does not answer. */
+  async function within(distance) {
+    const url = new URL(county ? COUNTY_LAYER : STATE_LAYER);
+    url.search = new URLSearchParams({
+      geometry: `${coordinates.longitude},${coordinates.latitude}`, geometryType: "esriGeometryPoint", inSR: "4326", outSR: "4326",
+      spatialRel: "esriSpatialRelIntersects", distance: String(distance), units: "esriSRUnit_Meter",
+      ...(county ? {
+        f: "geojson", returnGeometry: "true", outFields: "FOLIO,TRUE_SITE_ADDR,TRUE_SITE_UNIT,BUILDING_HEATED_AREA,DOS_1,PRICE_1",
+        where: `CONDO_FLAG='Y' AND DOS_1>='${since}0101' AND PRICE_1>=${MINIMUM_PRICE} AND BUILDING_HEATED_AREA BETWEEN ${low} AND ${high}`
+      } : {
+        f: "json", returnGeometry: "false", returnCentroid: "true", outFields: "PARCEL_ID,PHY_ADDR1,PHY_ADDR2,TOT_LVG_AR,SALE_PRC1,SALE_YR1,SALE_MO1,QUAL_CD1,M_PAR_SAL1",
+        where: `DOR_UC='${use}' AND SALE_YR1>=${since} AND SALE_PRC1>=${MINIMUM_PRICE} AND QUAL_CD1 IN ('01','02') AND TOT_LVG_AR BETWEEN ${low} AND ${high}`
+      })
+    });
+    try {
+      const response = await (county ? fetchCounty(url.toString(), patient) : patient(url.toString()));
+      const payload = response.ok ? await response.json() : null;
+      if (!Array.isArray(payload?.features)) return null;
+      const all = payload.features.map(county ? fromCounty : fromState)
+        .filter((sale) => sale && sale.id !== record.parcelId && sale.address && sale.price > 0 && sale.area > 0 && Number.isFinite(sale.latitude))
+        .map((sale) => ({ ...sale, metres: metres(coordinates, sale) }));
+      return (county ? withoutOddPrices(all) : all).sort((a, b) => a.metres - b.metres || b.date.localeCompare(a.date)).slice(0, SHOWN)
+        .map(({ address, price, area: size, date, metres: away }) => ({ address, price, area: size, date, metres: Math.round(away) }));
+    } catch { return null; }
+  }
+
+  // Among towers the state file takes more than 50 s at 800 m and 3 s at 400 m: look close first, further only if needed.
+  // The county file is quick, and needs many sales to tell which prices are odd.
+  const near = county ? null : await within(NEAR_M);
+  const sales = near?.length === SHOWN ? near : await within(RADIUS_M) || near;
+  return sales?.length || sales && sales !== near ? { status: "found", since, county, sales } : { status: "unavailable", sales: [] };
 }

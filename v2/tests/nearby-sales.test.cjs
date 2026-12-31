@@ -35,3 +35,18 @@ test("compares nothing without a kind and a size, and says when the source fails
   assert.deepEqual(await loadNearbySales(pin, house, never), { status: "unavailable", sales: [] });
   assert.equal((await loadNearbySales(pin, house, async () => ({ ok: true, json: async () => ({ error: {} }) }))).status, "unavailable");
 });
+
+test("looks close first, further only when too few sales are found, and keeps the close ones if that fails", async () => {
+  const { loadNearbySales } = await load();
+  const run = async (close, wide) => {
+    const asked = [];
+    const result = await loadNearbySales(pin, house, async (url) => { const distance = new URL(url).searchParams.get("distance"); asked.push(distance); if (distance === "400") return answer(close); if (!wide) throw new Error("slow"); return answer(wide); }, now);
+    return [asked.join(), result.status, result.sales.length];
+  };
+  const some = (count) => Array.from({ length: count }, (_, n) => row("b" + n, 1e6 + n));
+  assert.deepEqual(await run(some(5), null), ["400", "found", 5]);
+  assert.deepEqual(await run(some(2), some(4)), ["400,800", "found", 4]);
+  assert.deepEqual(await run(some(2), null), ["400,800", "found", 2]);
+  assert.deepEqual(await run([], null), ["400,800", "unavailable", 0]);
+  assert.deepEqual(await run([], []), ["400,800", "found", 0]);
+});

@@ -41,7 +41,7 @@ input,select{width:100%;min-height:46px;padding:9px 12px;border:1px solid #b9c8d
 #addressStatus{display:inline-block;max-width:820px;margin-top:12px;padding:6px 12px;border-radius:9px;background:#062436cc;color:#fff;font-size:15px}
 
 /* Once a property is analyzed, the results come first. */
-.located .hero h1,.located .lead,.located .mode{display:none}
+.located .hero h1,.located .lead{display:none}
 .located .hero .wrap{padding-bottom:74px}.located .scene{height:112px}.located .city{display:none}
 .located .search{margin-top:20px}
 .located #confirmLocation{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px #b9c8d2}
@@ -51,7 +51,7 @@ input,select{width:100%;min-height:46px;padding:9px 12px;border:1px solid #b9c8d
 body:not(.details) .tabs,body:not(.details) .panels,body:not(.placing):not(.details) #locationPanel,.placing:not(.details) #keyFigures{display:none}
 body:not(.details) .overview{grid-template-columns:minmax(0,760px)}
 .loading:not(.details) .overview,.located:not(.details) .overview{display:none}
-.loading .mode,.loading .hero h1,.loading .lead,.loading .offer,.located .offer,.placing .offer{display:none}
+.loading .hero h1,.loading .lead,.loading .offer,.located .offer,.placing .offer{display:none}
 #quick{max-width:760px;padding-block:clamp(24px,4vw,44px)}
 .loading:not(.preview) .answer{display:none}.located .waiting,.preview .waiting{display:none}.preview #quick .actions,.preview #quickUnit,.preview #quickLand{display:none}
 .waiting{padding:18px;border-radius:14px;background:var(--soft)}
@@ -149,7 +149,6 @@ footer summary{color:#fff}footer .three{margin-bottom:18px}footer .mini strong{f
 <div class="top"><a class="brand" href="../"><img src="../logo-light.svg" alt="" width="34" height="34">CoastalScore</a><a class="account-link" href="../account.html"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg><span>My account</span></a><div class="switch language-switch" role="group" aria-label="Language"><button type="button" id="langEN" class="active">EN</button><button type="button" id="langFR">FR</button></div></div>
 <h1 id="workspaceTitle">Understand a property before you invest.</h1>
 <p class="lead" id="workspaceDescription">Check its location, explore climate evidence and estimate rental returns — all in one place.</p>
-<div class="switch mode" role="group" aria-label="Choose a workspace"><button type="button" class="active" id="investorMode" aria-pressed="true">I invest</button><button type="button" id="agentMode" aria-pressed="false">I am an agent</button></div>
 <p class="offer"><strong>Launch offer: 1 month free (30 days), no credit card. After that, a paid subscription starts at $19 per month.</strong> The free month will start when subscriptions open.</p>
 <div class="search" id="propertySearch"><input id="address" aria-label="Property address" placeholder="Florida address or listing link"><button class="btn" id="analyze">Analyze this property</button><button class="btn secondary" type="button" id="watchVideo">Watch the video</button></div>
 <dialog id="videoDialog" aria-label="CoastalScore video"><video controls playsinline preload="none"><track kind="captions"></video><button class="btn" type="button" id="closeVideo">Close</button></dialog>
@@ -158,16 +157,16 @@ footer summary{color:#fff}footer .three{margin-bottom:18px}footer .mini strong{f
 <main>
 <section class="wrap" id="quick" aria-live="polite"><h2 id="quickTitle"></h2>
 <p class="waiting">Reading the official sources. This can take up to 30 seconds.</p>
-<div class="answer"><div class="big"><b><i id="quickScore" style="font-style:normal">—</i><small> / 100</small></b><span id="quickLabel"></span></div>
+<div class="answer"><p class="notice hidden" id="quickLand" style="margin:0 0 16px">There is no home at this address: the official record shows land with no building. For a home, type its full address with the street number.</p>
+<div class="big"><b><i id="quickScore" style="font-style:normal">—</i><small> / 100</small></b><span id="quickLabel"></span></div>
 <p class="sub" id="quickNote"></p>
 <ul class="risks">
 <li><h3>Flooding</h3><span class="level" id="quickFlood"></span><p id="quickFloodText"></p></li>
 <li><h3>Hurricanes</h3><span class="level" id="quickStorm"></span><p id="quickStormText"></p></li>
 <li><h3>Sea-level rise</h3><span class="level" id="quickSea"></span><p id="quickSeaText"></p></li>
 <li><h3>Insurance</h3><span class="level">Ask for a quote</span><p>No public source gives the price. Ask for a quote before making an offer.</p></li>
-<li><h3>Last sale of this property</h3><span class="level" id="quickSale"></span><p id="quickSaleText"></p><p id="quickNearby" hidden></p></li>
+<li id="quickSaleRow"><h3>Last sale of this property</h3><span class="level" id="quickSale"></span><p id="quickSaleText"></p><p id="quickNearby" hidden></p></li>
 </ul>
-<p class="notice hidden" id="quickLand">The official record shows land with no building here. For a home, type its full address with the street number.</p>
 <p class="notice hidden" id="quickUnit">This building has several apartments. Choose yours in the details for a more exact score.</p>
 <div class="actions"><button class="btn" type="button" id="toggleDetails" aria-expanded="false">See the details</button><button class="btn secondary" type="button" id="checkPin">Wrong building? Move the pin</button></div>
 <p class="sub" style="margin-top:14px">Our own method, not an official rating. Check every result with the official source.</p></div></section>
@@ -342,24 +341,6 @@ footer summary{color:#fff}footer .three{margin-bottom:18px}footer .mini strong{f
  }catch(error){}
  apply(savedLanguage,false);
 
-})();
-</script><script>
-(()=> {
- const investor=document.getElementById("investorMode"),agent=document.getElementById("agentMode");
- if(!investor||!agent)return;
- const copy={
-  investor:["Understand a property before you invest.","Check its location, explore climate evidence and estimate rental returns — all in one place."],
-  agent:["Bring clearer property insights to every client conversation.","Review a property's location, explain what the available evidence does — and does not — tell you, and explore rental assumptions with your client."]
- };
- function setMode(mode){
-  for(const [button,name] of [[investor,"investor"],[agent,"agent"]]){button.classList.toggle("active",name===mode);button.setAttribute("aria-pressed",String(name===mode));}
-  document.getElementById("workspaceTitle").textContent=copy[mode][0];
-  document.getElementById("workspaceDescription").textContent=copy[mode][1];
-  try{localStorage.setItem("coastalscore-v2-workspace",mode)}catch(error){}
- }
- investor.addEventListener("click",()=>setMode("investor"));agent.addEventListener("click",()=>setMode("agent"));
- let saved="investor";try{saved=localStorage.getItem("coastalscore-v2-workspace")==="agent"?"agent":"investor"}catch(error){}
- setMode(saved);
 })();
 </script>
 <script>

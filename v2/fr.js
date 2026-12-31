@@ -99,8 +99,6 @@ window.COASTAL_FR = {
     "The current pilot supports early-stage screening and financial scenarios. Branded client reports, shared workspaces and portfolio tools are planned, not live yet.": "Cette version pilote permet une première analyse et des scénarios financiers. Les rapports à votre marque, les espaces partagés et les outils de portefeuille sont prévus, mais pas encore disponibles.",
     // Page layout
     "Understand a property before you invest.": "Comprendre un bien avant d’investir.",
-    "I invest": "J’investis",
-    "I am an agent": "Je suis agent",
     "How it works": "Comment ça marche",
     "Key figures": "Chiffres clés",
     "Analysis sections": "Parties de l’analyse",
@@ -165,7 +163,7 @@ window.COASTAL_FR = {
     "Official address": "Adresse officielle",
     "No building recorded": "Aucun bâtiment enregistré",
     "No usable sale price in the record": "Aucun prix de vente utilisable dans le registre",
-    "The official record shows land with no building here. For a home, type its full address with the street number.": "La fiche officielle montre un terrain sans bâtiment ici. Pour un logement, tapez son adresse complète avec le numéro de rue.",
+    "There is no home at this address: the official record shows land with no building. For a home, type its full address with the street number.": "Il n’y a pas de logement à cette adresse : la fiche officielle montre un terrain sans bâtiment. Pour un logement, tapez son adresse complète avec le numéro de rue.",
     "Sold nearby": "Vendus autour",
     "Sold nearby, similar size:": "Vendus autour, taille proche :",
     "See the details.": "Voir le détail.",

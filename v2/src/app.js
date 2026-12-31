@@ -176,12 +176,12 @@ function renderQuick(result, climate, records) {
     byId(id).textContent = id === "quickSea" && seaLoading ? "Loading…" : LEVELS[levelOf(points)];
   }
   setText(byId("quickFloodText"), result.points.flood === null ? "FEMA gives no usable answer at this spot. That does not mean no risk."
-    : [flood.higherOnParcel ? "FEMA zone on part of the lot:" : "FEMA flood zone:", ` ${zone}. `,
+    : [levelOf(result.points.flood) === "high" ? "Official high-risk flood area" : "Outside the official high-risk flood area", ` (FEMA ${zone})`, ...(flood.higherOnParcel ? [", ", "on part of the lot"] : []), ". ",
       levelOf(result.points.flood) === "high" ? "Lenders often require flood insurance here." : "This does not mean zero risk."]);
   setText(byId("quickStormText"), climate.annualLossPer100k === null ? "FEMA has no figure for this hazard in this area."
     : ["Average damage in the area:", ` ${money(climate.annualLossPer100k)} `, "per year, per $100,000 of building", ". ", ...(result.period === "older" ? ["Built before 1995: more exposed to wind."] : [])]);
-  setText(byId("quickSeaText"), seaLoading ? "" : sea?.result === "water" ? ["Water would reach this spot if the sea rose by", `\u00a0${sea.feet}\u00a0ft.`]
-    : sea?.result === "dry" ? ["No water at this spot, even if the sea rose by", `\u00a0${sea.feet}\u00a0ft.`] : "The NOAA map is inconclusive here: check the official viewer.");
+  setText(byId("quickSeaText"), seaLoading ? "" : sea?.result === "water" ? ["Water would reach this spot if the sea rose by", ` ${sea.feet} ft (${(sea.feet * 0.3048).toFixed(1)} m).`]
+    : sea?.result === "dry" ? ["No water at this spot, even if the sea rose by", ` ${sea.feet} ft (${(sea.feet * 0.3048).toFixed(1)} m).`] : "The NOAA map is inconclusive here: check the official viewer.");
   renderQuickSale();
   byId("quickLand").classList.toggle("hidden", !(propertyRecord?.status === "found" && propertyRecord.noBuilding));
   byId("quickUnit").classList.toggle("hidden", !(buildingUnits.length && propertyRecord?.status !== "found"));
@@ -533,7 +533,7 @@ function fillProperty(record) {
 /** Arrives after the score: nobody waits for it. */
 async function showNearbySales(record) {
   const lookup = lookupNumber;
-  nearbySales = null;
+  nearbySales = { status: "loading", sales: [] };
   renderNearbySales();
   const found = selectedCoordinates && await loadNearbySales(selectedCoordinates, record, fetchWithRetry);
   if (lookup !== lookupNumber || propertyRecord !== record) return;
@@ -544,9 +544,12 @@ async function showNearbySales(record) {
 /** One line in the short answer, and at most five sales in the details. */
 function renderNearbySales() {
   const sales = nearbySales?.sales || [], line = byId("quickNearby");
-  line.hidden = !sales.length;
-  byId("nearbySales").classList.toggle("hidden", !nearbySales);
-  if (!nearbySales) return;
+  const loading = nearbySales?.status === "loading";
+  line.hidden = !nearbySales && propertyRecord?.status !== "found";
+  byId("nearbySales").classList.toggle("hidden", !nearbySales || loading);
+  if (!sales.length) setText(line, loading ? "Looking for nearby sales…" : !nearbySales ? "Nearby sales: shown for houses and apartments whose size is known."
+    : nearbySales.status === "found" ? "No comparable recent sale found within half a mile." : "The sales could not be loaded. Try again in a moment.");
+  if (!nearbySales || loading) return;
   if (sales.length) {
     const prices = sales.map((sale) => sale.price), low = money(Math.min(...prices)), high = money(Math.max(...prices));
     setText(line, ["Sold nearby, similar size:", ` ${low === high ? low : low + " – " + high} (${sales.length}). `, "See the details."]);
@@ -815,6 +818,13 @@ async function createPropertyDraft() {
         preparedLocation.geocode.limitations?.[0] ||
         "Address not found. Enter the full street address, city, state and ZIP code, then try again."
       );
+      return;
+    }
+    const { latitude, longitude } = preparedLocation.geocode.coordinates;
+    if (latitude < 24.3 || latitude > 31.1 || longitude < -87.7 || longitude > -79.8) {
+      setStage("");
+      byId("propertyState").textContent = "Not assessed";
+      showLocationError("CoastalScore only covers Florida for now. Enter a Florida address.");
       return;
     }
     byId("propertyState").textContent = "Address matched";

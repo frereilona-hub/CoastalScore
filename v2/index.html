@@ -282,7 +282,9 @@ footer summary{color:#fff}footer .three{margin-bottom:18px}footer .mini strong{f
    for(const [pattern,value] of pieces)result=result.replace(pattern,()=>value);
    // A known beginning is translated too, but never half a word.
    const prefix=prefixes.find(([key])=>text.startsWith(key)&&result.startsWith(key)&&!/^\w/.test(/\w$/.test(key)?result.slice(key.length):""));
-   return prefix?prefix[1]+result.slice(prefix[0].length):result;
+   const translated=prefix?prefix[1]+result.slice(prefix[0].length):result;
+   // $1,234.5 is written 1 234,5 $ in French.
+   return translated.replace(/\$(\d[\d,]*)(\.\d+)?/g,(_,whole,cents="")=>whole.replace(/,/g,"\u00a0")+cents.replace(".",",")+"\u00a0$").replace(/(\d)\.(\d) m\b/g,"$1,$2 m");
  }
  function translateNode(node, refreshOriginal=false){
    if(refreshOriginal || !originals.has(node)) originals.set(node,node.nodeValue);

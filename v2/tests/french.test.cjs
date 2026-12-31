@@ -23,7 +23,7 @@ test("every fixed text of the V2 page has a French version", () => {
 
 test("translates texts that contain numbers", () => {
   assert.equal(toFrench("39.7 years · Margin of error: ±3.2"), "39.7 ans · Marge d’erreur : ±3.2");
-  assert.equal(toFrench("NOI $32,536 · annual cash flow $8,585 · NOI yield 8.13%"), "Revenu net (NOI) $32,536 · trésorerie annuelle $8,585 · rendement net 8.13%");
+  assert.equal(toFrench("NOI $32,536 · annual cash flow $8,585 · NOI yield 8.13%"), "Revenu net (NOI) 32\u00a0536\u00a0$ · trésorerie annuelle 8\u00a0585\u00a0$ · rendement net 8.13%");
   assert.equal(toFrench("NOI yield is below 3% · Pending"), "Rendement net inférieur à 3 % · Pending");
   assert.equal(toFrench("Mapped flood zone: AE · SFHA flag: T"), "Zone inondable : AE · zone à risque particulier (SFHA) : oui");
   assert.equal(toFrench("Landing Rd"), "Landing Rd");

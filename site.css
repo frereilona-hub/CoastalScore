@@ -183,3 +183,4 @@ html[data-service=accounts] [data-when]:not([data-when~=accounts]),html[data-ser
 .demo{width:min(960px,94vw);padding:14px;border:0;border-radius:16px}.demo::backdrop{background:#041c2bcc}.demo form{display:flex;justify-content:flex-end;margin-bottom:10px}
 @media(max-width:900px){.top-cta{display:none}.window-body,.features article{grid-template-columns:minmax(0,1fr)}.window{margin-top:-120px}}
 .centered .lead{text-wrap:balance}@media(max-width:600px){.centered h1{font-size:36px}.centered .lead{font-size:18px}.proof dl>div{flex-wrap:wrap;gap:0 16px}.proof dd{margin-left:auto;white-space:nowrap}}
+.centered .launch{justify-content:center}.centered .launch+h1{margin-top:0}.pitch.centered{margin-top:clamp(28px,4vw,48px)}

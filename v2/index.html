@@ -165,7 +165,7 @@ footer summary{color:#fff}footer .three{margin-bottom:18px}footer .mini strong{f
 <li><h3>Hurricanes</h3><span class="level" id="quickStorm"></span><p id="quickStormText"></p></li>
 <li><h3>Sea-level rise</h3><span class="level" id="quickSea"></span><p id="quickSeaText"></p></li>
 <li><h3>Insurance</h3><span class="level">Ask for a quote</span><p>No public source gives the price. Ask for a quote before making an offer.</p></li>
-<li><h3>Last sale of this property</h3><span class="level" id="quickSale"></span><p id="quickSaleText"></p></li>
+<li><h3>Last sale of this property</h3><span class="level" id="quickSale"></span><p id="quickSaleText"></p><p id="quickNearby" hidden></p></li>
 </ul>
 <p class="notice hidden" id="quickLand">The official record shows land with no building here. For a home, type its full address with the street number.</p>
 <p class="notice hidden" id="quickUnit">This building has several apartments. Choose yours in the details for a more exact score.</p>
@@ -193,6 +193,7 @@ footer summary{color:#fff}footer .three{margin-bottom:18px}footer .mini strong{f
 <p class="sub" style="margin-top:6px">Filled from Florida public records when the pin is confirmed.</p>
 <label id="unitPicker" class="hidden">Apartment / unit<span id="unitHelp" class="sub">This building has several apartments. Choose yours to see the year built, the size and the official value.</span><select id="unitSelect"></select></label><p class="sub" id="unitStatus" aria-live="polite"></p>
 <div class="evidence-list" id="publicRecord"></div>
+<div id="nearbySales" class="hidden" style="margin-top:28px"><h2>Sold nearby</h2><p class="sub" id="nearbySalesNote" style="margin-top:6px"></p><div class="evidence-list" id="nearbySalesList"></div></div>
 <div id="nearbyListings" class="hidden" style="margin-top:28px"><h2>Homes for sale nearby</h2><p class="sub" style="margin-top:6px"><span>Current listings in ZIP code</span> <strong id="listingZip"></strong>. <span>Open one, copy its link and paste it at the top of this page to analyze it.</span></p><div class="actions" id="listingLinks"></div></div></div>
 <div><h2>Editable details</h2><p class="sub" style="margin-top:6px">You can correct any field.</p><div class="formgrid">
 <label>Property type<select id="profileType"><option value="">Not known yet</option><option value="Single-family home">Single-family home</option><option value="Condo">Condo</option><option value="Townhouse">Townhouse</option><option value="Multi-family">Multi-family</option><option value="Land">Land</option><option value="Other">Other</option></select></label>

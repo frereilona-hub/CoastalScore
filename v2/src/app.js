@@ -19,6 +19,7 @@ import { buildClimateDashboard } from "./domain/climate-dashboard.js";
 import { calculateOverallScore } from "./domain/overall-score.js";
 import { renovationPayback } from "./domain/renovation.js";
 import { loadNearbySchools } from "./domain/schools.js";
+import { loadNearbySales } from "./domain/nearby-sales.js";
 import { PRO, loadAccess, lock, lockNotice } from "../../access.js";
 
 // Tools of a plan are loaded only when it opens them: the server refuses these files otherwise.
@@ -154,7 +155,7 @@ function renderQuickSale() {
       : [...(year ? ["Date of the sale:", ` ${month ? month + "/" : ""}${year}. `] : []),
         ...(sale.severalUnits ? ["This sale covered several units: the price is the total.", " "] : []),
         ...(sale.unusual ? ["The county does not count it as an ordinary market sale.", " "] : []),
-        "This is not today’s value, and recent sales can take time to appear."]);
+        "This is not today’s value."]);
 }
 
 /** The short answer: the score and what weighs on it, in plain words. */
@@ -386,6 +387,7 @@ function setText(element, content) {
 const PROFILE_FIELDS = ["profileType", "profileBeds", "profileBaths", "profileArea", "profileYear", "profileLot"];
 let parcelLayer = null;
 let propertyRecord = null;
+let nearbySales = null;
 let requestedUnit = null;
 let buildingUnits = [];
 let lookupNumber = 0;
@@ -416,6 +418,8 @@ function clearParcel() {
     byId("profileStatus").textContent = "";
   }
   propertyRecord = null;
+  nearbySales = null;
+  renderNearbySales();
   byId("parcelStatus").textContent = "";
   byId("publicRecord").replaceChildren();
 }
@@ -523,6 +527,42 @@ function fillProperty(record) {
   };
   for (const id of PROFILE_FIELDS) byId(id).value = values[id] ?? "";
   byId("profileStatus").textContent = "Loaded from public records";
+  showNearbySales(record);
+}
+
+/** Arrives after the score: nobody waits for it. */
+async function showNearbySales(record) {
+  const lookup = lookupNumber;
+  nearbySales = null;
+  renderNearbySales();
+  const found = selectedCoordinates && await loadNearbySales(selectedCoordinates, record, fetchWithRetry);
+  if (lookup !== lookupNumber || propertyRecord !== record) return;
+  nearbySales = found;
+  renderNearbySales();
+}
+
+/** One line in the short answer, and at most five sales in the details. */
+function renderNearbySales() {
+  const sales = nearbySales?.sales || [], line = byId("quickNearby");
+  line.hidden = !sales.length;
+  byId("nearbySales").classList.toggle("hidden", !nearbySales);
+  if (!nearbySales) return;
+  if (sales.length) {
+    const prices = sales.map((sale) => sale.price), low = money(Math.min(...prices)), high = money(Math.max(...prices));
+    setText(line, ["Sold nearby, similar size:", ` ${low === high ? low : low + " – " + high} (${sales.length}). `, "See the details."]);
+  }
+  setText(byId("nearbySalesNote"), nearbySales.status !== "found" ? "The sales could not be loaded. Try again in a moment."
+    : !sales.length ? "No comparable recent sale found within half a mile."
+      : ["Similar size, within half a mile, since", ` ${nearbySales.since}. `, nearbySales.county ? "County record: very unusual prices are left out, but it does not say if a sale was ordinary." : "State record: only sales counted as ordinary.",
+        " ", "Condition and view can change a price a lot. This is not an appraisal."]);
+  byId("nearbySalesList").replaceChildren(...sales.map((sale) => {
+    const item = document.createElement("div"), price = document.createElement("strong"), detail = document.createElement("small"), [year, month] = sale.date.split("-");
+    item.className = "evidence-item";
+    price.textContent = money(sale.price);
+    detail.textContent = `${sale.address} · ${month}/${year} · ${Math.round(sale.area * 0.092903)} m² (${sale.area.toLocaleString("en-US")} sq ft)`;
+    item.append(price, detail);
+    return item;
+  }));
 }
 
 // These costs belong to one property: they must not follow the user to the next one.

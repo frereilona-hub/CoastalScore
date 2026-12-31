@@ -14,7 +14,7 @@ import { PALM_BEACH, PALM_BEACH_LAYER, PALM_BEACH_FIELDS, PALM_BEACH_PARCEL, nea
 export const STATE_LAYER = "https://services9.arcgis.com/Gh9awoU677aKree0/arcgis/rest/services/Florida_Statewide_Cadastral/FeatureServer/0/query";
 export const MIAMI_DADE_LOTS = "https://services.arcgis.com/8Pc9XBTAsYuxx9Ny/arcgis/rest/services/PaParcelView_gdb/FeatureServer/0/query";
 export const COUNTY_LAYER = "https://services.arcgis.com/8Pc9XBTAsYuxx9Ny/arcgis/rest/services/PaGISView_gdb/FeatureServer/0/query";
-const STATE_FIELDS = "CO_NO,PARCEL_ID,DOR_UC,JV,ASMNT_YR,ACT_YR_BLT,TOT_LVG_AR,LND_SQFOOT,SALE_PRC1,SALE_YR1,SALE_MO1,PHY_ADDR1,PHY_ADDR2,TAX_AUTH_C";
+const STATE_FIELDS = "CO_NO,PARCEL_ID,DOR_UC,JV,ASMNT_YR,ACT_YR_BLT,TOT_LVG_AR,LND_SQFOOT,SALE_PRC1,SALE_YR1,SALE_MO1,PHY_ADDR1,PHY_ADDR2,PHY_CITY,TAX_AUTH_C,PUBLIC_LND";
 const COUNTY_FIELDS = "FOLIO,TRUE_SITE_ADDR,TRUE_SITE_UNIT,TRUE_SITE_CITY,ASSESSED_VAL_CUR,ASSESSMENT_YEAR_CUR,DOR_DESC,BEDROOM_COUNT,BATHROOM_COUNT,HALF_BATHROOM_COUNT,BUILDING_HEATED_AREA,LOT_SIZE,YEAR_BUILT,DOS_1,PRICE_1";
 const MIAMI_DADE = 23;
 /** A box around the county: its edges also hold a few places next to it. */
@@ -38,8 +38,21 @@ const MINIMUM_MARKET_SALE = 1000; // $0 to $100 deeds are transfers, not market 
 
 const USE_TYPES = {
   "001": "Single-family home", "004": "Condo", "002": "Other", "005": "Other",
-  "003": "Multi-family", "008": "Multi-family", "000": "Land"
+  "003": "Multi-family", "008": "Multi-family", "000": "Land", "010": "Land", "040": "Land", "070": "Land"
 };
+/** The state's own use codes, in plain words. A code missing here is not shown. */
+const USE_NAMES = {
+  "000": "Vacant residential land", "001": "Single-family home", "002": "Mobile home",
+  "003": "Apartment building, 10 units or more", "004": "Condo", "005": "Cooperative",
+  "008": "Building with fewer than 10 units", "010": "Vacant commercial land", "011": "Shops",
+  "012": "Shops with offices or homes", "016": "Shopping center", "017": "Office building",
+  "018": "Office building", "021": "Restaurant", "028": "Parking lot or mobile home park",
+  "039": "Hotel or motel", "040": "Vacant industrial land", "048": "Warehouse",
+  "070": "Vacant institutional land", "071": "Place of worship", "083": "Public school",
+  "086": "County property", "087": "State property", "088": "Federal property",
+  "089": "City property"
+};
+const VACANT = ["000", "010", "040", "070"];
 
 const positive = (value) => {
   const number = Number(value);
@@ -104,6 +117,8 @@ export function normalizePropertyRecord(state, county) {
   const countySale = positive(county?.PRICE_1) >= MINIMUM_MARKET_SALE;
   const stateSale = positive(state?.SALE_PRC1) >= MINIMUM_MARKET_SALE;
   const saleDate = String(county?.DOS_1 || "");
+  const yearBuilt = positive(county?.YEAR_BUILT) || positive(state?.ACT_YR_BLT);
+  const livingArea = positive(county?.BUILDING_HEATED_AREA) || positive(state?.TOT_LVG_AR);
   return {
     status: "found",
     parcelId: state?.PARCEL_ID || county?.FOLIO || null,
@@ -111,15 +126,20 @@ export function normalizePropertyRecord(state, county) {
     taxCode: String(state?.TAX_AUTH_C || "").trim() || null,
     type: USE_TYPES[useCode] || "Other",
     use: county?.DOR_DESC || null,
+    useName: USE_NAMES[useCode] || null,
+    // The tax file itself says so: a missing year alone proves nothing.
+    noBuilding: VACANT.includes(useCode) && !yearBuilt && !livingArea,
+    publicLand: Boolean(String(state?.PUBLIC_LND || "").trim()),
+    siteAddress: [state?.PHY_ADDR1, state?.PHY_CITY].map((part) => String(part || "").trim()).filter(Boolean).join(", ") || null,
     marketValue: positive(state?.JV),
     marketValueYear: positive(state?.ASMNT_YR),
     assessedValue: positive(county?.ASSESSED_VAL_CUR),
     assessedValueYear: positive(county?.ASSESSMENT_YEAR_CUR),
     beds: positive(county?.BEDROOM_COUNT),
     baths: positive(baths),
-    livingArea: positive(county?.BUILDING_HEATED_AREA) || positive(state?.TOT_LVG_AR),
+    livingArea,
     lotSize: Math.round(positive(county?.LOT_SIZE) || positive(state?.LND_SQFOOT)) || null,
-    yearBuilt: positive(county?.YEAR_BUILT) || positive(state?.ACT_YR_BLT),
+    yearBuilt,
     lastSale: countySale
       ? { price: Number(county.PRICE_1), date: /^\d{8}$/.test(saleDate) ? saleDate.slice(0, 4) + "-" + saleDate.slice(4, 6) : null }
       : stateSale

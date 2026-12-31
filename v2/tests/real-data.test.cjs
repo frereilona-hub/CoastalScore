@@ -454,3 +454,12 @@ test("takes a Miami-Dade condo building's address from its units", async () => {
   assert.deepEqual(found.addresses, ["55 SE 6 ST, Miami, FL 33131"]);
   assert.equal(found.condo, true);
 });
+
+test("says that land has no building only when the tax file says so", async () => {
+  const { normalizePropertyRecord } = await load("property-record.js");
+  // 100 N Andrews Ave, Fort Lauderdale, as the state file gives it.
+  const land = normalizePropertyRecord({ CO_NO: 16, PARCEL_ID: "504210140030", DOR_UC: "010", JV: 19846800, ASMNT_YR: 2026, ACT_YR_BLT: 0, TOT_LVG_AR: 0, LND_SQFOOT: 88208, SALE_PRC1: 0, PUBLIC_LND: "M", PHY_ADDR1: "100 N ANDREWS AVE", PHY_CITY: "FORT LAUDERDALE" }, null);
+  assert.deepEqual([land.type, land.useName, land.noBuilding, land.publicLand, land.siteAddress, land.lastSale], ["Land", "Vacant commercial land", true, true, "100 N ANDREWS AVE, FORT LAUDERDALE", null]);
+  const home = normalizePropertyRecord({ ...state, ACT_YR_BLT: 0, TOT_LVG_AR: 0, PUBLIC_LND: " " }, null);
+  assert.deepEqual([home.useName, home.noBuilding, home.publicLand], ["Single-family home", false, false]);
+});

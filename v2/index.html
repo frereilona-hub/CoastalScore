@@ -53,7 +53,7 @@ body:not(.details) .overview{grid-template-columns:minmax(0,760px)}
 .loading:not(.details) .overview,.located:not(.details) .overview{display:none}
 .loading .mode,.loading .hero h1,.loading .lead,.loading .offer,.located .offer,.placing .offer{display:none}
 #quick{max-width:760px;padding-block:clamp(24px,4vw,44px)}
-.loading:not(.preview) .answer{display:none}.located .waiting,.preview .waiting{display:none}.preview #quick .actions,.preview #quickUnit{display:none}
+.loading:not(.preview) .answer{display:none}.located .waiting,.preview .waiting{display:none}.preview #quick .actions,.preview #quickUnit,.preview #quickLand{display:none}
 .waiting{padding:18px;border-radius:14px;background:var(--soft)}
 .big{display:flex;align-items:center;gap:20px;margin:18px 0 6px;padding:22px;border-radius:16px;background:var(--sea);color:#fff}
 .big b{flex:none;white-space:nowrap;font-size:72px;line-height:1;letter-spacing:-3px;font-variant-numeric:tabular-nums}.big b small{font-size:20px;font-weight:600;letter-spacing:0;color:#c3dbe4}
@@ -167,6 +167,7 @@ footer summary{color:#fff}footer .three{margin-bottom:18px}footer .mini strong{f
 <li><h3>Insurance</h3><span class="level">Ask for a quote</span><p>No public source gives the price. Ask for a quote before making an offer.</p></li>
 <li><h3>Last sale of this property</h3><span class="level" id="quickSale"></span><p id="quickSaleText"></p></li>
 </ul>
+<p class="notice hidden" id="quickLand">The official record shows land with no building here. For a home, type its full address with the street number.</p>
 <p class="notice hidden" id="quickUnit">This building has several apartments. Choose yours in the details for a more exact score.</p>
 <div class="actions"><button class="btn" type="button" id="toggleDetails" aria-expanded="false">See the details</button><button class="btn secondary" type="button" id="checkPin">Wrong building? Move the pin</button></div>
 <p class="sub" style="margin-top:14px">Our own method, not an official rating. Check every result with the official source.</p></div></section>

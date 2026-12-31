@@ -182,6 +182,7 @@ function renderQuick(result, climate, records) {
   setText(byId("quickSeaText"), seaLoading ? "" : sea?.result === "water" ? ["Water would reach this spot if the sea rose by", `\u00a0${sea.feet}\u00a0ft.`]
     : sea?.result === "dry" ? ["No water at this spot, even if the sea rose by", `\u00a0${sea.feet}\u00a0ft.`] : "The NOAA map is inconclusive here: check the official viewer.");
   renderQuickSale();
+  byId("quickLand").classList.toggle("hidden", !(propertyRecord?.status === "found" && propertyRecord.noBuilding));
   byId("quickUnit").classList.toggle("hidden", !(buildingUnits.length && propertyRecord?.status !== "found"));
 }
 
@@ -422,13 +423,16 @@ function clearParcel() {
 function publicRecordRows(record) {
   if (record?.status !== "found") return [];
   return [
+    ...(record.useName ? [["Recorded use", record.useName]] : []),
+    ...(record.publicLand ? [["Owner", "Public body, according to the state file"]] : []),
+    ...(record.siteAddress && !record.unit ? [["Official address", record.siteAddress]] : []),
     ...(record.unit ? [["Unit", record.unit]] : []),
     record.unit && !record.marketValue
       ? ["Assessed value (tax)", record.assessedValue ? money(record.assessedValue) + (record.assessedValueYear ? ` (${record.assessedValueYear})` : "") : "Not available"]
       : ["Official market value", record.marketValue ? money(record.marketValue) + (record.marketValueYear ? ` (${record.marketValueYear})` : "") : "Not available"],
     ["Last recorded sale", record.lastSale ? [money(record.lastSale.price) + (record.lastSale.date ? ` (${record.lastSale.date})` : ""),
       ...(record.lastSale.severalUnits ? [" ", "This sale covered several units: the price is the total."] : []),
-      ...(record.lastSale.unusual ? [" ", "The county does not count it as an ordinary market sale."] : [])] : "Not available"],
+      ...(record.lastSale.unusual ? [" ", "The county does not count it as an ordinary market sale."] : [])] : "No usable sale price in the record"],
     ["Parcel number", record.parcelId || "Not available"],
     ["Source", record.source]
   ];
@@ -497,7 +501,7 @@ function fillProperty(record) {
   byId("unitHelp").hidden = true;
   propertyRecord = record;
   setText(byId("parcelStatus"), ["Parcel outline shown. Folio:", " " + (record.parcelId || "—")]);
-  byId("publicRecord").replaceChildren(...[["Year built", record.yearBuilt ? String(record.yearBuilt) : "Not available"], ...publicRecordRows(record)].map(([label, value]) => {
+  byId("publicRecord").replaceChildren(...[["Year built", record.yearBuilt ? String(record.yearBuilt) : record.noBuilding ? "No building recorded" : "Not available"], ...publicRecordRows(record)].map(([label, value]) => {
     const item = document.createElement("div");
     item.className = "evidence-item";
     const strong = document.createElement("strong");

@@ -135,11 +135,26 @@ function renderPreview(records) {
   else if (!highFlood && result.points.flood !== null) wait("quickFlood", "The rest of the lot is being checked.");
   if (!has("fema_national_risk_index")) wait("quickStorm");
   if (!has("coastal_elevation_sea_level")) wait("quickSea");
+  wait("quickSale");
   const early = highFlood && result.score !== null;
   if (!early) byId("quickScore").textContent = "…";
   byId("quickLabel").textContent = early ? result.label : "Score being worked out";
   byId("quickNote").textContent = early ? "First score: it may still move a little while the property record loads." : "Each result appears as soon as its official source answers.";
   document.body.classList.add("preview");
+}
+
+/** The last sale in the official record. It informs, and does not count in the score. */
+function renderQuickSale() {
+  const sale = propertyRecord?.status === "found" ? propertyRecord.lastSale : null;
+  const chooseFirst = buildingUnits.length && propertyRecord?.status !== "found";
+  byId("quickSale").textContent = sale ? money(sale.price) : "Not available";
+  const [year, month] = String(sale?.date || "").split("-");
+  setText(byId("quickSaleText"), chooseFirst ? "Choose your apartment in the details to see its last sale."
+    : !sale ? "The official record gives no usable sale price."
+      : [...(year ? ["Date of the sale:", ` ${month ? month + "/" : ""}${year}. `] : []),
+        ...(sale.severalUnits ? ["This sale covered several units: the price is the total.", " "] : []),
+        ...(sale.unusual ? ["The county does not count it as an ordinary market sale.", " "] : []),
+        "This is not today’s value, and recent sales can take time to appear."]);
 }
 
 /** The short answer: the score and what weighs on it, in plain words. */
@@ -166,6 +181,7 @@ function renderQuick(result, climate, records) {
     : ["Average damage in the area:", ` ${money(climate.annualLossPer100k)} `, "per year, per $100,000 of building", ". ", ...(result.period === "older" ? ["Built before 1995: more exposed to wind."] : [])]);
   setText(byId("quickSeaText"), seaLoading ? "" : sea?.result === "water" ? ["Water would reach this spot if the sea rose by", `\u00a0${sea.feet}\u00a0ft.`]
     : sea?.result === "dry" ? ["No water at this spot, even if the sea rose by", `\u00a0${sea.feet}\u00a0ft.`] : "The NOAA map is inconclusive here: check the official viewer.");
+  renderQuickSale();
   byId("quickUnit").classList.toggle("hidden", !(buildingUnits.length && propertyRecord?.status !== "found"));
 }
 

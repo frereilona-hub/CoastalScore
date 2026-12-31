@@ -285,6 +285,7 @@ window.COASTAL_EN = {
   "Je suis investisseur": "I am an investor",
   "Vous voulez acheter en Floride, même à distance.": "You want to buy in Florida, even from afar.",
   "Voir les risques d’un bien avant de faire une offre": "See a property’s risks before making an offer",
+  "Voir le prix et la date de la dernière vente": "See the price and date of the last sale",
   "Estimer la rentabilité et la taxe foncière": "Estimate the return and property tax",
   "Comparer plusieurs biens": "Compare several properties",
   "Vérifier un bien": "Check a property",
